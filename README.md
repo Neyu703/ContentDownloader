@@ -97,4 +97,4 @@ The resulting APK is written to `app/android/app/build/outputs/apk/release/app-r
 
 ## License
 
-No license file has been chosen for this project yet.
+MIT, see [LICENSE](LICENSE). Third-party material stays under its own terms, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
