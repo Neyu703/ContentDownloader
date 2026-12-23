@@ -9,6 +9,14 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.14.0",
+    date: "2026-12-23",
+    notes: {
+      de: ["Neues App-Icon."],
+      en: ["New app icon."],
+    },
+  },
+  {
     version: "1.13.0",
     date: "2026-12-23",
     notes: {
