@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>ContentDownloader · MP3 and MP4 downloads</title>
+    <meta
+      name="description"
+      content="Paste a link, get MP3 or MP4. On your Android phone, or in your browser with a server on your own computer."
+    />
+    <link rel="canonical" href="https://neyu703.github.io/ContentDownloader/" />
+    <meta
+      property="og:title"
+      content="ContentDownloader · MP3 and MP4 downloads"
+    />
+    <meta
+      property="og:description"
+      content="Paste a link, get MP3 or MP4. On your Android phone, or in your browser with a server on your own computer."
+    />
+    <meta
+      property="og:url"
+      content="https://neyu703.github.io/ContentDownloader/"
+    />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:image"
+      content="https://neyu703.github.io/ContentDownloader/icon.png"
+    />
+    <meta property="og:image:width" content="192" />
+    <meta property="og:image:height" content="192" />
+    <meta property="og:image:alt" content="ContentDownloader app icon" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="theme-color"
+      content="#f6f8fa"
+      media="(prefers-color-scheme: light)"
+    />
+    <meta
+      name="theme-color"
+      content="#0e1319"
+      media="(prefers-color-scheme: dark)"
+    />
+    <link rel="icon" href="favicon.png" type="image/png" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f6f8fa;
+        --bg-hover: #e9eef4;
+        --bg-active: #dde5ee;
+        --tile: #e3e9ef;
+        --label: #10161d;
+        --label-secondary: #4a5663;
+        --separator: #d3dae2;
+        --accent: #4247cc;
+        --fill: #5459e8;
+        --fill-hover: #474cd4;
+        --fill-active: #3b3fb8;
+        --on-fill: #ffffff;
+        --outline: #66727f;
+        --font-display:
+          Bahnschrift, "DIN Alternate", "Franklin Gothic Medium",
+          "Nimbus Sans Narrow", sans-serif-condensed, sans-serif;
+        --font-body:
+          system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI",
+          Roboto, sans-serif;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0e1319;
+          --bg-hover: #171f28;
+          --bg-active: #202a35;
+          --tile: #1b242e;
+          --label: #e6ebf1;
+          --label-secondary: #9fadbc;
+          --separator: #28333f;
+          --accent: #9ea3ff;
+          --fill: #545cf0;
+          --fill-hover: #4a51db;
+          --fill-active: #4046c2;
+          --on-fill: #ffffff;
+          --outline: #76838f;
+        }
+      }
+
+      @media (prefers-contrast: more) {
+        :root {
+          --label-secondary: #1f2933;
+          --separator: #5a6673;
+          --accent: #2a2e96;
+          --fill: #33379f;
+          --fill-hover: #2a2e88;
+          --fill-active: #212470;
+        }
+      }
+
+      @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+        :root {
+          --label-secondary: #d3dce6;
+          --separator: #8391a1;
+          --accent: #c4c7ff;
+          --fill: #c4c7ff;
+          --fill-hover: #d7d9ff;
+          --fill-active: #e8e9ff;
+          --on-fill: #0e1319;
+        }
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--label);
+        font-family: var(--font-body);
+        font-size: 1.0625rem;
+        line-height: 1.55;
+        overflow-wrap: break-word;
+      }
+
+      .page {
+        max-width: 68.75rem;
+        margin: 0 auto;
+        padding-top: max(2rem, env(safe-area-inset-top));
+        padding-right: max(1.25rem, env(safe-area-inset-right));
+        padding-bottom: max(2.5rem, env(safe-area-inset-bottom));
+        padding-left: max(1.25rem, env(safe-area-inset-left));
+      }
+
+      h1,
+      h2 {
+        margin: 0;
+        font-family: var(--font-display);
+        font-weight: 700;
+        line-height: 1.15;
+      }
+
+      h1 {
+        font-size: clamp(1.75rem, 1rem + 2.6vw, 3rem);
+        overflow-wrap: anywhere;
+      }
+
+      h2 {
+        margin-bottom: 0.75rem;
+        font-size: 1.5rem;
+      }
+
+      p {
+        margin: 0;
+        max-width: 65ch;
+      }
+
+      a {
+        color: var(--accent);
+        text-decoration-line: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 0.2em;
+        transition:
+          text-decoration-thickness 120ms ease-out,
+          background-color 120ms ease-out,
+          opacity 120ms ease-out;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      a:active {
+        opacity: 0.65;
+      }
+
+      a:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2.5rem;
+        padding-bottom: 2.5rem;
+      }
+
+      .icon {
+        display: block;
+        width: 4.5rem;
+        height: 4.5rem;
+        margin-bottom: 1rem;
+        border-radius: 22%;
+        background: var(--tile);
+      }
+
+      .lead {
+        max-width: 30ch;
+        margin-top: 0.75rem;
+        font-size: 1.25rem;
+      }
+
+      .download {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1rem;
+        margin-top: 1.5rem;
+      }
+
+      .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 3rem;
+        padding: 0 1.5rem;
+        border-radius: 0.5rem;
+        background: var(--fill);
+        color: var(--on-fill);
+        font-weight: 600;
+        text-decoration-line: none;
+      }
+
+      .button.outline {
+        border: 1px solid var(--outline);
+        background: transparent;
+        color: var(--label);
+      }
+
+      .button:active {
+        background: var(--fill-active);
+        opacity: 1;
+      }
+
+      /* Fixed height, so filling in the release data moves nothing */
+      .release {
+        min-width: 16ch;
+        min-height: 1.55em;
+        color: var(--label-secondary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .links {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: 1.5rem;
+        margin-top: 0.5rem;
+      }
+
+      .links a,
+      .standalone {
+        display: inline-flex;
+        align-items: center;
+        min-width: 2.75rem;
+        min-height: 2.75rem;
+      }
+
+      .browser-note {
+        margin-top: 0.75rem;
+      }
+
+      .requirements {
+        margin-top: 0.75rem;
+        color: var(--label-secondary);
+        font-size: 0.9375rem;
+      }
+
+      .shots {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 17rem));
+        gap: 1rem;
+        align-content: start;
+        margin: 0;
+      }
+
+      figure {
+        margin: 0;
+      }
+
+      .shots img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border: 1px solid var(--separator);
+        border-radius: 0.75rem;
+        background: var(--tile);
+      }
+
+      figcaption,
+      .source-note {
+        margin-top: 0.375rem;
+        color: var(--label-secondary);
+        font-size: 0.8125rem;
+      }
+
+      section {
+        padding: 2rem 0;
+        border-top: 1px solid var(--separator);
+      }
+
+      ul {
+        display: grid;
+        gap: 0.5rem 2.5rem;
+        max-width: 56rem;
+        margin: 0;
+        padding-left: 1.25rem;
+      }
+
+      footer {
+        padding-top: 2rem;
+        border-top: 1px solid var(--separator);
+        color: var(--label-secondary);
+      }
+
+      footer .links {
+        margin-top: 0.25rem;
+      }
+
+      @media (hover: hover) {
+        a:hover {
+          text-decoration-thickness: 2px;
+        }
+
+        .button:hover {
+          background: var(--fill-hover);
+        }
+
+        .button:hover:active {
+          background: var(--fill-active);
+        }
+
+        .button.outline:hover {
+          background: var(--bg-hover);
+        }
+      }
+
+      .button.outline:active {
+        background: var(--bg-active);
+      }
+
+      @media (max-width: 599px) and (pointer: coarse) {
+        .download {
+          flex-direction: column;
+          align-items: stretch;
+        }
+      }
+
+      @media (min-width: 40rem) {
+        ul {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      @media (min-width: 60rem) {
+        .hero {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 28rem);
+          gap: 3rem;
+          align-items: center;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        a {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <main>
+        <div class="hero">
+          <header>
+            <img class="icon" src="icon.png" alt="" width="72" height="72" />
+            <h1>ContentDownloader</h1>
+            <p class="lead">
+              Paste a link, get MP3 or MP4, on your Android phone or in your
+              browser.
+            </p>
+            <div class="download">
+              <a class="button" id="web" href="app/">Open in browser</a>
+              <a
+                class="button outline"
+                id="apk"
+                href="https://github.com/Neyu703/ContentDownloader/releases/latest"
+                >Download APK</a
+              >
+              <span class="release" id="release">Latest release on GitHub</span>
+            </div>
+            <script>
+              // The server can't run on a phone, so the APK leads there; DOM order follows for keyboard and screen reader
+              (() => {
+                const phone = matchMedia(
+                  "(max-width: 599px) and (pointer: coarse)",
+                );
+                const web = document.getElementById("web");
+                const apk = document.getElementById("apk");
+                const release = document.getElementById("release");
+                const arrange = () => {
+                  web.classList.toggle("outline", phone.matches);
+                  apk.classList.toggle("outline", !phone.matches);
+                  web.parentElement.append(
+                    ...(phone.matches
+                      ? [apk, release, web]
+                      : [web, apk, release]),
+                  );
+                };
+                arrange();
+                phone.addEventListener("change", arrange);
+              })();
+            </script>
+            <p class="browser-note">
+              The browser version only works while the ContentDownloader server
+              runs on your computer.
+              <a
+                href="https://github.com/Neyu703/ContentDownloader#use-it-in-the-browser"
+                >How to start it</a
+              >
+            </p>
+            <div class="links">
+              <a href="https://github.com/Neyu703/ContentDownloader">Source</a>
+              <a href="https://github.com/Neyu703/ContentDownloader/releases"
+                >All releases</a
+              >
+            </div>
+            <p class="requirements">
+              APK: Android 7.0 or newer, arm64 only. To install, open the
+              downloaded file and allow your browser to install apps when
+              Android asks.
+            </p>
+          </header>
+          <div>
+            <div class="shots">
+              <figure>
+                <img
+                  src="screenshot-home.jpg"
+                  alt="Home screen with a link field, format and quality selection and a Download button"
+                  width="390"
+                  height="780"
+                />
+                <figcaption>Home</figcaption>
+              </figure>
+              <figure>
+                <img
+                  src="screenshot-settings.jpg"
+                  alt="Settings screen with language, theme, display, background, cookie import and changelog"
+                  width="390"
+                  height="780"
+                />
+                <figcaption>Settings</figcaption>
+              </figure>
+            </div>
+            <p class="source-note">
+              Screenshots taken from the web build of the same app.
+            </p>
+          </div>
+        </div>
+
+        <section aria-labelledby="features">
+          <h2 id="features">What it does</h2>
+          <ul>
+            <li>MP3 up to 320 kbps or MP4 up to 1080p and better</li>
+            <li>
+              YouTube, TikTok, Instagram, Twitter/X, SoundCloud, Vimeo and
+              Twitch
+            </li>
+            <li>Preview before downloading, pick entries from playlists</li>
+            <li>Several links at once, with progress, speed and time left</li>
+            <li>Share a link from another app into the URL field</li>
+            <li>
+              History with re-download, light and dark theme, English and German
+            </li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="web">
+          <h2 id="web">In the browser</h2>
+          <p>
+            This site only delivers the interface. The downloading is done by
+            the server you start on the same computer. Chrome, Edge and Firefox
+            ask whether the site may reach it; Safari blocks the connection.
+          </p>
+          <a
+            class="standalone"
+            href="https://github.com/Neyu703/ContentDownloader#use-it-in-the-browser"
+            >Start the server</a
+          >
+        </section>
+      </main>
+
+      <footer>
+        <p>Only download content you have the right to save.</p>
+        <p>
+          The source code is MIT licensed. The APK is distributed under the
+          GPL-3.0.
+        </p>
+        <div class="links">
+          <a
+            href="https://github.com/Neyu703/ContentDownloader/blob/develop/LICENSE"
+            >MIT licence</a
+          >
+          <a
+            href="https://github.com/Neyu703/ContentDownloader/blob/develop/THIRD_PARTY_NOTICES.md"
+            >Third-party notices</a
+          >
+          <a href="https://neyu703.github.io/">More projects by Neyu</a>
+        </div>
+      </footer>
+    </div>
+    <script>
+      // Point the button straight at the newest APK; on any failure the static default stays
+      (async () => {
+        try {
+          const response = await fetch(
+            "https://api.github.com/repos/Neyu703/ContentDownloader/releases/latest",
+          );
+          if (!response.ok) return;
+          const release = await response.json();
+          const apk = release.assets.find((asset) =>
+            asset.name.endsWith(".apk"),
+          );
+          if (
+            !apk ||
+            !apk.browser_download_url.startsWith("https://github.com/")
+          )
+            return;
+          const date = new Date(release.published_at).toLocaleDateString(
+            "en-GB",
+            {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            },
+          );
+          const size = `${Math.round(apk.size / 1e6)} MB`;
+          document.getElementById("apk").href = apk.browser_download_url;
+          document.getElementById("release").textContent =
+            `${release.tag_name} · ${size} · ${date}`;
+        } catch {
+          // Offline, blocked or rate limited
+        }
+      })();
+    </script>
+  </body>
+</html>
