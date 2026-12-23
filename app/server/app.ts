@@ -11,6 +11,8 @@ import { isPlaylistCapable, type MediaFormat, type Platform } from "./platforms/
 fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
 
 const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+// The hosted web app on GitHub Pages; compared as a whole string.
+const PAGES_ORIGIN = "https://neyu703.github.io";
 const DOWNLOAD_ID_PATTERN = /^[0-9a-f-]{36}$/i;
 // Every request body is a handful of short fields or a cookies.txt export (at most tens of KB) —
 // a generous but bounded limit blocks abuse without risking a legitimate request.
@@ -117,11 +119,11 @@ function respondWithPlatformError(res: ServerResponse, platform: Platform, err: 
   sendJson(res, 502, { errorKey: key, errorParams: params });
 }
 
-/** Mirrors the old `cors()` middleware: reflects a localhost Origin, 500s for anything else, passes through with none. */
+/** Mirrors the old `cors()` middleware: reflects a localhost or the Pages Origin, 500s for anything else, passes through with none. */
 function applyCors(req: IncomingMessage, res: ServerResponse): boolean {
   const origin = req.headers.origin;
   if (!origin) return true;
-  if (LOCAL_ORIGIN.test(origin)) {
+  if (LOCAL_ORIGIN.test(origin) || origin === PAGES_ORIGIN) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     return true;
   }
@@ -130,6 +132,10 @@ function applyCors(req: IncomingMessage, res: ServerResponse): boolean {
 }
 
 function handlePreflight(req: IncomingMessage, res: ServerResponse): void {
+  // Private Network Access preflight. applyCors() has already rejected disallowed origins.
+  if (req.headers.origin && req.headers["access-control-request-private-network"] === "true") {
+    res.setHeader("Access-Control-Allow-Private-Network", "true");
+  }
   res.writeHead(204, {
     "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS",
     "Access-Control-Allow-Headers": req.headers["access-control-request-headers"] ?? "Content-Type",

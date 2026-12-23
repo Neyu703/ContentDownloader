@@ -628,3 +628,46 @@ describe("clearFinished", () => {
     expect(jobsArg.map((j: { id: string }) => j.id)).toEqual(["active"]);
   });
 });
+
+describe("GitHub Pages build (configured server URL)", () => {
+  const originalUrl = process.env.EXPO_PUBLIC_SERVER_URL;
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_SERVER_URL = "http://localhost:3001";
+  });
+  afterEach(() => {
+    if (originalUrl === undefined) delete process.env.EXPO_PUBLIC_SERVER_URL;
+    else process.env.EXPO_PUBLIC_SERVER_URL = originalUrl;
+  });
+
+  it("has no server check without a configured URL", () => {
+    delete process.env.EXPO_PUBLIC_SERVER_URL;
+    expect(freshDownloader().checkServer).toBeUndefined();
+  });
+
+  it("pings the configured server", async () => {
+    jest.mocked(fetch).mockResolvedValueOnce(jsonResponse({ service: "content-downloader-server" }));
+    await expect(freshDownloader().checkServer!()).resolves.toBe(true);
+    expect(fetch).toHaveBeenCalledWith("http://localhost:3001/api/ping", expect.anything());
+  });
+
+  it("reports a refused connection as unreachable", async () => {
+    jest.mocked(fetch).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await expect(freshDownloader().checkServer!()).resolves.toBe(false);
+  });
+
+  it("keeps waiting while a permission prompt holds the request, then gives up", async () => {
+    let signal!: AbortSignal;
+    jest.mocked(fetch).mockImplementationOnce(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          signal = init!.signal!;
+          signal.addEventListener("abort", () => reject(new Error("aborted")));
+        })
+    );
+    const result = freshDownloader().checkServer!();
+    jest.advanceTimersByTime(30_000);
+    expect(signal.aborted).toBe(false);
+    jest.advanceTimersByTime(90_000);
+    await expect(result).resolves.toBe(false);
+  });
+});

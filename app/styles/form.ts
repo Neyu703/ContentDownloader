@@ -50,6 +50,30 @@ export function makeFormStyles(colors: ThemeColors, scale = 1) {
       fontSize: 18 * scale,
       ...noSelect,
     },
+    serverNotice: {
+      gap: 8,
+      backgroundColor: colors.surfaceVariant,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      padding: 14,
+      marginBottom: 14,
+    },
+    serverNoticeTitle: {
+      color: colors.textPrimary,
+      fontWeight: "600",
+      fontSize: 15,
+    },
+    serverNoticeText: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      lineHeight: 19,
+    },
+    serverNoticeLink: {
+      alignSelf: "center",
+      justifyContent: "center",
+      minHeight: 44,
+    },
     previewCard: {
       flexDirection: "row",
       alignItems: "center",

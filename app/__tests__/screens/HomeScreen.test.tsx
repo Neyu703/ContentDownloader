@@ -59,6 +59,14 @@ function makeDownloader(overrides: Record<string, unknown> = {}) {
   };
 }
 
+describe("server notice", () => {
+  it("appears on Home when the downloader can check an unreachable server", async () => {
+    mockDownloader = makeDownloader({ checkServer: jest.fn().mockResolvedValue(false) });
+    await render(<HomeScreen />);
+    expect(await screen.findByText("Server nicht erreichbar")).toBeTruthy();
+  });
+});
+
 function makeJob(overrides: Partial<JobState> = {}): JobState {
   return {
     id: "j1",

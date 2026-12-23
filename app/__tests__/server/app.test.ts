@@ -448,6 +448,23 @@ describe("CORS", () => {
     const res = await request(app).get("/api/ping").set("Origin", "https://evil.example.com");
     expect(res.status).toBe(500);
   });
+
+  it("allows exactly the GitHub Pages origin", async () => {
+    const res = await request(app).get("/api/ping").set("Origin", "https://neyu703.github.io");
+    expect(res.status).toBe(200);
+    expect(res.headers["access-control-allow-origin"]).toBe("https://neyu703.github.io");
+  });
+
+  it.each([
+    "https://neyu703.github.io.evil.example",
+    "https://evil.neyu703.github.io",
+    "http://neyu703.github.io",
+    "https://neyu703.github.io:8443",
+  ])("rejects the look-alike origin %s before any handler runs", async (origin) => {
+    const res = await request(app).delete("/api/cookies").set("Origin", origin);
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ errorKey: "errors.corsRejected" });
+  });
 });
 
 describe("CORS preflight (OPTIONS)", () => {
@@ -467,6 +484,30 @@ describe("CORS preflight (OPTIONS)", () => {
     const res = await request(app).options("/api/convert").set("Origin", "http://localhost:8081");
     expect(res.status).toBe(204);
     expect(res.headers["access-control-allow-headers"]).toBe("Content-Type");
+  });
+
+  it("answers a private network preflight for an allowed origin", async () => {
+    const res = await request(app)
+      .options("/api/convert")
+      .set("Origin", "https://neyu703.github.io")
+      .set("Access-Control-Request-Private-Network", "true");
+    expect(res.status).toBe(204);
+    expect(res.headers["access-control-allow-private-network"]).toBe("true");
+  });
+
+  it("omits the private network header when not requested or without an origin", async () => {
+    const notRequested = await request(app).options("/api/convert").set("Origin", "https://neyu703.github.io");
+    const noOrigin = await request(app).options("/api/convert").set("Access-Control-Request-Private-Network", "true");
+    expect(notRequested.headers["access-control-allow-private-network"]).toBeUndefined();
+    expect(noOrigin.headers["access-control-allow-private-network"]).toBeUndefined();
+  });
+
+  it("gives no private network header to a disallowed origin", async () => {
+    const res = await request(app)
+      .options("/api/convert")
+      .set("Origin", "https://evil.example.com")
+      .set("Access-Control-Request-Private-Network", "true");
+    expect(res.headers["access-control-allow-private-network"]).toBeUndefined();
   });
 
   it("rejects a preflight from a disallowed origin", async () => {

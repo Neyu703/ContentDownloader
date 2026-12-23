@@ -74,6 +74,28 @@ Equivalent `make` targets: `make dev-server`, `make dev-app`, or `make dev` to r
 
 On Windows, `start.bat` / `stop.bat` launch and stop both dev processes hidden in the background, and `node control-panel.js` (`make control`) serves a small local dashboard at `http://localhost:4321` to start/stop/monitor them — local dev conveniences, not part of the deployable app.
 
+## Use it in the browser
+
+The web app is hosted at <https://neyu703.github.io/ContentDownloader/app/>. GitHub Pages only serves the interface; the downloads run through this repo's server **on your own computer**.
+
+You need [Git](https://git-scm.com/), [Node.js](https://nodejs.org/), [pnpm](https://pnpm.io/), and [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org/) on `PATH`. On start the server upgrades yt-dlp with `pip3 install --user --upgrade --pre yt-dlp`, so Python with `pip3` keeps it current.
+
+```bash
+git clone https://github.com/Neyu703/ContentDownloader.git
+cd ContentDownloader
+pnpm install
+pnpm dev:server
+```
+
+Leave that running, open the web app and, if it was already open, press **Check again**. The server listens on `http://localhost:3001`; the hosted app uses exactly this address.
+
+Browser limits:
+
+- **Chrome and Edge** (142 or newer) ask once whether the site may access apps on your device ([Local Network Access](https://developer.chrome.com/blog/local-network-access)). Allow it; if you blocked it, change it in the site settings.
+- **Firefox** asks for the same permission ([enabled for all users since Firefox 153](https://www.mozilla.org/en-US/firefox/153.0/releasenotes/)).
+- **Safari** treats `http://localhost` as mixed content and blocks it ([WebKit bug 171934](https://bugs.webkit.org/show_bug.cgi?id=171934)).
+- A phone cannot use it this way, because `localhost` is the phone itself. On Android, use the APK.
+
 ## Production build ("web")
 
 ```bash

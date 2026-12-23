@@ -37,6 +37,9 @@ data/
 # exported web build the server serves (see app/package.json's export:web)
 app/server/public/
 
+# exported web build for GitHub Pages (export:web:pages)
+app/dist-pages/
+
 # logs
 *.log
 npm-debug.*

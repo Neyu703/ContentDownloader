@@ -92,6 +92,8 @@ export interface Downloader {
   getDownloadsFolderName?(): Promise<string | null>;
   /** Native only — resets saveToDownloads() back to the default public Downloads folder. */
   resetDownloadsFolder?(): Promise<void>;
+  /** GitHub Pages build only — whether the ContentDownloader server on this computer answers. */
+  checkServer?(): Promise<boolean>;
   /** Web only (talks to the local server) — fetches title/duration/thumbnail for a preview before starting a download. */
   getVideoInfo?(url: string, signal?: AbortSignal): Promise<VideoInfo>;
   /** Web only — patches title/duration/thumbnail onto a job that was already started before the preview info arrived. */

@@ -1,4 +1,4 @@
-.PHONY: install dev dev-app dev-server build-server build-web start-server control clean \
+.PHONY: install dev dev-app dev-server build-server build-web build-pages start-server control clean \
 	docker-up docker-down docker-build docker-restart-web docker-logs docker-ps docker-clean
 
 install:
@@ -19,6 +19,10 @@ build-server:
 # Exports the Expo web app into app/server/public — the running server serves it alongside the API.
 build-web:
 	pnpm --filter app export:web
+
+# Web export for GitHub Pages (subpath, server on localhost:3001) into app/dist-pages.
+build-pages:
+	pnpm --filter app export:web:pages
 
 start-server:
 	pnpm --filter app run server:start

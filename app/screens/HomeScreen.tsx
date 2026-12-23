@@ -26,6 +26,7 @@ import {
 import { Dropdown } from "../components/Dropdown";
 import { JobCard } from "../components/JobCard";
 import { PlaylistPickerModal } from "../components/PlaylistPickerModal";
+import { ServerNotice } from "../components/ServerNotice";
 import { useDebugLog } from "../hooks/useDebugLog";
 import { usePreview } from "../hooks/usePreview";
 import { usePlaylistPicker, type SubmitFn } from "../hooks/usePlaylistPicker";
@@ -345,6 +346,7 @@ export function HomeScreen() {
 
   const formSection = (
     <>
+      {downloader.checkServer && <ServerNotice checkServer={downloader.checkServer} />}
       <View style={styles.urlRow}>
         <TextInput
           style={[styles.urlInput, isUrlFocused && styles.urlInputFocused]}

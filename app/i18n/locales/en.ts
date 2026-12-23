@@ -44,6 +44,14 @@ export const en: typeof de = {
     groupProgress: "{{title}} — {{done}}/{{total}} done",
     defaultPlaylistTitle: "Playlist",
   },
+  serverNotice: {
+    title: "Server not reachable",
+    body: "Downloads run through the ContentDownloader server on this computer. Start it, then check again. If your browser asks whether this site may access apps on your device, allow it. Safari blocks this connection.",
+    checkAgain: "Check again",
+    checking: "Checking…",
+    howTo: "How to start the server",
+    apk: "Get the Android app (APK)",
+  },
   jobCard: {
     detailsCollapse: "Collapse details",
     detailsExpand: "Expand details",

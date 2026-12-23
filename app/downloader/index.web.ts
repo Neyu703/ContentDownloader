@@ -5,9 +5,14 @@ import type { Downloader, DownloadRequest, JobPhase, JobState, PlaylistInfo, Pre
 // In dev (`expo start --web`) the API runs as a separate process on its own port. In a production
 // export, the same Node process that serves this bundle also serves the API, so relative paths
 // resolve against the page's own origin — no separate URL, and no cross-port CORS involved.
-const SERVER_URL = __DEV__ ? "http://localhost:3001" : "";
+// EXPO_PUBLIC_SERVER_URL is only set by the GitHub Pages export, whose page talks to a server on the
+// visitor's own computer.
+const CONFIGURED_SERVER_URL = process.env.EXPO_PUBLIC_SERVER_URL;
+const SERVER_URL = CONFIGURED_SERVER_URL || (__DEV__ ? "http://localhost:3001" : "");
 const POLL_INTERVAL_MS = 600;
-const PING_TIMEOUT_MS = 2000;
+// A public page calling localhost stays pending while the browser asks the user for permission, so
+// the Pages build waits much longer. A server that isn't running still fails at once.
+const PING_TIMEOUT_MS = CONFIGURED_SERVER_URL ? 120_000 : 2000;
 
 interface ServerJob {
   stage: "starting" | "fetching_info" | "downloading" | "converting" | "done" | "error";
@@ -171,6 +176,8 @@ function pollJob(id: string) {
 }
 
 export const downloader: Downloader = {
+  checkServer: CONFIGURED_SERVER_URL ? isServerReachable : undefined,
+
   subscribe(listener) {
     listeners.add(listener);
     listener(sortedJobs(), READY_SETUP);
