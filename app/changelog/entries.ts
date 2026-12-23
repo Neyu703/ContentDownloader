@@ -9,6 +9,34 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.13.0",
+    date: "2026-12-23",
+    notes: {
+      de: [
+        "Neuer Verlauf-Tab: fertige Downloads bleiben gelistet und lassen sich erneut laden, einzeln entfernen oder komplett löschen (mit Rückgängig).",
+        "Android: Links lassen sich über „Teilen“ an die App schicken. Sie landen im URL-Feld, der Download startet erst beim Antippen.",
+        "Nicht unterstützte Links werden schon beim Eingeben erkannt.",
+        "Neu in den Einstellungen: Darstellung anpassen (Größe von Formular und Job-Karten, angezeigte Download-Infos). Die Einstellungen sind jetzt in Gruppen gegliedert.",
+        "Übersichtlicherer Startbildschirm und kompaktere Job-Karten mit aufklappbaren Details.",
+        "Bessere Lesbarkeit und Bedienung: höhere Kontraste, sichtbarer Fokusrahmen; in der Web-Version startet Enter den Download.",
+        "Behoben: Beim Tab-Wechsel scheint der vorige Bildschirm nicht mehr durch, Tab-Beschriftungen werden nicht mehr abgeschnitten und ein fehlerhafter Hintergrund bringt die App nicht mehr zum Absturz.",
+        "Web-Version: yt-dlp wird zuverlässig aktuell gehalten, auch gegen 403-Fehler bei YouTube.",
+        "Die App läuft jetzt auch direkt im Browser über GitHub Pages; heruntergeladen wird dabei über den ContentDownloader-Server auf dem eigenen Computer.",
+      ],
+      en: [
+        "New History tab: finished downloads stay listed and can be downloaded again, removed one by one or cleared entirely (with undo).",
+        "Android: links can be shared into the app. They are filled into the URL field, and the download starts only when you tap the button.",
+        "Unsupported links are flagged while you type, before you start a download.",
+        "New in Settings: customize the display (form and job card size, which download details are shown). Settings are now grouped into sections.",
+        "A cleaner Home screen and more compact job cards with expandable details.",
+        "Better readability and controls: higher contrast and a visible focus ring; on the web, Enter starts the download.",
+        "Fixed: the previous screen no longer shows through when switching tabs, tab labels are no longer clipped, and a failing background no longer crashes the app.",
+        "Web version: yt-dlp is reliably kept up to date, which also addresses YouTube 403 errors.",
+        "The app now also runs directly in the browser via GitHub Pages; downloads go through the ContentDownloader server on your own computer.",
+      ],
+    },
+  },
+  {
     version: "1.12.0",
     date: "2026-09-08",
     notes: {
