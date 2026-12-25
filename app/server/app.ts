@@ -3,8 +3,10 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { deleteCookies, getCookiesStatus, saveCookies } from "./cookies.js";
+import { deleteDownloadFiles } from "./downloadFiles.js";
+import { withDownloadSlot } from "./downloadSlots.js";
 import { AUDIO_QUALITIES, DOWNLOADS_DIR, VIDEO_QUALITIES } from "./environment.js";
-import { createJob, finishJob, getJob, updateJob } from "./jobStore.js";
+import { createJob, finishJob, getJob, removeJob, updateJob } from "./jobStore.js";
 import { detectPlatform } from "./platforms/registry.js";
 import { isPlaylistCapable, type MediaFormat, type Platform } from "./platforms/Platform.js";
 
@@ -196,13 +198,21 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
     }
 
     const jobId = randomUUID();
-    createJob(jobId);
+    const signal = createJob(jobId);
     sendJson(res, 200, { jobId });
 
-    platform
-      .download(format as MediaFormat, quality, (update) => {
-        updateJob(jobId, update);
-      })
+    withDownloadSlot(() => {
+      // Cancelled while it was still waiting for a slot: don't start yt-dlp at all.
+      signal.throwIfAborted();
+      return platform.download(
+        format as MediaFormat,
+        quality,
+        (update) => {
+          updateJob(jobId, update);
+        },
+        signal
+      );
+    })
       .then((result) => {
         finishJob(jobId, {
           stage: "done",
@@ -256,6 +266,17 @@ async function handleGetJob(res: ServerResponse, jobId: string): Promise<void> {
     return;
   }
   sendJson(res, 200, job);
+}
+
+/** Cancels a queued or running job, or discards a finished one together with its file. */
+async function handleDeleteJob(res: ServerResponse, jobId: string): Promise<void> {
+  const job = removeJob(jobId);
+  if (!job) {
+    sendJson(res, 404, { errorKey: "errors.jobNotFound" });
+    return;
+  }
+  if (job.resultId) deleteDownloadFiles(job.resultId);
+  sendJson(res, 200, { ok: true });
 }
 
 /** Streams `filePath` to `res` as an attachment, invoking `callback(err)` exactly once — mirrors Express's res.download(). */
@@ -361,6 +382,9 @@ export const app = async (req: IncomingMessage, res: ServerResponse): Promise<vo
 
     const jobMatch = method === "GET" ? pathname.match(/^\/api\/job\/([^/]+)$/) : null;
     if (jobMatch) return await handleGetJob(res, decodeURIComponent(jobMatch[1]));
+
+    const deleteJobMatch = method === "DELETE" ? pathname.match(/^\/api\/job\/([^/]+)$/) : null;
+    if (deleteJobMatch) return await handleDeleteJob(res, decodeURIComponent(deleteJobMatch[1]));
 
     const downloadMatch = method === "GET" ? pathname.match(/^\/api\/download\/([^/]+)$/) : null;
     if (downloadMatch) return await handleDownload(res, decodeURIComponent(downloadMatch[1]), searchParams);

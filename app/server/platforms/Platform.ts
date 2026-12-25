@@ -51,7 +51,13 @@ export interface Platform {
   checkAvailability(): void;
   fetchInfo(): Promise<VideoInfo>;
   buildFormatArgs(format: MediaFormat, quality: string): string[];
-  download(format: MediaFormat, quality: string, onProgress: (update: ProgressUpdate) => void): Promise<ConvertResult>;
+  /** Aborting `signal` stops the download and removes its files. */
+  download(
+    format: MediaFormat,
+    quality: string,
+    onProgress: (update: ProgressUpdate) => void,
+    signal?: AbortSignal
+  ): Promise<ConvertResult>;
   /** Whether a failed download attempt is worth retrying, or is a known-permanent failure. */
   isRetryableError(err: unknown): boolean;
   describeError(err: unknown, fallbackRaw?: string): UserFacingError;

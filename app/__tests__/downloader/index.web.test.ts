@@ -547,6 +547,70 @@ describe("cancel", () => {
   });
 });
 
+describe("telling the server to drop a job", () => {
+  async function enqueueJob(downloader: Downloader, jobId: string) {
+    jest
+      .mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse({ service: "content-downloader-server" }))
+      .mockResolvedValueOnce(jsonResponse({ jobId }));
+    await downloader.enqueue({ url: "u", format: "audio", quality: "320" });
+  }
+
+  async function finishJob(downloader: Downloader, jobId: string) {
+    await enqueueJob(downloader, jobId);
+    jest.mocked(fetch).mockResolvedValueOnce(jsonResponse({ stage: "error" }));
+    await jest.advanceTimersByTimeAsync(600);
+  }
+
+  function deletedPaths(): string[] {
+    return jest
+      .mocked(fetch)
+      .mock.calls.filter(([, init]) => init?.method === "DELETE")
+      .map(([input]) => String(input).replace("http://localhost:3001", ""));
+  }
+
+  it("on cancel, updating the list at once and swallowing a failed request", async () => {
+    const downloader = freshDownloader();
+    await enqueueJob(downloader, "job-1");
+    const listener = jest.fn();
+    downloader.subscribe(listener);
+    jest.mocked(fetch).mockRejectedValueOnce(new Error("offline"));
+
+    downloader.cancel("job-1");
+
+    expect(listener).toHaveBeenLastCalledWith([], expect.anything());
+    await jest.advanceTimersByTimeAsync(0);
+    expect(deletedPaths()).toEqual(["/api/job/job-1"]);
+  });
+
+  it("on removeJob for a finished job", async () => {
+    const downloader = freshDownloader();
+    await finishJob(downloader, "job-1");
+
+    downloader.removeJob("job-1");
+
+    expect(deletedPaths()).toEqual(["/api/job/job-1"]);
+  });
+
+  it("on clearFinished, for every finished job but no running one", async () => {
+    const downloader = freshDownloader();
+    await finishJob(downloader, "done-1");
+    await enqueueJob(downloader, "active");
+
+    downloader.clearFinished();
+
+    expect(deletedPaths()).toEqual(["/api/job/done-1"]);
+  });
+
+  it("sends nothing for an id it doesn't know", () => {
+    const downloader = freshDownloader();
+
+    downloader.cancel("never-existed");
+
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
 describe("removeJob", () => {
   it("no-ops cleanly when called for an id that was never polling (stopPolling's false branch)", () => {
     const downloader = freshDownloader();

@@ -290,7 +290,9 @@ describe("POST /api/convert", () => {
       const doneRes = await request(app).get(`/api/job/${jobId}`);
       expect(doneRes.body.stage).toBe("done");
 
-      await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
+      await jest.advanceTimersByTimeAsync(6 * 60 * 60 * 1000 - 1000);
+      expect((await request(app).get(`/api/job/${jobId}`)).status).toBe(200);
+      await jest.advanceTimersByTimeAsync(1000);
       const afterRes = await request(app).get(`/api/job/${jobId}`);
       expect(afterRes.status).toBe(404);
     } finally {
@@ -325,6 +327,105 @@ describe("GET /api/job/:jobId", () => {
     const res = await request(app).post("/api/job/does-not-exist");
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ errorKey: "errors.notFound" });
+  });
+});
+
+describe("download queue and DELETE /api/job/:jobId", () => {
+  interface Running {
+    signal: AbortSignal;
+    onProgress: (update: unknown) => void;
+    resolve: (result: unknown) => void;
+    reject: (err: Error) => void;
+  }
+
+  let running: Running[];
+
+  beforeEach(() => {
+    running = [];
+    platform.download.mockImplementation(
+      (_format: unknown, _quality: unknown, onProgress: (update: unknown) => void, signal: AbortSignal) =>
+        new Promise((resolve, reject) => {
+          running.push({ signal, onProgress, resolve, reject });
+        })
+    );
+  });
+
+  const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+  // Every started download has to end, otherwise it would keep its slot for the later tests.
+  afterEach(async () => {
+    for (let index = 0; index < running.length; index++) {
+      running[index].reject(new Error("test over"));
+      await flush();
+    }
+  });
+
+  async function convert(): Promise<string> {
+    const res = await request(app).post("/api/convert").send({ url: VALID_URL, format: "audio", quality: "320" });
+    return res.body.jobId;
+  }
+
+  it("runs only two downloads at once and starts the next one when a slot frees up", async () => {
+    await convert();
+    await convert();
+    const third = await convert();
+    expect(running).toHaveLength(2);
+    expect((await request(app).get(`/api/job/${third}`)).body.stage).toBe("starting");
+
+    running[0].resolve({ id: "x", filePath: "/x", title: "T", ext: "mp3" });
+    await flush();
+
+    expect(running).toHaveLength(3);
+  });
+
+  it("404s for an unknown job", async () => {
+    const res = await request(app).delete("/api/job/does-not-exist");
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ errorKey: "errors.jobNotFound" });
+  });
+
+  it("aborts a running job and never lets it reappear", async () => {
+    const jobId = await convert();
+
+    const res = await request(app).delete(`/api/job/${jobId}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true });
+    expect(running[0].signal.aborted).toBe(true);
+
+    running[0].onProgress({ stage: "downloading", messageKey: "job.downloading", progress: 1 });
+    running[0].reject(new Error("aborted"));
+    await flush();
+    expect((await request(app).get(`/api/job/${jobId}`)).status).toBe(404);
+  });
+
+  it("never starts a queued job that was cancelled", async () => {
+    await convert();
+    await convert();
+    const queued = await convert();
+    await request(app).delete(`/api/job/${queued}`);
+
+    running[0].resolve({ id: "x", filePath: "/x", title: "T", ext: "mp3" });
+    await flush();
+
+    expect(platform.download).toHaveBeenCalledTimes(2);
+  });
+
+  it("deletes the file of a finished job", async () => {
+    const resultId = "77777777-7777-7777-7777-777777777777";
+    fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
+    const filePath = path.join(DOWNLOADS_DIR, `${resultId}.mp3`);
+    fs.writeFileSync(filePath, "audio");
+    const jobId = await convert();
+    running[0].resolve({ id: resultId, filePath, title: "T", ext: "mp3" });
+    await flush();
+
+    const res = await request(app).delete(`/api/job/${jobId}`);
+
+    expect(res.status).toBe(200);
+    expect(running[0].signal.aborted).toBe(false);
+    expect(fs.existsSync(filePath)).toBe(false);
+    expect((await request(app).get(`/api/job/${jobId}`)).status).toBe(404);
   });
 });
 

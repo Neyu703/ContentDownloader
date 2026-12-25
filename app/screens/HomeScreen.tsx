@@ -296,8 +296,8 @@ export function HomeScreen() {
       return;
     }
 
-    // Sequential, not Promise.all: keeps job cards appearing in input order and avoids firing a
-    // burst of simultaneous yt-dlp processes (same reasoning as confirmPlaylistDownload()).
+    // Sequential, not Promise.all: keeps job cards appearing in input order (same reasoning as
+    // confirmPlaylistDownload()).
     let hadSubmitError = false;
     for (const targetUrl of videoLines) {
       const jobId = await submit(targetUrl, format, quality, null);

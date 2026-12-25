@@ -3,6 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { delay, errorMessage, isHttpOrHttps } from "../utils.js";
 import { cookiesArgs } from "../cookies.js";
+import { deleteDownloadFiles } from "../downloadFiles.js";
 import { DownloadLogger } from "../downloadLog.js";
 import { DOWNLOADS_DIR, getYtDlpVersion, isFfmpegAvailable } from "../environment.js";
 import { runYtDlp } from "../ytdlpProcess.js";
@@ -114,8 +115,10 @@ export abstract class BasePlatform implements Platform {
   async download(
     format: MediaFormat,
     quality: string,
-    onProgress: (update: ProgressUpdate) => void
+    onProgress: (update: ProgressUpdate) => void,
+    signal?: AbortSignal
   ): Promise<ConvertResult> {
+    signal?.throwIfAborted();
     const id = randomUUID();
     const logger = new DownloadLogger(id);
     const startedAt = Date.now();
@@ -130,6 +133,7 @@ export abstract class BasePlatform implements Platform {
       logger.command(this.infoArgs());
       const infoStartedAt = Date.now();
       const info = await this.fetchInfo();
+      signal?.throwIfAborted();
       logger.line(`resolved in ${BasePlatform.elapsedSince(infoStartedAt)}`);
       logger.line(
         `title="${info.title}" uploader=${info.uploader ?? "null"} uploadDate=${info.uploadDate ?? "null"} id=${info.videoId ?? "null"} duration=${info.duration}`
@@ -147,7 +151,7 @@ export abstract class BasePlatform implements Platform {
         this.url,
       ];
 
-      await this.downloadWithRetry(downloadArgs, format, info.title, onProgress, logger);
+      await this.downloadWithRetry(downloadArgs, format, info.title, onProgress, logger, signal);
 
       const filePath = path.join(DOWNLOADS_DIR, `${id}.${ext}`);
       const sizeMB = BasePlatform.fileSizeMB(filePath);
@@ -155,6 +159,7 @@ export abstract class BasePlatform implements Platform {
       logger.line(`SUCCESS after ${BasePlatform.elapsedSince(startedAt)} total, file=${filePath} size=${sizeMB}MB`);
       return { id, filePath, title: info.title, ext };
     } catch (err) {
+      deleteDownloadFiles(id);
       logger.section("RESULT");
       logger.line(`FAILED after ${BasePlatform.elapsedSince(startedAt)} total: ${errorMessage(err)}`);
       throw err;
@@ -163,14 +168,16 @@ export abstract class BasePlatform implements Platform {
 
   /**
    * Runs the yt-dlp download itself, retrying up to MAX_ATTEMPTS times on a transient failure with
-   * a fixed delay in between. A permanent failure (per isRetryableError()) is never retried.
+   * a fixed delay in between. A permanent failure (per isRetryableError()) or a cancelled download
+   * is never retried.
    */
   private async downloadWithRetry(
     downloadArgs: string[],
     format: MediaFormat,
     title: string,
     onProgress: (update: ProgressUpdate) => void,
-    logger: DownloadLogger
+    logger: DownloadLogger,
+    signal?: AbortSignal
   ): Promise<void> {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       logger.section(`DOWNLOAD ATTEMPT ${attempt}/${MAX_ATTEMPTS}`);
@@ -188,16 +195,21 @@ export abstract class BasePlatform implements Platform {
 
       const attemptStartedAt = Date.now();
       try {
-        await runYtDlp(downloadArgs, (line) => {
-          logger.line(line);
-          const update = parseProgressLine(line, format);
-          if (update) onProgress(update);
-        });
+        await runYtDlp(
+          downloadArgs,
+          (line) => {
+            logger.line(line);
+            const update = parseProgressLine(line, format);
+            if (update) onProgress(update);
+          },
+          signal
+        );
         return;
       } catch (err) {
         logger.line(`attempt ${attempt}/${MAX_ATTEMPTS} failed after ${BasePlatform.elapsedSince(attemptStartedAt)}: ${errorMessage(err)}`);
-        if (attempt >= MAX_ATTEMPTS || !this.isRetryableError(err)) throw err;
+        if (signal?.aborted || attempt >= MAX_ATTEMPTS || !this.isRetryableError(err)) throw err;
         await delay(RETRY_DELAY_MS);
+        signal?.throwIfAborted();
       }
     }
   }

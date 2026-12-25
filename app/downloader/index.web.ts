@@ -120,6 +120,15 @@ function stopPolling(id: string) {
   }
 }
 
+/** Has the server cancel the job or discard its file. Fire-and-forget: the list is already updated. */
+async function deleteServerJob(id: string): Promise<void> {
+  try {
+    await fetch(`${SERVER_URL}/api/job/${id}`, { method: "DELETE" });
+  } catch {
+    // The server's own expiry cleans up whatever this request couldn't.
+  }
+}
+
 function pollJob(id: string) {
   const timer = setInterval(async () => {
     try {
@@ -256,10 +265,10 @@ export const downloader: Downloader = {
   },
 
   cancel(id: string) {
-    // The server has no cancel endpoint; this only stops polling. The job is removed immediately
-    // rather than left sitting in the list as "Abgebrochen" until "Fertige entfernen" is clicked.
+    // The job is removed immediately rather than left sitting in the list as "Abgebrochen" until
+    // "Fertige entfernen" is clicked; the server stops yt-dlp in the background.
     stopPolling(id);
-    jobs.delete(id);
+    if (jobs.delete(id)) void deleteServerJob(id);
     notify();
   },
 
@@ -268,12 +277,15 @@ export const downloader: Downloader = {
     if (!job || !isFinishedPhase(job.phase)) return;
     stopPolling(id);
     jobs.delete(id);
+    void deleteServerJob(id);
     notify();
   },
 
   clearFinished() {
     for (const [id, job] of jobs) {
-      if (isFinishedPhase(job.phase)) jobs.delete(id);
+      if (!isFinishedPhase(job.phase)) continue;
+      jobs.delete(id);
+      void deleteServerJob(id);
     }
     notify();
   },
