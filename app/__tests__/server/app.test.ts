@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { waitFor } from "@testing-library/react-native";
 import path from "node:path";
 import { PassThrough } from "node:stream";
@@ -444,7 +446,7 @@ describe("GET /api/download/:id", () => {
     expect(res.status).toBe(404);
   });
 
-  it("streams the file, sanitizes the ?name= query param, and deletes it afterward", async () => {
+  it("streams the file, sanitizes the ?name= query param, and keeps it for a second download", async () => {
     const id = "11111111-1111-1111-1111-111111111111";
     const filePath = path.join(DOWNLOADS_DIR, `${id}.mp3`);
     fs.writeFileSync(filePath, "fake audio content");
@@ -452,7 +454,9 @@ describe("GET /api/download/:id", () => {
     const res = await request(app).get(`/api/download/${id}`).query({ name: 'My<>Song' });
     expect(res.status).toBe(200);
     expect(res.headers["content-disposition"]).toContain("MySong.mp3");
-    await waitFor(() => expect(fs.existsSync(filePath)).toBe(false));
+    expect(res.headers["content-length"]).toBe("18");
+    expect((await request(app).get(`/api/download/${id}`)).status).toBe(200);
+    expect(fs.existsSync(filePath)).toBe(true);
   });
 
   it("falls back to 'audio' when ?name= strips down to nothing but illegal characters", async () => {
@@ -463,7 +467,6 @@ describe("GET /api/download/:id", () => {
     const res = await request(app).get(`/api/download/${id}`).query({ name: "<<<>>>" });
     expect(res.status).toBe(200);
     expect(res.headers["content-disposition"]).toContain("audio.mp3");
-    await waitFor(() => expect(fs.existsSync(filePath)).toBe(false));
   });
 
   it("responds 500 and keeps the file when the transfer errors before headers are sent", async () => {
@@ -481,12 +484,14 @@ describe("GET /api/download/:id", () => {
     const res = await request(app).get(`/api/download/${id}`);
 
     expect(res.status).toBe(500);
+    expect(res.body).toEqual({ errorKey: "errors.unknown" });
+    expect(res.headers["content-disposition"]).toBeUndefined();
     expect(fs.existsSync(filePath)).toBe(true);
     createReadStreamSpy.mockRestore();
     fs.unlinkSync(filePath);
   });
 
-  it("leaves the response alone when the transfer errors after headers were already sent", async () => {
+  it("drops the connection when the transfer errors after headers were already sent", async () => {
     const id = "55555555-5555-5555-5555-555555555555";
     const filePath = path.join(DOWNLOADS_DIR, `${id}.mp3`);
     fs.writeFileSync(filePath, "fake audio content");
@@ -499,13 +504,49 @@ describe("GET /api/download/:id", () => {
       return dest;
     }) as typeof fakeStream.pipe;
 
-    const res = await request(app).get(`/api/download/${id}`);
-
-    expect(res.status).toBe(200);
-    expect(res.text).toBe("partial content");
+    // The browser has to see a failed download, not a complete but truncated file.
+    await expect(request(app).get(`/api/download/${id}`).then()).rejects.toThrow();
     expect(fs.existsSync(filePath)).toBe(true);
     createReadStreamSpy.mockRestore();
     fs.unlinkSync(filePath);
+  });
+
+  it("answers HEAD with the same headers and no body", async () => {
+    const id = "88888888-8888-8888-8888-888888888888";
+    fs.writeFileSync(path.join(DOWNLOADS_DIR, `${id}.mp3`), "fake audio content");
+    const createReadStreamSpy = jest.spyOn(fs, "createReadStream");
+
+    const res = await request(app).head(`/api/download/${id}`);
+
+    expect(res.status).toBe(200);
+    expect(res.headers["content-length"]).toBe("18");
+    expect(res.headers["content-disposition"]).toContain("download.mp3");
+    expect(createReadStreamSpy).not.toHaveBeenCalled();
+    createReadStreamSpy.mockRestore();
+  });
+
+  it("404s a HEAD for a file that is gone", async () => {
+    const res = await request(app).head("/api/download/00000000-0000-0000-0000-000000000000");
+    expect(res.status).toBe(404);
+  });
+
+  it("closes the read stream when the client disconnects", async () => {
+    const id = "99999999-9999-9999-9999-999999999999";
+    fs.writeFileSync(path.join(DOWNLOADS_DIR, `${id}.mp3`), "fake audio content");
+    const fakeStream = new PassThrough();
+    const createReadStreamSpy = jest.spyOn(fs, "createReadStream").mockReturnValue(fakeStream as never);
+    const server = http.createServer(app).listen(0);
+    const { port } = server.address() as AddressInfo;
+
+    const clientRequest = http.get(`http://127.0.0.1:${port}/api/download/${id}`, (response) => {
+      response.once("data", () => clientRequest.destroy());
+    });
+    clientRequest.on("error", () => {});
+    fakeStream.write("part");
+
+    await waitFor(() => expect(fakeStream.destroyed).toBe(true));
+    createReadStreamSpy.mockRestore();
+    server.close();
   });
 
   it("streams a non-ASCII title via the RFC 5987 filename* fallback", async () => {
@@ -518,7 +559,6 @@ describe("GET /api/download/:id", () => {
     expect(res.status).toBe(200);
     expect(res.headers["content-disposition"]).toContain('filename="Z_rich Caf_.mp3"');
     expect(res.headers["content-disposition"]).toContain("filename*=UTF-8''Z%C3%BCrich%20Caf%C3%A9.mp3");
-    await waitFor(() => expect(fs.existsSync(filePath)).toBe(false));
   });
 
   it("falls back to 'download' as the filename when ?name= is omitted", async () => {
@@ -529,7 +569,6 @@ describe("GET /api/download/:id", () => {
     const res = await request(app).get(`/api/download/${id}`);
     expect(res.status).toBe(200);
     expect(res.headers["content-disposition"]).toContain("download.mp4");
-    await waitFor(() => expect(fs.existsSync(filePath)).toBe(false));
   });
 });
 

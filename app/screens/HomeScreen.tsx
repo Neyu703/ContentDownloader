@@ -317,9 +317,16 @@ export function HomeScreen() {
     setSharingId(job.id);
     try {
       if (Platform.OS === "web") {
-        const name = sanitizeFilename(filenameOverride ?? job.title ?? "download");
-        const [downloadUrl] = job.result.split("?");
-        window.location.href = `${downloadUrl}?name=${encodeURIComponent(name)}`;
+        setSubmitError(null);
+        try {
+          // Navigating to a file the server no longer has would replace the whole app with its error.
+          if (downloader.checkResult && !(await downloader.checkResult(job))) return;
+          const name = sanitizeFilename(filenameOverride ?? job.title ?? "download");
+          const [downloadUrl] = job.result.split("?");
+          window.location.href = `${downloadUrl}?name=${encodeURIComponent(name)}`;
+        } catch (err) {
+          setSubmitError((err as Error).message);
+        }
         return;
       }
       const fileUri = toFileUri(job.result);

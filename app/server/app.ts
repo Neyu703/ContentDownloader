@@ -279,22 +279,16 @@ async function handleDeleteJob(res: ServerResponse, jobId: string): Promise<void
   sendJson(res, 200, { ok: true });
 }
 
-/** Streams `filePath` to `res` as an attachment, invoking `callback(err)` exactly once — mirrors Express's res.download(). */
-function streamFile(filePath: string, res: ServerResponse, callback: (err?: Error) => void): void {
-  let settled = false;
-  const settle = (err?: Error) => {
-    if (settled) return;
-    settled = true;
-    callback(err);
-  };
-
-  const stream = fs.createReadStream(filePath);
-  stream.on("error", settle);
-  res.on("finish", () => settle());
-  stream.pipe(res);
-}
-
-async function handleDownload(res: ServerResponse, id: string, query: URLSearchParams): Promise<void> {
+/**
+ * Sends a finished file as an attachment (headers only for HEAD). The file stays for further
+ * downloads; dismissing the job or its expiry removes it.
+ */
+async function handleDownload(
+  req: IncomingMessage,
+  res: ServerResponse,
+  id: string,
+  query: URLSearchParams
+): Promise<void> {
   if (!DOWNLOAD_ID_PATTERN.test(id)) {
     sendJson(res, 400, { errorKey: "errors.invalidDownloadId" });
     return;
@@ -307,22 +301,30 @@ async function handleDownload(res: ServerResponse, id: string, query: URLSearchP
   }
   const filePath = path.join(DOWNLOADS_DIR, match);
   const ext = path.extname(match);
+  const { size } = fs.statSync(filePath);
 
   const downloadName = sanitizeFilename(query.get("name") ?? "download") + ext;
   res.setHeader("Content-Disposition", contentDispositionHeader(downloadName));
-  streamFile(filePath, res, (err) => {
-    if (err) {
-      // Client aborted mid-transfer, or the read failed — leave the file in place so a retry can
-      // still succeed. Before headers went out we can still report a clean 500; after that all we
-      // can do is truncate the connection instead of leaving it hanging open.
-      // streamFile only ever invokes this callback once (its `settled` guard), so if we're here
-      // for an error, the 'finish' event hasn't fired yet and the response can't be ended already.
-      if (!res.headersSent) sendJson(res, 500, { errorKey: "errors.unknown" });
-      else res.end();
+  res.setHeader("Content-Length", size);
+  if (req.method === "HEAD") {
+    res.end();
+    return;
+  }
+
+  const stream = fs.createReadStream(filePath);
+  stream.on("error", () => {
+    // After the headers only a broken connection tells the browser that the file is incomplete.
+    if (res.headersSent) {
+      res.destroy();
       return;
     }
-    fs.unlink(filePath, () => {});
+    res.removeHeader("Content-Length");
+    res.removeHeader("Content-Disposition");
+    sendJson(res, 500, { errorKey: "errors.unknown" });
   });
+  // A client that disconnects would otherwise leave the file open.
+  res.on("close", () => stream.destroy());
+  stream.pipe(res);
 }
 
 /**
@@ -386,8 +388,9 @@ export const app = async (req: IncomingMessage, res: ServerResponse): Promise<vo
     const deleteJobMatch = method === "DELETE" ? pathname.match(/^\/api\/job\/([^/]+)$/) : null;
     if (deleteJobMatch) return await handleDeleteJob(res, decodeURIComponent(deleteJobMatch[1]));
 
-    const downloadMatch = method === "GET" ? pathname.match(/^\/api\/download\/([^/]+)$/) : null;
-    if (downloadMatch) return await handleDownload(res, decodeURIComponent(downloadMatch[1]), searchParams);
+    const downloadMatch =
+      method === "GET" || method === "HEAD" ? pathname.match(/^\/api\/download\/([^/]+)$/) : null;
+    if (downloadMatch) return await handleDownload(req, res, decodeURIComponent(downloadMatch[1]), searchParams);
 
     if (method === "GET" && !pathname.startsWith("/api/")) {
       serveStatic(res, pathname);

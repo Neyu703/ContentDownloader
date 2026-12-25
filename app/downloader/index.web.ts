@@ -252,6 +252,23 @@ export const downloader: Downloader = {
     await fetchJson("/api/cookies", { method: "DELETE" });
   },
 
+  async checkResult(job) {
+    // Only called for a finished job, which always has a result url.
+    const [fileUrl] = job.result!.split("?");
+    let res: Response;
+    try {
+      res = await fetch(fileUrl, { method: "HEAD" });
+    } catch {
+      throw new Error(i18n.t("errors.serverUnreachable", { serverUrl: SERVER_URL }));
+    }
+    if (res.status === 404) {
+      patchJob(job.id, { phase: "error", errorKey: "errors.fileExpired" });
+      return false;
+    }
+    if (!res.ok) throw new Error(i18n.t("errors.unknown"));
+    return true;
+  },
+
   updateJobPreview(id, info: PreviewPatch) {
     // Only fills in fields still missing — never overwrites the confirmed title the server sends
     // once the job actually finishes.

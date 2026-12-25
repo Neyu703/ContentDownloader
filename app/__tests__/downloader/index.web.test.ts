@@ -611,6 +611,64 @@ describe("telling the server to drop a job", () => {
   });
 });
 
+describe("checkResult", () => {
+  async function finishedJob(downloader: Downloader) {
+    jest
+      .mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse({ service: "content-downloader-server" }))
+      .mockResolvedValueOnce(jsonResponse({ jobId: "job-1" }))
+      .mockResolvedValueOnce(jsonResponse({ stage: "done", resultId: "r1", title: "My Song", ext: "mp3" }));
+    await downloader.enqueue({ url: "u", format: "audio", quality: "320" });
+    const listener = jest.fn();
+    downloader.subscribe(listener);
+    await jest.advanceTimersByTimeAsync(600);
+    jest.mocked(fetch).mockClear();
+    return { listener, job: listener.mock.calls.at(-1)![0][0] };
+  }
+
+  function headResponse(status: number) {
+    return { ok: status < 400, status } as Response;
+  }
+
+  it("asks for the file without its name query and confirms it is there", async () => {
+    const downloader = freshDownloader();
+    const { job } = await finishedJob(downloader);
+    jest.mocked(fetch).mockResolvedValueOnce(headResponse(200));
+
+    await expect(downloader.checkResult!(job)).resolves.toBe(true);
+
+    expect(fetch).toHaveBeenCalledWith("http://localhost:3001/api/download/r1", { method: "HEAD" });
+  });
+
+  it("turns the job into an error once the server no longer has the file", async () => {
+    const downloader = freshDownloader();
+    const { job, listener } = await finishedJob(downloader);
+    jest.mocked(fetch).mockResolvedValueOnce(headResponse(404));
+
+    await expect(downloader.checkResult!(job)).resolves.toBe(false);
+
+    expect(listener.mock.calls.at(-1)![0][0]).toMatchObject({ phase: "error", errorKey: "errors.fileExpired" });
+  });
+
+  it("throws when the server can't be reached", async () => {
+    const downloader = freshDownloader();
+    const { job } = await finishedJob(downloader);
+    jest.mocked(fetch).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+    await expect(downloader.checkResult!(job)).rejects.toThrow(/nicht erreichbar/);
+  });
+
+  it("throws on any other error status and leaves the job as it is", async () => {
+    const downloader = freshDownloader();
+    const { job, listener } = await finishedJob(downloader);
+    jest.mocked(fetch).mockResolvedValueOnce(headResponse(500));
+
+    await expect(downloader.checkResult!(job)).rejects.toThrow("Unbekannter Fehler.");
+
+    expect(listener.mock.calls.at(-1)![0][0].phase).toBe("done");
+  });
+});
+
 describe("removeJob", () => {
   it("no-ops cleanly when called for an id that was never polling (stopPolling's false branch)", () => {
     const downloader = freshDownloader();

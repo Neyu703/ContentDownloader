@@ -18,6 +18,7 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Live progress: percentage, downloaded/total size, speed, ETA; automatic retry on transient errors
 - Cancel a running job (yt-dlp is stopped and its partial files are removed), clear finished jobs; edit a finished download's title before saving or sharing
 - At most two downloads run at once; the others wait in a queue
+- Web: a finished file can be downloaded again for six hours, until you remove the job
 - YouTube cookie import (paste, upload, or drag-and-drop a `cookies.txt`) for age-restricted or login-only videos
 - Settings: language (de/en), light/dark/system theme, customizable animated backgrounds, and (Android) the Downloads save folder
 - Android: save the finished file straight to the device's public Downloads folder, or share it

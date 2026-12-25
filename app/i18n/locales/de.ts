@@ -261,6 +261,7 @@ export const de = {
     jobNotFound: "Job nicht gefunden.",
     invalidDownloadId: "Ungültige ID.",
     fileNotFound: "Datei nicht gefunden.",
+    fileExpired: "Die Datei liegt nicht mehr auf dem Server. Erneut versuchen lädt sie noch einmal.",
     videoInfoFailed: "Video-Informationen konnten nicht geladen werden.",
     playlistInfoFailed: "Playlist konnte nicht geladen werden.",
     signInRequired: "Dieses Video verlangt eine YouTube-Anmeldung und kann nicht heruntergeladen werden.",

@@ -912,6 +912,48 @@ describe("handleShare", () => {
     );
   });
 
+  function onWeb(checkResult: jest.Mock): { href: string } {
+    Platform.OS = "web";
+    const location = { href: "" };
+    (globalThis as { window?: { location?: { href?: string } } }).window = { location };
+    mockDownloader = makeDownloader({ checkResult });
+    return location;
+  }
+
+  it("asks the downloader whether the file is still there before navigating to it", async () => {
+    const checkResult = jest.fn().mockResolvedValue(true);
+    const location = onWeb(checkResult);
+    await render(<HomeScreen />);
+    await mockDownloader.push([finishedJob()]);
+
+    await fireEvent.press(screen.getByText("MP3 herunterladen"));
+
+    await waitFor(() => expect(location.href).toBe("/cache/song.mp3?name=My%20Song"));
+    expect(checkResult).toHaveBeenCalledWith(expect.objectContaining({ result: "/cache/song.mp3" }));
+  });
+
+  it("stays in the app when the file is gone", async () => {
+    const location = onWeb(jest.fn().mockResolvedValue(false));
+    await render(<HomeScreen />);
+    await mockDownloader.push([finishedJob()]);
+
+    await fireEvent.press(screen.getByText("MP3 herunterladen"));
+
+    await waitFor(() => expect(screen.getByText("MP3 herunterladen")).toBeTruthy());
+    expect(location.href).toBe("");
+  });
+
+  it("shows why the file could not be checked, without navigating", async () => {
+    const location = onWeb(jest.fn().mockRejectedValue(new Error("Server weg")));
+    await render(<HomeScreen />);
+    await mockDownloader.push([finishedJob()]);
+
+    await fireEvent.press(screen.getByText("MP3 herunterladen"));
+
+    await waitFor(() => expect(screen.getByText("Server weg")).toBeTruthy());
+    expect(location.href).toBe("");
+  });
+
   it("shares a file:// prefixed path unchanged when sharing is available", async () => {
     (Sharing.isAvailableAsync as jest.Mock).mockResolvedValue(true);
     (Sharing.shareAsync as jest.Mock).mockResolvedValue(undefined);

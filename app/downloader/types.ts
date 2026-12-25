@@ -94,6 +94,11 @@ export interface Downloader {
   resetDownloadsFolder?(): Promise<void>;
   /** GitHub Pages build only — whether the ContentDownloader server on this computer answers. */
   checkServer?(): Promise<boolean>;
+  /**
+   * Web only — whether a finished job's file can still be downloaded. Resolves to false (and turns
+   * the job into an error) once the server no longer has it; rejects if the server can't be asked.
+   */
+  checkResult?(job: JobState): Promise<boolean>;
   /** Web only (talks to the local server) — fetches title/duration/thumbnail for a preview before starting a download. */
   getVideoInfo?(url: string, signal?: AbortSignal): Promise<VideoInfo>;
   /** Web only — patches title/duration/thumbnail onto a job that was already started before the preview info arrived. */

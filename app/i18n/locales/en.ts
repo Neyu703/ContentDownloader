@@ -260,6 +260,7 @@ export const en: typeof de = {
     jobNotFound: "Job not found.",
     invalidDownloadId: "Invalid id.",
     fileNotFound: "File not found.",
+    fileExpired: "This file is no longer on the server. Try again to download it once more.",
     videoInfoFailed: "Couldn't load video information.",
     playlistInfoFailed: "Couldn't load the playlist.",
     signInRequired: "This video requires signing in to YouTube and can't be downloaded.",
