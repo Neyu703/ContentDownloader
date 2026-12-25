@@ -1,4 +1,4 @@
-import { Pressable, Text } from "react-native";
+import { Pressable, ScrollView, Text } from "react-native";
 import { useTranslation } from "react-i18next";
 import { backgroundRegistry } from "../backgrounds/registry";
 import { useBackground } from "../backgrounds/BackgroundContext";
@@ -27,18 +27,20 @@ export function BackgroundSettingsModal({ visible, onClose }: { visible: boolean
   return (
     <OverlayModal visible={visible} onClose={onClose}>
       <Pressable style={styles.backgroundSettingsModal} onPress={() => {}} accessibilityRole="none">
-        <Text style={styles.backgroundSettingsTitle}>{translate("background.title")}</Text>
-        <Dropdown options={options} value={backgroundId} onChange={handleSelect} />
-        {definition && (
-          <definition.ParamsPanel params={params} onChange={(nextParams) => setBackground(backgroundId, nextParams)} />
-        )}
-        <Pressable
-          style={withFeedback(styles, [styles.linkButton, styles.linkFlushTop])}
-          onPress={onClose}
-          accessibilityRole="button"
-        >
-          <Text style={styles.linkText}>{translate("background.closeButton")}</Text>
-        </Pressable>
+        <ScrollView contentContainerStyle={styles.backgroundSettingsContent}>
+          <Text style={styles.backgroundSettingsTitle}>{translate("background.title")}</Text>
+          <Dropdown options={options} value={backgroundId} onChange={handleSelect} />
+          {definition && (
+            <definition.ParamsPanel params={params} onChange={(nextParams) => setBackground(backgroundId, nextParams)} />
+          )}
+          <Pressable
+            style={withFeedback(styles, [styles.linkButton, styles.linkFlushTop])}
+            onPress={onClose}
+            accessibilityRole="button"
+          >
+            <Text style={styles.linkText}>{translate("background.closeButton")}</Text>
+          </Pressable>
+        </ScrollView>
       </Pressable>
     </OverlayModal>
   );
