@@ -306,18 +306,84 @@ describe("pollJob (driven via enqueue + fake timers)", () => {
     expect(jobsArg[0].etaSeconds).toBeNull();
   });
 
-  it("moves to error and stops polling when fetch itself throws", async () => {
+  async function lastJob(downloader: Downloader) {
+    const listener = jest.fn();
+    downloader.subscribe(listener)();
+    return listener.mock.calls[0][0][0];
+  }
+
+  it("keeps polling through a short network failure", async () => {
     const downloader = freshDownloader();
     await enqueueAndGetId(downloader);
-    const listener = jest.fn();
-    downloader.subscribe(listener);
+    jest.mocked(fetch).mockRejectedValue(new Error("offline"));
+    await jest.advanceTimersByTimeAsync(10 * 600);
+    expect((await lastJob(downloader)).phase).toBe("queued");
 
-    jest.mocked(fetch).mockRejectedValueOnce(new Error("offline"));
+    jest.mocked(fetch).mockResolvedValue(jsonResponse({ stage: "downloading", progress: 30 }));
     await jest.advanceTimersByTimeAsync(600);
 
-    const [jobsArg] = listener.mock.calls.at(-1)!;
-    expect(jobsArg[0]).toMatchObject({ phase: "error", errorKey: "errors.serverUnreachable" });
-    expect(jobsArg[0].errorParams?.serverUrl).toContain("localhost");
+    expect(await lastJob(downloader)).toMatchObject({ phase: "downloading", progress: 30 });
+  });
+
+  it("gives up after more than ten failures in a row and stops polling", async () => {
+    const downloader = freshDownloader();
+    await enqueueAndGetId(downloader);
+    jest.mocked(fetch).mockClear().mockRejectedValue(new Error("offline"));
+
+    await jest.advanceTimersByTimeAsync(20 * 600);
+
+    expect(fetch).toHaveBeenCalledTimes(11);
+    const job = await lastJob(downloader);
+    expect(job).toMatchObject({ phase: "error", errorKey: "errors.serverUnreachable" });
+    expect(job.errorParams?.serverUrl).toContain("localhost");
+  });
+
+  it("counts only failures in a row", async () => {
+    const downloader = freshDownloader();
+    await enqueueAndGetId(downloader);
+    jest.mocked(fetch).mockRejectedValue(new Error("offline"));
+    await jest.advanceTimersByTimeAsync(10 * 600);
+    jest.mocked(fetch).mockResolvedValueOnce(jsonResponse({ stage: "downloading", progress: 30 }));
+    await jest.advanceTimersByTimeAsync(600);
+
+    await jest.advanceTimersByTimeAsync(10 * 600);
+
+    expect((await lastJob(downloader)).phase).toBe("downloading");
+  });
+
+  it("does not start the next poll before the previous one has ended", async () => {
+    const downloader = freshDownloader();
+    await enqueueAndGetId(downloader);
+    let answer!: (response: Response) => void;
+    jest
+      .mocked(fetch)
+      .mockClear()
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => (answer = resolve)));
+
+    await jest.advanceTimersByTimeAsync(5 * 600);
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    jest.mocked(fetch).mockResolvedValue(jsonResponse({ stage: "downloading", progress: 30 }));
+    answer(jsonResponse({ stage: "downloading", progress: 20 }));
+    await jest.advanceTimersByTimeAsync(600);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("schedules no further poll once the job was cancelled while one was in flight", async () => {
+    const downloader = freshDownloader();
+    await enqueueAndGetId(downloader);
+    jest
+      .mocked(fetch)
+      .mockClear()
+      .mockImplementationOnce(() => {
+        downloader.cancel("job-1");
+        return Promise.reject(new Error("offline"));
+      });
+
+    await jest.advanceTimersByTimeAsync(5 * 600);
+
+    // The failed poll and the DELETE that cancel sends, nothing after that.
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 });
 

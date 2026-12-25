@@ -10,6 +10,9 @@ import type { Downloader, DownloadRequest, JobPhase, JobState, PlaylistInfo, Pre
 const CONFIGURED_SERVER_URL = process.env.EXPO_PUBLIC_SERVER_URL;
 const SERVER_URL = CONFIGURED_SERVER_URL || (__DEV__ ? "http://localhost:3001" : "");
 const POLL_INTERVAL_MS = 600;
+// A short network hiccup must not fail a download that goes on in the server, so only more than
+// this many failed polls in a row (about 6 s) count as the server being gone.
+const MAX_FAILED_POLLS = 10;
 // A public page calling localhost stays pending while the browser asks the user for permission, so
 // the Pages build waits much longer. A server that isn't running still fails at once.
 const PING_TIMEOUT_MS = CONFIGURED_SERVER_URL ? 120_000 : 2000;
@@ -47,7 +50,7 @@ function parseEtaToSeconds(eta: string): number | null {
 }
 
 const jobs = new Map<string, JobState>();
-const pollers = new Map<string, ReturnType<typeof setInterval>>();
+const pollers = new Map<string, ReturnType<typeof setTimeout>>();
 const listeners = new Set<(jobs: JobState[], setup: SetupState) => void>();
 
 // The web build talks to the local Express server; without a bounded timeout a dropped connection
@@ -115,7 +118,7 @@ function patchJob(id: string, patch: Partial<JobState>) {
 function stopPolling(id: string) {
   const timer = pollers.get(id);
   if (timer) {
-    clearInterval(timer);
+    clearTimeout(timer);
     pollers.delete(id);
   }
 }
@@ -129,57 +132,71 @@ async function deleteServerJob(id: string): Promise<void> {
   }
 }
 
-function pollJob(id: string) {
-  const timer = setInterval(async () => {
-    try {
-      const res = await fetch(`${SERVER_URL}/api/job/${id}`);
-      if (!res.ok) {
-        stopPolling(id);
-        const { errorKey, errorParams } = await parseErrorKeyParams(res);
-        patchJob(id, { phase: "error", errorKey, errorParams });
-        return;
-      }
-      const job: ServerJob = await res.json();
+/** Asks the server for the job once and applies the answer; false once the job has ended. */
+async function pollOnce(id: string): Promise<boolean> {
+  const res = await fetch(`${SERVER_URL}/api/job/${id}`);
+  if (!res.ok) {
+    stopPolling(id);
+    const { errorKey, errorParams } = await parseErrorKeyParams(res);
+    patchJob(id, { phase: "error", errorKey, errorParams });
+    return false;
+  }
+  const job: ServerJob = await res.json();
 
-      if (job.stage === "done" && job.resultId && job.title && job.ext) {
-        stopPolling(id);
-        patchJob(id, {
-          phase: "done",
-          title: job.title,
-          ext: job.ext as JobState["ext"],
-          progress: 100,
-          result: `${SERVER_URL}/api/download/${job.resultId}?name=${encodeURIComponent(job.title)}`,
-        });
-        return;
-      }
-      if (job.stage === "error") {
+  if (job.stage === "done" && job.resultId && job.title && job.ext) {
+    stopPolling(id);
+    patchJob(id, {
+      phase: "done",
+      title: job.title,
+      ext: job.ext as JobState["ext"],
+      progress: 100,
+      result: `${SERVER_URL}/api/download/${job.resultId}?name=${encodeURIComponent(job.title)}`,
+    });
+    return false;
+  }
+  if (job.stage === "error") {
+    stopPolling(id);
+    patchJob(id, {
+      phase: "error",
+      errorKey: job.errorKey ?? "errors.unknown",
+      errorParams: job.errorParams,
+    });
+    return false;
+  }
+  patchJob(id, {
+    phase: STAGE_TO_PHASE[job.stage],
+    progress: job.progress,
+    downloadedMB: job.downloadedMB,
+    totalMB: job.totalMB,
+    speedMBs: job.speedMBs,
+    etaSeconds: job.eta ? parseEtaToSeconds(job.eta) : null,
+    lastLine: "",
+    lastLineKey: job.messageKey,
+    lastLineParams: job.messageParams,
+  });
+  return true;
+}
+
+/** Polls until the job ends or is removed, starting each request only after the previous one ended. */
+function pollJob(id: string, failedPolls = 0) {
+  const timer = setTimeout(async () => {
+    let isRunning = true;
+    let failuresInARow = 0;
+    try {
+      isRunning = await pollOnce(id);
+    } catch {
+      failuresInARow = failedPolls + 1;
+      if (failuresInARow > MAX_FAILED_POLLS) {
         stopPolling(id);
         patchJob(id, {
           phase: "error",
-          errorKey: job.errorKey ?? "errors.unknown",
-          errorParams: job.errorParams,
+          errorKey: "errors.serverUnreachable",
+          errorParams: { serverUrl: SERVER_URL },
         });
         return;
       }
-      patchJob(id, {
-        phase: STAGE_TO_PHASE[job.stage],
-        progress: job.progress,
-        downloadedMB: job.downloadedMB,
-        totalMB: job.totalMB,
-        speedMBs: job.speedMBs,
-        etaSeconds: job.eta ? parseEtaToSeconds(job.eta) : null,
-        lastLine: "",
-        lastLineKey: job.messageKey,
-        lastLineParams: job.messageParams,
-      });
-    } catch {
-      stopPolling(id);
-      patchJob(id, {
-        phase: "error",
-        errorKey: "errors.serverUnreachable",
-        errorParams: { serverUrl: SERVER_URL },
-      });
     }
+    if (isRunning && jobs.has(id)) pollJob(id, failuresInARow);
   }, POLL_INTERVAL_MS);
   pollers.set(id, timer);
 }
