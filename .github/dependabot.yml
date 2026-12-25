@@ -33,17 +33,8 @@ updates:
           - "version-update:semver-major"
           - "version-update:semver-minor"
       - dependency-name: "react"
-        update-types:
-          - "version-update:semver-major"
-          - "version-update:semver-minor"
       - dependency-name: "react-dom"
-        update-types:
-          - "version-update:semver-major"
-          - "version-update:semver-minor"
       - dependency-name: "react-native"
-        update-types:
-          - "version-update:semver-major"
-          - "version-update:semver-minor"
       - dependency-name: "react-native-*"
         update-types:
           - "version-update:semver-major"
