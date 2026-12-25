@@ -163,7 +163,9 @@ export function JobCard({
       </View>
 
       {job.phase === "error" ? (
-        <Text style={styles.errorText}>{errorText}</Text>
+        <Text style={styles.errorText} accessibilityRole="alert">
+          {errorText}
+        </Text>
       ) : job.phase === "done" || job.phase === "cancelled" ? (
         <Text style={styles.statusText}>{translate(`phase.${job.phase}`)}</Text>
       ) : (
@@ -289,7 +291,11 @@ export function JobCard({
           </Pressable>
         )}
       </View>
-      {saveState === "error" && <Text style={styles.errorText}>{translate("jobCard.saveFailed")}</Text>}
+      {saveState === "error" && (
+        <Text style={styles.errorText} accessibilityRole="alert">
+          {translate("jobCard.saveFailed")}
+        </Text>
+      )}
     </View>
   );
 }

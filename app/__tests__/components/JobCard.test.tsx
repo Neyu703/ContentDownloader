@@ -547,3 +547,35 @@ describe("JobCard — save flow", () => {
     expect(onShare).toHaveBeenCalled();
   });
 });
+
+describe("JobCard — errors are announced", () => {
+  it("marks the job's error text as an alert", async () => {
+    await render(
+      <JobCard
+        job={{ ...BASE_JOB, phase: "error", errorKey: "errors.unknown" }}
+        now={Date.now()}
+        onCancel={noop}
+        onRetry={noop}
+        onShare={noop}
+        isSharing={false}
+      />
+    );
+    expect(screen.getByRole("alert").props.children).toBe("Unbekannter Fehler.");
+  });
+
+  it("marks a failed save as an alert", async () => {
+    await render(
+      <JobCard
+        job={{ ...BASE_JOB, phase: "done", result: "/cache/a.mp3", ext: "mp3" }}
+        now={Date.now()}
+        onCancel={noop}
+        onRetry={noop}
+        onShare={noop}
+        isSharing={false}
+        onSave={() => Promise.reject(new Error("full"))}
+      />
+    );
+    await fireEvent.press(screen.getByText("MP3 speichern"));
+    expect((await screen.findByRole("alert")).props.children).toBe("Speichern fehlgeschlagen.");
+  });
+});

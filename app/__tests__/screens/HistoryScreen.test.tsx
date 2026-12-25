@@ -1,6 +1,6 @@
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { NavigationContainer } from "@react-navigation/native";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { Text } from "react-native";
 import { downloader } from "../../downloader";
 import { initI18n } from "../../i18n";
@@ -111,6 +111,61 @@ describe("HistoryScreen", () => {
       thumbnail: null,
     });
     await waitFor(() => expect(screen.getByText("Home Screen Placeholder")).toBeTruthy());
+  });
+
+  describe("downloading again", () => {
+    async function renderWithEntry() {
+      (loadHistory as jest.Mock).mockResolvedValue([makeEntry({ title: "Foo" })]);
+      await renderHistoryScreen();
+      await waitFor(() => expect(screen.getByText("Foo")).toBeTruthy());
+    }
+
+    it("stays on the tab and shows why when the server is unreachable", async () => {
+      (downloader.enqueue as jest.Mock).mockRejectedValueOnce(new Error("Server weg"));
+      await renderWithEntry();
+
+      await fireEvent.press(screen.getByText("Erneut herunterladen"));
+
+      await waitFor(() => expect(screen.getByRole("alert").props.children).toBe("Server weg"));
+      expect(screen.queryByText("Home Screen Placeholder")).toBeNull();
+      expect(screen.getByText("Erneut herunterladen")).toBeTruthy();
+    });
+
+    it("falls back to a generic message for a non-Error rejection", async () => {
+      (downloader.enqueue as jest.Mock).mockRejectedValueOnce("boom");
+      await renderWithEntry();
+
+      await fireEvent.press(screen.getByText("Erneut herunterladen"));
+
+      await waitFor(() => expect(screen.getByText("Herunterladen fehlgeschlagen.")).toBeTruthy());
+    });
+
+    it("disables the button while the request is in flight and only then switches to Home", async () => {
+      let accept!: (id: string) => void;
+      (downloader.enqueue as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => (accept = resolve)));
+      await renderWithEntry();
+
+      // Not awaited: the press only settles once the pending request below does.
+      fireEvent.press(screen.getByText("Erneut herunterladen"));
+      await fireEvent.press(await screen.findByText("Wird gestartet…"));
+
+      expect(downloader.enqueue).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText("Home Screen Placeholder")).toBeNull();
+      await act(async () => accept("job-1"));
+      await waitFor(() => expect(screen.getByText("Home Screen Placeholder")).toBeTruthy());
+    });
+
+    it("forgets the error once the tab is left and revisited", async () => {
+      (downloader.enqueue as jest.Mock).mockRejectedValueOnce(new Error("Server weg"));
+      await renderWithEntry();
+      await fireEvent.press(screen.getByText("Erneut herunterladen"));
+      await waitFor(() => expect(screen.getByText("Server weg")).toBeTruthy());
+
+      await fireEvent.press(screen.getByText("Home"));
+      await fireEvent.press(screen.getByText("History"));
+
+      await waitFor(() => expect(screen.queryByText("Server weg")).toBeNull());
+    });
   });
 
   describe("removing entries", () => {

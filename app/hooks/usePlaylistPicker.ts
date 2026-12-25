@@ -127,6 +127,7 @@ export function usePlaylistPicker(params: {
     const entries = info.entries.filter((_, index) => selected.has(index));
     const groupId = generateGroupId();
     setPlaylistPicker(null);
+    setSubmitError(null);
     onUrlConsumed();
 
     // Sequential, not Promise.all: keeps job cards appearing (and queuing for a download slot) in

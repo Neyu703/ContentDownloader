@@ -49,6 +49,18 @@ const historySetting = createPersistedSetting<HistoryEntry[]>("contentdownloader
   serialize: (value) => JSON.stringify(value),
 });
 
+let pendingChange: Promise<unknown> = Promise.resolve();
+
+/**
+ * Appending and removing are read-modify-write, so they run one after another; otherwise two jobs
+ * finishing together would overwrite each other. A failure rejects for its own caller only.
+ */
+function serialised(change: () => Promise<void>): Promise<void> {
+  const result = pendingChange.then(change);
+  pendingChange = result.catch(() => {});
+  return result;
+}
+
 /** Reads the saved download history, oldest first. */
 export const loadHistory = historySetting.load;
 
@@ -63,12 +75,14 @@ export const loadHistory = historySetting.load;
  */
 export async function appendHistoryEntries(entries: HistoryEntry[]): Promise<void> {
   if (entries.length === 0) return;
-  const current = await historySetting.load();
-  const recordedIds = new Set(current.map((entry) => entry.id));
-  const newEntries = entries.filter((entry) => !recordedIds.has(entry.id));
-  if (newEntries.length === 0) return;
-  const merged = [...current, ...newEntries].sort((first, second) => first.completedAt - second.completedAt);
-  await historySetting.save(merged.slice(-HISTORY_CAP));
+  await serialised(async () => {
+    const current = await historySetting.load();
+    const recordedIds = new Set(current.map((entry) => entry.id));
+    const newEntries = entries.filter((entry) => !recordedIds.has(entry.id));
+    if (newEntries.length === 0) return;
+    const merged = [...current, ...newEntries].sort((first, second) => first.completedAt - second.completedAt);
+    await historySetting.save(merged.slice(-HISTORY_CAP));
+  });
 }
 
 /**
@@ -76,8 +90,10 @@ export async function appendHistoryEntries(entries: HistoryEntry[]): Promise<voi
  * empty list for "clear all", so an entry recorded concurrently (a download finishing meanwhile)
  * survives.
  */
-export async function removeHistoryEntries(ids: string[]): Promise<void> {
+export function removeHistoryEntries(ids: string[]): Promise<void> {
   const idsToRemove = new Set(ids);
-  const current = await historySetting.load();
-  await historySetting.save(current.filter((entry) => !idsToRemove.has(entry.id)));
+  return serialised(async () => {
+    const current = await historySetting.load();
+    await historySetting.save(current.filter((entry) => !idsToRemove.has(entry.id)));
+  });
 }
