@@ -19,6 +19,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { COOKIES_FILE } from "../../../server/cookies.js";
 import * as environment from "../../../server/environment.js";
+import { clearInfoCache } from "../../../server/infoCache.js";
 import type { ProgressUpdate } from "../../../server/progress.js";
 import { TikTok } from "../../../server/platforms/TikTok.js";
 
@@ -57,6 +58,7 @@ function allLoggedContent(): string {
 }
 
 beforeEach(() => {
+  clearInfoCache();
   jest.mocked(fs.existsSync).mockReturnValue(true);
   jest.mocked(fs.readdirSync).mockReturnValue([] as never);
   jest.mocked(fs.statSync).mockReturnValue({ size: 1024 * 1024, mtimeMs: 0 } as never);
@@ -456,5 +458,138 @@ describe("download / parseProgressLine / buildFormatArgs (via download)", () => 
     await promise;
     // 10 kept (MAX_LOG_FILES), 2 oldest (lowest mtime = old-0, old-1) evicted.
     expect(fs.unlinkSync).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("metadata reuse", () => {
+  async function lookUpPreview(): Promise<void> {
+    const infoChild = createFakeChild();
+    mockNextSpawn(infoChild);
+    const preview = tiktok().lookUpInfo();
+    await resolveSpawn(infoChild, JSON.stringify({ title: "Previewed" }));
+    await preview;
+  }
+
+  it("downloads without looking the metadata up again after the preview", async () => {
+    await lookUpPreview();
+    const downloadChild = createFakeChild();
+    mockNextSpawn(downloadChild);
+
+    const promise = tiktok().download("audio", "320", jest.fn());
+    // The download only spawns once the cached lookup has been delivered.
+    await new Promise(setImmediate);
+    await resolveSpawn(downloadChild, "");
+
+    await expect(promise).resolves.toMatchObject({ title: "Previewed" });
+    expect(spawn).toHaveBeenCalledTimes(2);
+    expect(allLoggedContent().match(/--dump-json/g)).toBeNull();
+    expect(allLoggedContent()).toContain("metadata reused from an earlier lookup");
+  });
+
+  it("logs the info command when the download looks the metadata up itself", async () => {
+    const infoChild = createFakeChild();
+    const downloadChild = createFakeChild();
+    mockNextSpawn(infoChild);
+    mockNextSpawn(downloadChild);
+
+    const promise = tiktok().download("audio", "320", jest.fn());
+    await resolveSpawn(infoChild, JSON.stringify({ title: "T" }));
+    await resolveSpawn(downloadChild, "");
+    await promise;
+
+    expect(allLoggedContent()).toContain("--dump-json");
+    expect(allLoggedContent()).not.toContain("metadata reused");
+  });
+});
+
+describe("download cancellation and cleanup", () => {
+  /** Lets readdirSync report this job's files, so the cleanup has something to remove. */
+  function filesOfJob(): void {
+    jest.mocked(fs.readdirSync).mockImplementation((() => {
+      const id = String(jest.mocked(fs.createWriteStream).mock.calls[0][0]).match(/([0-9a-f-]{36})\.log$/)![1];
+      return [`${id}.mp3.part`, "unrelated.mp3"];
+    }) as never);
+  }
+
+  function createKillableChild() {
+    return Object.assign(createFakeChild(), { kill: jest.fn() });
+  }
+
+  it("does not start anything when the signal is already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(tiktok().download("audio", "320", jest.fn(), controller.signal)).rejects.toThrow(/abort/i);
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it("stops before downloading when aborted during the info lookup", async () => {
+    const infoChild = createKillableChild();
+    mockNextSpawn(infoChild);
+    const controller = new AbortController();
+    const promise = tiktok().download("audio", "320", jest.fn(), controller.signal);
+
+    controller.abort();
+    await resolveSpawn(infoChild, JSON.stringify({ title: "T" }));
+
+    await expect(promise).rejects.toThrow(/abort/i);
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(infoChild.kill).not.toHaveBeenCalled();
+  });
+
+  it("stops the running download, never retries it and removes its partial files", async () => {
+    const infoChild = createKillableChild();
+    const downloadChild = createKillableChild();
+    mockNextSpawn(infoChild);
+    mockNextSpawn(downloadChild);
+    const controller = new AbortController();
+    const promise = tiktok().download("audio", "320", jest.fn(), controller.signal);
+    await resolveSpawn(infoChild, JSON.stringify({ title: "T" }));
+    filesOfJob();
+
+    controller.abort();
+    downloadChild.emit("close", 1);
+
+    await expect(promise).rejects.toThrow(/abort/i);
+    expect(spawn).toHaveBeenCalledTimes(2);
+    expect(fs.unlinkSync).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(fs.unlinkSync).mock.calls[0][0]).toMatch(/\.mp3\.part$/);
+  });
+
+  it("starts no further attempt when aborted while waiting to retry", async () => {
+    jest.useFakeTimers();
+    try {
+      const infoChild = createKillableChild();
+      const downloadChild = createKillableChild();
+      mockNextSpawn(infoChild);
+      mockNextSpawn(downloadChild);
+      const controller = new AbortController();
+      const onProgress = jest.fn();
+      const promise = tiktok().download("audio", "320", onProgress, controller.signal);
+      const assertion = expect(promise).rejects.toThrow(/abort/i);
+      await resolveSpawn(infoChild, JSON.stringify({ title: "T" }));
+      downloadChild.emit("close", 1);
+      await Promise.resolve();
+
+      controller.abort();
+      await jest.advanceTimersByTimeAsync(2000);
+
+      await assertion;
+      expect(spawn).toHaveBeenCalledTimes(2);
+      expect(onProgress).not.toHaveBeenCalledWith(expect.objectContaining({ messageKey: "job.retrying" }));
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("removes the partial files of a download that failed for good", async () => {
+    const infoChild = createFakeChild();
+    mockNextSpawn(infoChild);
+    const promise = tiktok().download("audio", "320", jest.fn());
+    filesOfJob();
+    await resolveSpawn(infoChild, "", 1);
+
+    await expect(promise).rejects.toThrow();
+    expect(fs.unlinkSync).toHaveBeenCalledTimes(1);
   });
 });

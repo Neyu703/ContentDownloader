@@ -161,7 +161,7 @@ nach Aufwand sortiert, klein → groß.
   `/api/status` mit yt-dlp-Version, ffmpeg-Verfügbarkeit, PO-Token-Skript-Status (die Checks aus
   `checkEnvironment()` sind aktuell nur Server-Log, nicht abfragbar) würde Ferndiagnose übers
   Control-Panel erlauben. **Aufwand: klein**.
-- [ ] **[5-3] Job-Concurrency-Limit** — `server/src/index.ts` startet auf jeden `/api/convert`-Request
+- [x] **[5-3] Job-Concurrency-Limit** — `server/src/index.ts` startet auf jeden `/api/convert`-Request
   sofort einen neuen `yt-dlp`-Prozess, ohne Obergrenze. Bei mehreren gleichzeitigen Nutzern im
   LAN (oder Batch-Downloads, siehe oben) könnte das den Rechner überlasten. Eine einfache
   Warteschlange mit z.B. 2 parallelen Jobs wäre eine sinnvolle Absicherung, sobald Batch/Playlist

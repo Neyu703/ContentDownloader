@@ -9,9 +9,9 @@
 export type SetupPhase = "idle" | "preparing" | "updating" | "ready" | "failed";
 
 /**
- * Every phase a download can be in, on both platforms. Web never produces "queued" (the server
- * starts jobs immediately) or "merging" (it only reports "converting"), but the union is shared so
- * the UI has one set of labels to maintain.
+ * Every phase a download can be in, on both platforms. Web produces "queued" until the server has
+ * started the job (it may be waiting for a download slot) and never produces "merging" (it only
+ * reports "converting"), but the union is shared so the UI has one set of labels to maintain.
  */
 export type JobPhase =
   | "queued"

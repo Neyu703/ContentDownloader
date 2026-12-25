@@ -127,10 +127,11 @@ export function usePlaylistPicker(params: {
     const entries = info.entries.filter((_, index) => selected.has(index));
     const groupId = generateGroupId();
     setPlaylistPicker(null);
+    setSubmitError(null);
     onUrlConsumed();
 
-    // Sequential, not Promise.all: keeps job cards appearing in playlist order and avoids firing a
-    // burst of simultaneous yt-dlp processes for large playlists (no server-side concurrency limit yet).
+    // Sequential, not Promise.all: keeps job cards appearing (and queuing for a download slot) in
+    // playlist order.
     for (const entry of entries) {
       await submit(entry.url, format, quality, {
         title: entry.title,

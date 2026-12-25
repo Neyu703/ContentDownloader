@@ -74,7 +74,7 @@ export function PlaylistPickerModal({
         />
         <View style={styles.jobActions}>
           <Pressable style={withFeedback(styles, styles.secondaryButton)} onPress={onCancel} accessibilityRole="button">
-            <Text style={styles.buttonText}>{translate("playlist.cancel")}</Text>
+            <Text style={styles.secondaryButtonText}>{translate("playlist.cancel")}</Text>
           </Pressable>
           <Pressable
             style={withFeedback(styles, [styles.button, picker.selected.size === 0 && styles.buttonDisabled])}

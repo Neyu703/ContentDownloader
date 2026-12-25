@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Image,
   ScrollView,
@@ -50,6 +50,8 @@ import { useTheme } from "../theme/ThemeContext";
 
 // Above this window width (tablet landscape / desktop), form and job list switch from stacked to side-by-side.
 const WIDE_LAYOUT_BREAKPOINT = 700;
+// Web only: below this window height the form and the job list no longer both fit into the card.
+const LOW_WINDOW_HEIGHT = 600;
 
 interface QualityOption {
   value: string;
@@ -125,6 +127,7 @@ export function HomeScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [sharingId, setSharingId] = useState<string | null>(null);
+  const retryingIds = useRef(new Set<string>());
   const [isUrlFocused, setIsUrlFocused] = useState(false);
   const { isSendingLog, sendLog } = useDebugLog(setSubmitError);
   const { preview, isPreviewLoading, getPendingInfo } = usePreview(url);
@@ -180,7 +183,8 @@ export function HomeScreen() {
   const hasActiveJob = jobs.some((j) => !isFinishedPhase(j.phase));
   const hasFinishedJob = jobs.some((j) => isFinishedPhase(j.phase));
   const now = useNow(hasActiveJob);
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const isLowWindow = Platform.OS === "web" && windowHeight < LOW_WINDOW_HEIGHT;
   // Two-column layout only pays off once there's actually a job list to put next to the form.
   const useTwoColumnLayout = windowWidth >= WIDE_LAYOUT_BREAKPOINT && jobs.length > 0;
 
@@ -234,7 +238,6 @@ export function HomeScreen() {
     targetQuality: string,
     info: (PreviewPatch & { groupId?: string | null; groupTitle?: string | null }) | null
   ): Promise<string | null> {
-    setSubmitError(null);
     setIsSubmitting(true);
     try {
       return await downloader.enqueue({
@@ -257,6 +260,8 @@ export function HomeScreen() {
 
   // Only reachable while isDownloadDisabled is false (button + Enter handler both gate on it).
   async function handleConvert() {
+    // Cleared once per run, so a failure inside a batch stays visible.
+    setSubmitError(null);
     if (urlLines.length === 1) {
       await handleSingleConvert(urlLines[0]);
       return;
@@ -277,39 +282,64 @@ export function HomeScreen() {
     // delays the actual download start.
     const immediateInfo = preview?.url === targetUrl ? preview.info : null;
     const jobId = await submit(targetUrl, format, quality, immediateInfo);
+    if (!jobId) {
+      // Give the link back, unless the user has typed something new in the meantime.
+      setUrl((current) => current || targetUrl);
+      return;
+    }
 
-    if (!immediateInfo && jobId && downloader.getVideoInfo && downloader.updateJobPreview) {
+    if (!immediateInfo && downloader.getVideoInfo && downloader.updateJobPreview) {
       getPendingInfo(targetUrl).then((info) => {
         if (info) downloader.updateJobPreview!(jobId, info);
       });
     }
   }
 
-  /** Multiple lines pasted at once — one job per non-playlist line, no per-job preview lookup. */
+  /**
+   * Multiple lines pasted at once — one job per supported non-playlist line, no per-job preview
+   * lookup. Whatever didn't start goes back into the field.
+   */
   async function handleBatchConvert(lines: string[]) {
-    setUrl("");
-    const playlistLines = lines.filter((line) => PLAYLIST_URL_PATTERN.test(line));
-    const videoLines = lines.filter((line) => !PLAYLIST_URL_PATTERN.test(line));
+    const isUnsupported = (line: string) => detectPlatformId(line) === null;
+    const isPlaylist = (line: string) => !isUnsupported(line) && PLAYLIST_URL_PATTERN.test(line);
+    const unsupportedCount = lines.filter(isUnsupported).length;
+    const playlistCount = lines.filter(isPlaylist).length;
 
-    if (videoLines.length === 0) {
-      setSubmitError(translate("home.noValidLinksFound"));
-      return;
-    }
-
-    // Sequential, not Promise.all: keeps job cards appearing in input order and avoids firing a
-    // burst of simultaneous yt-dlp processes (same reasoning as confirmPlaylistDownload()).
     let hadSubmitError = false;
-    for (const targetUrl of videoLines) {
-      const jobId = await submit(targetUrl, format, quality, null);
-      if (!jobId) hadSubmitError = true;
+    // With nothing to start the field is left exactly as it is.
+    if (unsupportedCount + playlistCount < lines.length) {
+      setUrl("");
+      const notStarted: string[] = [];
+      // Sequential, not Promise.all: keeps job cards appearing in input order (same reasoning as
+      // confirmPlaylistDownload()).
+      for (const line of lines) {
+        if (isUnsupported(line) || isPlaylist(line)) {
+          notStarted.push(line);
+        } else if (!(await submit(line, format, quality, null))) {
+          hadSubmitError = true;
+          notStarted.push(line);
+        }
+      }
+      // Unless the user has typed something new in the meantime.
+      setUrl((current) => current || notStarted.join("\n"));
     }
 
-    // Set after the loop: each submit() call clears submitError at its start, so setting this
-    // beforehand would just get wiped out by the first job. Skipped if a real submit failure
-    // already left its own message — that's the more important thing to surface.
-    if (playlistLines.length > 0 && !hadSubmitError) {
-      setSubmitError(translate("home.playlistLinksSkipped", { count: playlistLines.length }));
+    // A real submit failure has already left its own message — that's the more important one.
+    if (hadSubmitError) return;
+    if (unsupportedCount > 0) {
+      setSubmitError(translate("home.unsupportedLinksKept", { count: unsupportedCount }));
+    } else if (playlistCount > 0) {
+      setSubmitError(translate("home.playlistLinksSkipped", { count: playlistCount }));
     }
+  }
+
+  async function handleRetry(job: JobState) {
+    // The old card stays until the new job is accepted, so it can be pressed again meanwhile.
+    if (retryingIds.current.has(job.id)) return;
+    retryingIds.current.add(job.id);
+    setSubmitError(null);
+    if (await submit(job.url, job.format, job.quality, job)) downloader.removeJob(job.id);
+    retryingIds.current.delete(job.id);
   }
 
   async function handleShare(job: JobState, filenameOverride?: string) {
@@ -317,9 +347,16 @@ export function HomeScreen() {
     setSharingId(job.id);
     try {
       if (Platform.OS === "web") {
-        const name = sanitizeFilename(filenameOverride ?? job.title ?? "download");
-        const [downloadUrl] = job.result.split("?");
-        window.location.href = `${downloadUrl}?name=${encodeURIComponent(name)}`;
+        setSubmitError(null);
+        try {
+          // Navigating to a file the server no longer has would replace the whole app with its error.
+          if (downloader.checkResult && !(await downloader.checkResult(job))) return;
+          const name = sanitizeFilename(filenameOverride ?? job.title ?? "download");
+          const [downloadUrl] = job.result.split("?");
+          window.location.href = `${downloadUrl}?name=${encodeURIComponent(name)}`;
+        } catch (err) {
+          setSubmitError((err as Error).message);
+        }
         return;
       }
       const fileUri = toFileUri(job.result);
@@ -425,7 +462,11 @@ export function HomeScreen() {
               : translate("home.downloadButton")}
         </Text>
       </Pressable>
-      {submitError && <Text style={styles.errorText}>{submitError}</Text>}
+      {submitError && (
+        <Text style={[styles.errorText, styles.submitError]} accessibilityRole="alert">
+          {submitError}
+        </Text>
+      )}
     </>
   );
 
@@ -453,10 +494,7 @@ export function HomeScreen() {
         job={job}
         now={now}
         onCancel={() => downloader.cancel(job.id)}
-        onRetry={() => {
-          downloader.removeJob(job.id);
-          submit(job.url, job.format, job.quality, job);
-        }}
+        onRetry={() => handleRetry(job)}
         onShare={(filenameOverride) => handleShare(job, filenameOverride)}
         isSharing={sharingId === job.id}
         onSave={
@@ -472,7 +510,7 @@ export function HomeScreen() {
     <>
       {hasFinishedJob && (
         <Pressable
-          style={withFeedback(styles, [styles.linkButton, useTwoColumnLayout && styles.flushTop])}
+          style={withFeedback(styles, [styles.linkButton, useTwoColumnLayout && styles.linkFlushTop])}
           onPress={() => downloader.clearFinished()}
           accessibilityRole="button"
         >
@@ -480,7 +518,12 @@ export function HomeScreen() {
         </Pressable>
       )}
       <ScrollView
-        style={[styles.jobList, useTwoColumnLayout && !hasFinishedJob && styles.flushTop]}
+        testID="job-list"
+        style={[
+          styles.jobList,
+          useTwoColumnLayout && !hasFinishedJob && styles.flushTop,
+          isLowWindow && styles.contentHeight,
+        ]}
       >
         {renderedJobs}
       </ScrollView>
@@ -489,7 +532,14 @@ export function HomeScreen() {
 
   return (
     <View style={styles.page}>
-      <View style={[styles.card, styles.cardHome, useTwoColumnLayout && styles.cardWide]}>
+      <View
+        style={[
+          styles.card,
+          styles.cardHome,
+          useTwoColumnLayout && styles.cardWide,
+          isLowWindow && styles.cardLowWindow,
+        ]}
+      >
         {isSetupMessagePhase(setup.phase) && (
           <Text style={[styles.searchMessage, setup.phase === "failed" && styles.errorText]}>
             {translate(setup.message, setup.messageParams)}
@@ -508,7 +558,7 @@ export function HomeScreen() {
         )}
 
         {useTwoColumnLayout ? (
-          <View style={styles.twoColumnRow}>
+          <View style={[styles.twoColumnRow, isLowWindow && styles.contentHeight]}>
             <View style={styles.twoColumnLeft}>{formSection}</View>
             <View style={styles.twoColumnRight}>{jobsSection}</View>
           </View>

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { clearInfoCache } from "./infoCache.js";
 
 export const COOKIES_FILE = path.join(process.cwd(), "data", "cookies.txt");
 
@@ -13,11 +14,14 @@ export function saveCookies(text: string): void {
   fs.mkdirSync(path.dirname(COOKIES_FILE), { recursive: true });
   fs.writeFileSync(COOKIES_FILE, text, { encoding: "utf-8", mode: 0o600 });
   fs.chmodSync(COOKIES_FILE, 0o600);
+  // What yt-dlp can see of a link depends on the login.
+  clearInfoCache();
 }
 
 /** Removes the stored cookies file, if any. */
 export function deleteCookies(): void {
   if (fs.existsSync(COOKIES_FILE)) fs.unlinkSync(COOKIES_FILE);
+  clearInfoCache();
 }
 
 export interface CookiesStatus {

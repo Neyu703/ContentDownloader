@@ -150,3 +150,27 @@ describe("removeHistoryEntries", () => {
     expect(history.map((entry) => entry.id)).toEqual(["a"]);
   });
 });
+
+describe("concurrent changes", () => {
+  it("does not let two changes made at the same time overwrite each other", async () => {
+    await appendHistoryEntries([makeEntry({ id: "old" })]);
+    await Promise.all([
+      appendHistoryEntries([makeEntry({ id: "a" })]),
+      appendHistoryEntries([makeEntry({ id: "b" })]),
+      removeHistoryEntries(["old"]),
+    ]);
+    const history = await loadHistory();
+    expect(history.map((entry) => entry.id)).toEqual(["a", "b"]);
+  });
+
+  it("rejects a failed change for its own caller only", async () => {
+    jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error("quota"));
+    const failing = appendHistoryEntries([makeEntry({ id: "a" })]);
+    const following = appendHistoryEntries([makeEntry({ id: "b" })]);
+
+    await expect(failing).rejects.toThrow("quota");
+    await following;
+    const history = await loadHistory();
+    expect(history.map((entry) => entry.id)).toEqual(["b"]);
+  });
+});

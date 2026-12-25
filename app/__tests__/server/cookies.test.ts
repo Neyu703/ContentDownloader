@@ -11,10 +11,27 @@ jest.mock("node:fs", () => ({
 }));
 
 import fs from "node:fs";
+import { cachedInfo, clearInfoCache, hasCachedInfo } from "../../server/infoCache.js";
+import type { VideoInfo } from "../../server/platforms/Platform.js";
 import { cookiesArgs, COOKIES_FILE, deleteCookies, getCookiesStatus, saveCookies } from "../../server/cookies.js";
 
 afterEach(() => {
   jest.clearAllMocks();
+});
+
+describe("metadata cache", () => {
+  beforeEach(async () => {
+    clearInfoCache();
+    await cachedInfo("u", () => Promise.resolve({} as VideoInfo));
+  });
+
+  it.each([
+    ["storing", () => saveCookies("# Netscape")],
+    ["removing", () => deleteCookies()],
+  ])("is cleared by %s cookies", (_action, change) => {
+    change();
+    expect(hasCachedInfo("u")).toBe(false);
+  });
 });
 
 describe("saveCookies", () => {

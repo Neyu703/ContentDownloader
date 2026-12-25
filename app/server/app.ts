@@ -3,8 +3,10 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { deleteCookies, getCookiesStatus, saveCookies } from "./cookies.js";
+import { deleteDownloadFiles } from "./downloadFiles.js";
+import { withDownloadSlot } from "./downloadSlots.js";
 import { AUDIO_QUALITIES, DOWNLOADS_DIR, VIDEO_QUALITIES } from "./environment.js";
-import { createJob, finishJob, getJob, updateJob } from "./jobStore.js";
+import { createJob, finishJob, getJob, removeJob, updateJob } from "./jobStore.js";
 import { detectPlatform } from "./platforms/registry.js";
 import { isPlaylistCapable, type MediaFormat, type Platform } from "./platforms/Platform.js";
 
@@ -113,7 +115,7 @@ function requirePlatform(url: unknown, res: ServerResponse): Platform | null {
   return null;
 }
 
-/** Writes the shared 502 response for a platform error, e.g. a failed fetchInfo()/fetchPlaylistInfo(). */
+/** Writes the shared 502 response for a platform error, e.g. a failed lookUpInfo()/fetchPlaylistInfo(). */
 function respondWithPlatformError(res: ServerResponse, platform: Platform, err: unknown): void {
   const { key, params } = platform.describeError(err);
   sendJson(res, 502, { errorKey: key, errorParams: params });
@@ -152,7 +154,7 @@ async function handleInfo(res: ServerResponse, query: URLSearchParams): Promise<
   if (!platform) return;
 
   try {
-    const info = await platform.fetchInfo();
+    const info = await platform.lookUpInfo();
     sendJson(res, 200, info);
   } catch (err) {
     respondWithPlatformError(res, platform, err);
@@ -196,13 +198,21 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
     }
 
     const jobId = randomUUID();
-    createJob(jobId);
+    const signal = createJob(jobId);
     sendJson(res, 200, { jobId });
 
-    platform
-      .download(format as MediaFormat, quality, (update) => {
-        updateJob(jobId, update);
-      })
+    withDownloadSlot(() => {
+      // Cancelled while it was still waiting for a slot: don't start yt-dlp at all.
+      signal.throwIfAborted();
+      return platform.download(
+        format as MediaFormat,
+        quality,
+        (update) => {
+          updateJob(jobId, update);
+        },
+        signal
+      );
+    })
       .then((result) => {
         finishJob(jobId, {
           stage: "done",
@@ -258,22 +268,27 @@ async function handleGetJob(res: ServerResponse, jobId: string): Promise<void> {
   sendJson(res, 200, job);
 }
 
-/** Streams `filePath` to `res` as an attachment, invoking `callback(err)` exactly once — mirrors Express's res.download(). */
-function streamFile(filePath: string, res: ServerResponse, callback: (err?: Error) => void): void {
-  let settled = false;
-  const settle = (err?: Error) => {
-    if (settled) return;
-    settled = true;
-    callback(err);
-  };
-
-  const stream = fs.createReadStream(filePath);
-  stream.on("error", settle);
-  res.on("finish", () => settle());
-  stream.pipe(res);
+/** Cancels a queued or running job, or discards a finished one together with its file. */
+async function handleDeleteJob(res: ServerResponse, jobId: string): Promise<void> {
+  const job = removeJob(jobId);
+  if (!job) {
+    sendJson(res, 404, { errorKey: "errors.jobNotFound" });
+    return;
+  }
+  if (job.resultId) deleteDownloadFiles(job.resultId);
+  sendJson(res, 200, { ok: true });
 }
 
-async function handleDownload(res: ServerResponse, id: string, query: URLSearchParams): Promise<void> {
+/**
+ * Sends a finished file as an attachment (headers only for HEAD). The file stays for further
+ * downloads; dismissing the job or its expiry removes it.
+ */
+async function handleDownload(
+  req: IncomingMessage,
+  res: ServerResponse,
+  id: string,
+  query: URLSearchParams
+): Promise<void> {
   if (!DOWNLOAD_ID_PATTERN.test(id)) {
     sendJson(res, 400, { errorKey: "errors.invalidDownloadId" });
     return;
@@ -286,22 +301,30 @@ async function handleDownload(res: ServerResponse, id: string, query: URLSearchP
   }
   const filePath = path.join(DOWNLOADS_DIR, match);
   const ext = path.extname(match);
+  const { size } = fs.statSync(filePath);
 
   const downloadName = sanitizeFilename(query.get("name") ?? "download") + ext;
   res.setHeader("Content-Disposition", contentDispositionHeader(downloadName));
-  streamFile(filePath, res, (err) => {
-    if (err) {
-      // Client aborted mid-transfer, or the read failed — leave the file in place so a retry can
-      // still succeed. Before headers went out we can still report a clean 500; after that all we
-      // can do is truncate the connection instead of leaving it hanging open.
-      // streamFile only ever invokes this callback once (its `settled` guard), so if we're here
-      // for an error, the 'finish' event hasn't fired yet and the response can't be ended already.
-      if (!res.headersSent) sendJson(res, 500, { errorKey: "errors.unknown" });
-      else res.end();
+  res.setHeader("Content-Length", size);
+  if (req.method === "HEAD") {
+    res.end();
+    return;
+  }
+
+  const stream = fs.createReadStream(filePath);
+  stream.on("error", () => {
+    // After the headers only a broken connection tells the browser that the file is incomplete.
+    if (res.headersSent) {
+      res.destroy();
       return;
     }
-    fs.unlink(filePath, () => {});
+    res.removeHeader("Content-Length");
+    res.removeHeader("Content-Disposition");
+    sendJson(res, 500, { errorKey: "errors.unknown" });
   });
+  // A client that disconnects would otherwise leave the file open.
+  res.on("close", () => stream.destroy());
+  stream.pipe(res);
 }
 
 /**
@@ -362,8 +385,12 @@ export const app = async (req: IncomingMessage, res: ServerResponse): Promise<vo
     const jobMatch = method === "GET" ? pathname.match(/^\/api\/job\/([^/]+)$/) : null;
     if (jobMatch) return await handleGetJob(res, decodeURIComponent(jobMatch[1]));
 
-    const downloadMatch = method === "GET" ? pathname.match(/^\/api\/download\/([^/]+)$/) : null;
-    if (downloadMatch) return await handleDownload(res, decodeURIComponent(downloadMatch[1]), searchParams);
+    const deleteJobMatch = method === "DELETE" ? pathname.match(/^\/api\/job\/([^/]+)$/) : null;
+    if (deleteJobMatch) return await handleDeleteJob(res, decodeURIComponent(deleteJobMatch[1]));
+
+    const downloadMatch =
+      method === "GET" || method === "HEAD" ? pathname.match(/^\/api\/download\/([^/]+)$/) : null;
+    if (downloadMatch) return await handleDownload(req, res, decodeURIComponent(downloadMatch[1]), searchParams);
 
     if (method === "GET" && !pathname.startsWith("/api/")) {
       serveStatic(res, pathname);

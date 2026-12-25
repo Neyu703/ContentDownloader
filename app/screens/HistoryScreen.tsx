@@ -15,6 +15,8 @@ export function HistoryScreen() {
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   // The last removal (single entry or "clear all"), offered for undo instead of a confirm dialog.
   const [lastRemoved, setLastRemoved] = useState<HistoryEntry[] | null>(null);
+  const [redownloadingId, setRedownloadingId] = useState<string | null>(null);
+  const [redownloadError, setRedownloadError] = useState<string | null>(null);
 
   // Reversed once here (newest first) rather than on every render below.
   const reloadEntries = useCallback(async () => {
@@ -28,6 +30,7 @@ export function HistoryScreen() {
   useFocusEffect(
     useCallback(() => {
       setLastRemoved(null);
+      setRedownloadError(null);
       reloadEntries();
     }, [reloadEntries])
   );
@@ -46,21 +49,34 @@ export function HistoryScreen() {
     await reloadEntries();
   }
 
-  function handleRedownload(entry: HistoryEntry) {
-    downloader.enqueue({
-      url: entry.url,
-      format: entry.format,
-      quality: entry.quality,
-      title: entry.title,
-      thumbnail: entry.thumbnail,
-    });
-    navigation.navigate("Home");
+  async function handleRedownload(entry: HistoryEntry) {
+    setRedownloadError(null);
+    setRedownloadingId(entry.id);
+    try {
+      await downloader.enqueue({
+        url: entry.url,
+        format: entry.format,
+        quality: entry.quality,
+        title: entry.title,
+        thumbnail: entry.thumbnail,
+      });
+      navigation.navigate("Home");
+    } catch (err) {
+      setRedownloadError(err instanceof Error ? err.message : translate("home.downloadFailed"));
+    } finally {
+      setRedownloadingId(null);
+    }
   }
 
   return (
     <View style={styles.page}>
       <View style={styles.card}>
         <Text style={styles.title}>{translate("history.title")}</Text>
+        {redownloadError && (
+          <Text style={styles.errorText} accessibilityRole="alert">
+            {redownloadError}
+          </Text>
+        )}
         {entries.length === 0 ? (
           <>
             <Text style={styles.searchMessage}>{translate("history.empty")}</Text>
@@ -99,11 +115,16 @@ export function HistoryScreen() {
                   </View>
                   <View style={styles.jobActions}>
                     <Pressable
-                      style={withFeedback(styles, styles.downloadButton)}
+                      style={withFeedback(styles, [styles.downloadButton, redownloadingId !== null && styles.buttonDisabled])}
                       onPress={() => handleRedownload(entry)}
+                      disabled={redownloadingId !== null}
                       accessibilityRole="button"
                     >
-                      <Text style={styles.downloadButtonText}>{translate("history.reDownloadButton")}</Text>
+                      <Text style={styles.downloadButtonText}>
+                        {redownloadingId === entry.id
+                          ? translate("home.downloadButtonSubmitting")
+                          : translate("history.reDownloadButton")}
+                      </Text>
                     </Pressable>
                     <Pressable
                       style={withFeedback(styles, styles.jobSecondaryButton)}

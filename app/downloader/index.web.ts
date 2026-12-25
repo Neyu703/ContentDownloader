@@ -10,6 +10,9 @@ import type { Downloader, DownloadRequest, JobPhase, JobState, PlaylistInfo, Pre
 const CONFIGURED_SERVER_URL = process.env.EXPO_PUBLIC_SERVER_URL;
 const SERVER_URL = CONFIGURED_SERVER_URL || (__DEV__ ? "http://localhost:3001" : "");
 const POLL_INTERVAL_MS = 600;
+// A short network hiccup must not fail a download that goes on in the server, so only more than
+// this many failed polls in a row (about 6 s) count as the server being gone.
+const MAX_FAILED_POLLS = 10;
 // A public page calling localhost stays pending while the browser asks the user for permission, so
 // the Pages build waits much longer. A server that isn't running still fails at once.
 const PING_TIMEOUT_MS = CONFIGURED_SERVER_URL ? 120_000 : 2000;
@@ -47,7 +50,7 @@ function parseEtaToSeconds(eta: string): number | null {
 }
 
 const jobs = new Map<string, JobState>();
-const pollers = new Map<string, ReturnType<typeof setInterval>>();
+const pollers = new Map<string, ReturnType<typeof setTimeout>>();
 const listeners = new Set<(jobs: JobState[], setup: SetupState) => void>();
 
 // The web build talks to the local Express server; without a bounded timeout a dropped connection
@@ -115,62 +118,85 @@ function patchJob(id: string, patch: Partial<JobState>) {
 function stopPolling(id: string) {
   const timer = pollers.get(id);
   if (timer) {
-    clearInterval(timer);
+    clearTimeout(timer);
     pollers.delete(id);
   }
 }
 
-function pollJob(id: string) {
-  const timer = setInterval(async () => {
-    try {
-      const res = await fetch(`${SERVER_URL}/api/job/${id}`);
-      if (!res.ok) {
-        stopPolling(id);
-        const { errorKey, errorParams } = await parseErrorKeyParams(res);
-        patchJob(id, { phase: "error", errorKey, errorParams });
-        return;
-      }
-      const job: ServerJob = await res.json();
+/** Has the server cancel the job or discard its file. Fire-and-forget: the list is already updated. */
+async function deleteServerJob(id: string): Promise<void> {
+  try {
+    await fetch(`${SERVER_URL}/api/job/${id}`, { method: "DELETE" });
+  } catch {
+    // The server's own expiry cleans up whatever this request couldn't.
+  }
+}
 
-      if (job.stage === "done" && job.resultId && job.title && job.ext) {
-        stopPolling(id);
-        patchJob(id, {
-          phase: "done",
-          title: job.title,
-          ext: job.ext as JobState["ext"],
-          progress: 100,
-          result: `${SERVER_URL}/api/download/${job.resultId}?name=${encodeURIComponent(job.title)}`,
-        });
-        return;
-      }
-      if (job.stage === "error") {
+/** Asks the server for the job once and applies the answer; false once the job has ended. */
+async function pollOnce(id: string): Promise<boolean> {
+  const res = await fetch(`${SERVER_URL}/api/job/${id}`);
+  if (!res.ok) {
+    stopPolling(id);
+    const { errorKey, errorParams } = await parseErrorKeyParams(res);
+    patchJob(id, { phase: "error", errorKey, errorParams });
+    return false;
+  }
+  const job: ServerJob = await res.json();
+
+  if (job.stage === "done" && job.resultId && job.title && job.ext) {
+    stopPolling(id);
+    patchJob(id, {
+      phase: "done",
+      title: job.title,
+      ext: job.ext as JobState["ext"],
+      progress: 100,
+      result: `${SERVER_URL}/api/download/${job.resultId}?name=${encodeURIComponent(job.title)}`,
+    });
+    return false;
+  }
+  if (job.stage === "error") {
+    stopPolling(id);
+    patchJob(id, {
+      phase: "error",
+      errorKey: job.errorKey ?? "errors.unknown",
+      errorParams: job.errorParams,
+    });
+    return false;
+  }
+  patchJob(id, {
+    phase: STAGE_TO_PHASE[job.stage],
+    progress: job.progress,
+    downloadedMB: job.downloadedMB,
+    totalMB: job.totalMB,
+    speedMBs: job.speedMBs,
+    etaSeconds: job.eta ? parseEtaToSeconds(job.eta) : null,
+    lastLine: "",
+    lastLineKey: job.messageKey,
+    lastLineParams: job.messageParams,
+  });
+  return true;
+}
+
+/** Polls until the job ends or is removed, starting each request only after the previous one ended. */
+function pollJob(id: string, failedPolls = 0) {
+  const timer = setTimeout(async () => {
+    let isRunning = true;
+    let failuresInARow = 0;
+    try {
+      isRunning = await pollOnce(id);
+    } catch {
+      failuresInARow = failedPolls + 1;
+      if (failuresInARow > MAX_FAILED_POLLS) {
         stopPolling(id);
         patchJob(id, {
           phase: "error",
-          errorKey: job.errorKey ?? "errors.unknown",
-          errorParams: job.errorParams,
+          errorKey: "errors.serverUnreachable",
+          errorParams: { serverUrl: SERVER_URL },
         });
         return;
       }
-      patchJob(id, {
-        phase: STAGE_TO_PHASE[job.stage],
-        progress: job.progress,
-        downloadedMB: job.downloadedMB,
-        totalMB: job.totalMB,
-        speedMBs: job.speedMBs,
-        etaSeconds: job.eta ? parseEtaToSeconds(job.eta) : null,
-        lastLine: "",
-        lastLineKey: job.messageKey,
-        lastLineParams: job.messageParams,
-      });
-    } catch {
-      stopPolling(id);
-      patchJob(id, {
-        phase: "error",
-        errorKey: "errors.serverUnreachable",
-        errorParams: { serverUrl: SERVER_URL },
-      });
     }
+    if (isRunning && jobs.has(id)) pollJob(id, failuresInARow);
   }, POLL_INTERVAL_MS);
   pollers.set(id, timer);
 }
@@ -243,6 +269,23 @@ export const downloader: Downloader = {
     await fetchJson("/api/cookies", { method: "DELETE" });
   },
 
+  async checkResult(job) {
+    // Only called for a finished job, which always has a result url.
+    const [fileUrl] = job.result!.split("?");
+    let res: Response;
+    try {
+      res = await fetch(fileUrl, { method: "HEAD" });
+    } catch {
+      throw new Error(i18n.t("errors.serverUnreachable", { serverUrl: SERVER_URL }));
+    }
+    if (res.status === 404) {
+      patchJob(job.id, { phase: "error", errorKey: "errors.fileExpired" });
+      return false;
+    }
+    if (!res.ok) throw new Error(i18n.t("errors.unknown"));
+    return true;
+  },
+
   updateJobPreview(id, info: PreviewPatch) {
     // Only fills in fields still missing — never overwrites the confirmed title the server sends
     // once the job actually finishes.
@@ -256,10 +299,10 @@ export const downloader: Downloader = {
   },
 
   cancel(id: string) {
-    // The server has no cancel endpoint; this only stops polling. The job is removed immediately
-    // rather than left sitting in the list as "Abgebrochen" until "Fertige entfernen" is clicked.
+    // The job is removed immediately rather than left sitting in the list as "Abgebrochen" until
+    // "Fertige entfernen" is clicked; the server stops yt-dlp in the background.
     stopPolling(id);
-    jobs.delete(id);
+    if (jobs.delete(id)) void deleteServerJob(id);
     notify();
   },
 
@@ -268,12 +311,15 @@ export const downloader: Downloader = {
     if (!job || !isFinishedPhase(job.phase)) return;
     stopPolling(id);
     jobs.delete(id);
+    void deleteServerJob(id);
     notify();
   },
 
   clearFinished() {
     for (const [id, job] of jobs) {
-      if (isFinishedPhase(job.phase)) jobs.delete(id);
+      if (!isFinishedPhase(job.phase)) continue;
+      jobs.delete(id);
+      void deleteServerJob(id);
     }
     notify();
   },

@@ -165,7 +165,7 @@ export function CookieImportModal({ visible, onClose }: { visible: boolean; onCl
           <Text style={styles.cookieImportDropHint}>{translate("cookieImport.dropHint")}</Text>
           <Text style={styles.cookieImportDropOr}>{translate("cookieImport.dropOr")}</Text>
           <Pressable style={withFeedback(styles, styles.secondaryButton)} onPress={handlePickFile} accessibilityRole="button">
-            <Text style={styles.buttonText}>{translate("cookieImport.pickFileButton")}</Text>
+            <Text style={styles.secondaryButtonText}>{translate("cookieImport.pickFileButton")}</Text>
           </Pressable>
         </View>
         <Text style={styles.cookieImportManualPasteLabel}>{translate("cookieImport.manualPasteLabel")}</Text>
@@ -205,7 +205,7 @@ export function CookieImportModal({ visible, onClose }: { visible: boolean; onCl
         </Pressable>
         {status?.present && (
           <Pressable
-            style={withFeedback(styles, [styles.linkButton, styles.flushTop])}
+            style={withFeedback(styles, [styles.linkButton, styles.linkFlushTop])}
             onPress={handleClear}
             accessibilityRole="button"
           >
@@ -213,7 +213,7 @@ export function CookieImportModal({ visible, onClose }: { visible: boolean; onCl
           </Pressable>
         )}
         <Pressable
-          style={withFeedback(styles, [styles.linkButton, styles.flushTop])}
+          style={withFeedback(styles, [styles.linkButton, styles.linkFlushTop])}
           onPress={onClose}
           accessibilityRole="button"
         >

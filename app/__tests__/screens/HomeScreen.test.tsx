@@ -30,8 +30,8 @@ jest.mock("../../downloader", () => ({
   },
 }));
 
-function setWindowWidth(width: number) {
-  jest.spyOn(Dimensions, "get").mockReturnValue({ width, height: 800, scale: 1, fontScale: 1 });
+function setWindowWidth(width: number, height = 800) {
+  jest.spyOn(Dimensions, "get").mockReturnValue({ width, height, scale: 1, fontScale: 1 });
 }
 
 function makeDownloader(overrides: Record<string, unknown> = {}) {
@@ -377,8 +377,26 @@ describe("handleConvert — single video", () => {
     const input = screen.getByPlaceholderText("Link einfügen (YouTube, TikTok, Instagram, ...)");
     await fireEvent.changeText(input, "https://youtu.be/abc");
     await fireEvent.press(screen.getByText("Herunterladen"));
-    await waitFor(() => expect(screen.getByText("Server down")).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("alert").props.children).toBe("Server down"));
+    expect(StyleSheet.flatten(screen.getByRole("alert").props.style).marginTop).toBe(10);
     expect(screen.getByText("Herunterladen")).toBeTruthy();
+    expect(input.props.value).toBe("https://youtu.be/abc");
+  });
+
+  it("does not overwrite a new link typed while the failed submit was in flight", async () => {
+    let fail!: (err: Error) => void;
+    mockDownloader = makeDownloader({
+      enqueue: jest.fn(() => new Promise((_resolve, reject) => (fail = reject))),
+    });
+    await render(<HomeScreen />);
+    const input = screen.getByPlaceholderText(URL_PLACEHOLDER);
+    await fireEvent.changeText(input, "https://youtu.be/abc");
+    // Not awaited: the press only settles once the pending request below does.
+    fireEvent.press(screen.getByText("Herunterladen"));
+    await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalled());
+    await fireEvent.changeText(input, "https://youtu.be/new");
+    await act(async () => fail(new Error("Server down")));
+    expect(input.props.value).toBe("https://youtu.be/new");
   });
 
   it("shows a generic error message when enqueue throws a non-Error value", async () => {
@@ -498,22 +516,83 @@ describe("handleConvert — batch queue (multi-line input)", () => {
     expect(mockDownloader.enqueue).toHaveBeenCalledWith(expect.objectContaining({ url: "https://youtu.be/b" }));
     expect(mockDownloader.getPlaylistInfo).not.toHaveBeenCalled();
     await waitFor(() =>
-      expect(screen.getByText("1 Playlist-Link übersprungen — bitte einzeln einfügen.")).toBeTruthy()
+      expect(screen.getByText("1 Playlist-Link übersprungen — er steht noch im Feld und muss einzeln heruntergeladen werden.")).toBeTruthy()
     );
   });
 
-  it("surfaces the last submit's real failure instead of the playlist-skip message", async () => {
-    // submit() clears any earlier error at the start of each call, so only the *last* video
-    // line's outcome can still be visible once the loop finishes — put the failure there.
+  it("surfaces a real submit failure instead of the playlist-skip message, even when later lines succeed", async () => {
     mockDownloader = makeDownloader({
-      enqueue: jest.fn().mockResolvedValueOnce("job-1").mockRejectedValueOnce(new Error("Video nicht verfügbar")),
+      enqueue: jest.fn().mockRejectedValueOnce(new Error("Video nicht verfügbar")).mockResolvedValue("job-2"),
     });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link einfügen (YouTube, TikTok, Instagram, ...)");
+    const input = screen.getByPlaceholderText(URL_PLACEHOLDER);
     await fireEvent.changeText(input, "https://youtu.be/a\nhttps://youtube.com/playlist?list=PL1\nhttps://youtu.be/b");
     await fireEvent.press(screen.getByText("Herunterladen"));
-    await waitFor(() => expect(screen.getByText("Video nicht verfügbar")).toBeTruthy());
-    expect(screen.queryByText("1 Playlist-Link übersprungen — bitte einzeln einfügen.")).toBeNull();
+    await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("alert").props.children).toBe("Video nicht verfügbar");
+    expect(screen.queryByText(/übersprungen/)).toBeNull();
+  });
+
+  it("keeps exactly the lines that were not started in the field, in input order", async () => {
+    mockDownloader = makeDownloader({
+      enqueue: jest.fn().mockResolvedValueOnce("job-1").mockRejectedValueOnce(new Error("Server weg")),
+    });
+    await render(<HomeScreen />);
+    const input = screen.getByPlaceholderText(URL_PLACEHOLDER);
+    await fireEvent.changeText(
+      input,
+      "https://youtube.com/playlist?list=PL1\nhttps://youtu.be/ok\nhttps://example.com/x\nhttps://youtu.be/fails"
+    );
+    await fireEvent.press(screen.getByText("Herunterladen"));
+    await waitFor(() =>
+      expect(input.props.value).toBe(
+        "https://youtube.com/playlist?list=PL1\nhttps://example.com/x\nhttps://youtu.be/fails"
+      )
+    );
+    expect(mockDownloader.enqueue).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not submit an unsupported line and says it is still in the field", async () => {
+    await render(<HomeScreen />);
+    const input = screen.getByPlaceholderText(URL_PLACEHOLDER);
+    await fireEvent.changeText(input, "https://youtu.be/a\nhttps://example.com/x\nhttps://youtube.com/playlist?list=PL1");
+    await fireEvent.press(screen.getByText("Herunterladen"));
+    await waitFor(() =>
+      expect(screen.getByText("1 Link wird nicht unterstützt und steht noch im Feld.")).toBeTruthy()
+    );
+    expect(mockDownloader.enqueue).toHaveBeenCalledTimes(1);
+    expect(input.props.value).toBe("https://example.com/x\nhttps://youtube.com/playlist?list=PL1");
+  });
+
+  it("starts nothing and keeps the field when no line can be downloaded", async () => {
+    await render(<HomeScreen />);
+    const input = screen.getByPlaceholderText(URL_PLACEHOLDER);
+    await fireEvent.changeText(input, "https://example.com/x\n\nnot a link");
+    await fireEvent.press(screen.getByText("Herunterladen"));
+    await waitFor(() =>
+      expect(screen.getByText("2 Links werden nicht unterstützt und stehen noch im Feld.")).toBeTruthy()
+    );
+    expect(mockDownloader.enqueue).not.toHaveBeenCalled();
+    expect(input.props.value).toBe("https://example.com/x\n\nnot a link");
+  });
+
+  it("leaves what the user typed during the run alone", async () => {
+    let fail!: (err: Error) => void;
+    mockDownloader = makeDownloader({
+      enqueue: jest
+        .fn()
+        .mockResolvedValueOnce("job-1")
+        .mockImplementationOnce(() => new Promise((_resolve, reject) => (fail = reject))),
+    });
+    await render(<HomeScreen />);
+    const input = screen.getByPlaceholderText(URL_PLACEHOLDER);
+    await fireEvent.changeText(input, "https://youtu.be/a\nhttps://youtu.be/b");
+    // Not awaited: the press only settles once the pending request below does.
+    fireEvent.press(screen.getByText("Herunterladen"));
+    await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledTimes(2));
+    await fireEvent.changeText(input, "https://youtu.be/new");
+    await act(async () => fail(new Error("Server weg")));
+    expect(input.props.value).toBe("https://youtu.be/new");
   });
 
   it("uses the plural skip message for more than one skipped playlist line", async () => {
@@ -525,20 +604,21 @@ describe("handleConvert — batch queue (multi-line input)", () => {
     );
     await fireEvent.press(screen.getByText("Herunterladen"));
     await waitFor(() =>
-      expect(screen.getByText("2 Playlist-Links übersprungen — bitte einzeln einfügen.")).toBeTruthy()
+      expect(screen.getByText("2 Playlist-Links übersprungen — sie stehen noch im Feld und müssen einzeln heruntergeladen werden.")).toBeTruthy()
     );
   });
 
-  it("shows an error and enqueues nothing when the batch is only playlist links", async () => {
+  it("enqueues nothing and keeps the field when the batch is only playlist links", async () => {
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link einfügen (YouTube, TikTok, Instagram, ...)");
-    await fireEvent.changeText(
-      input,
-      "https://youtube.com/playlist?list=PL1\nhttps://youtube.com/playlist?list=PL2"
-    );
+    const input = screen.getByPlaceholderText(URL_PLACEHOLDER);
+    const lines = "https://youtube.com/playlist?list=PL1\nhttps://youtube.com/playlist?list=PL2";
+    await fireEvent.changeText(input, lines);
     await fireEvent.press(screen.getByText("Herunterladen"));
-    await waitFor(() => expect(screen.getByText("Keine gültigen Links gefunden.")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText("2 Playlist-Links übersprungen — sie stehen noch im Feld und müssen einzeln heruntergeladen werden.")).toBeTruthy()
+    );
     expect(mockDownloader.enqueue).not.toHaveBeenCalled();
+    expect(input.props.value).toBe(lines);
   });
 });
 
@@ -753,6 +833,14 @@ describe("playlist picker interactions", () => {
     expect(screen.queryByText("Video 1")).toBeNull();
   });
 
+  it("keeps the error of a failed entry visible while later entries succeed", async () => {
+    await openPicker();
+    mockDownloader.enqueue.mockRejectedValueOnce(new Error("Eintrag kaputt"));
+    await fireEvent.press(screen.getByText("2 Audios herunterladen"));
+    await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledTimes(2));
+    expect(screen.getByText("Eintrag kaputt")).toBeTruthy();
+  });
+
   it("closes the picker on cancel without submitting anything", async () => {
     await openPicker();
     await fireEvent.press(screen.getByText("Abbrechen"));
@@ -912,6 +1000,48 @@ describe("handleShare", () => {
     );
   });
 
+  function onWeb(checkResult: jest.Mock): { href: string } {
+    Platform.OS = "web";
+    const location = { href: "" };
+    (globalThis as { window?: { location?: { href?: string } } }).window = { location };
+    mockDownloader = makeDownloader({ checkResult });
+    return location;
+  }
+
+  it("asks the downloader whether the file is still there before navigating to it", async () => {
+    const checkResult = jest.fn().mockResolvedValue(true);
+    const location = onWeb(checkResult);
+    await render(<HomeScreen />);
+    await mockDownloader.push([finishedJob()]);
+
+    await fireEvent.press(screen.getByText("MP3 herunterladen"));
+
+    await waitFor(() => expect(location.href).toBe("/cache/song.mp3?name=My%20Song"));
+    expect(checkResult).toHaveBeenCalledWith(expect.objectContaining({ result: "/cache/song.mp3" }));
+  });
+
+  it("stays in the app when the file is gone", async () => {
+    const location = onWeb(jest.fn().mockResolvedValue(false));
+    await render(<HomeScreen />);
+    await mockDownloader.push([finishedJob()]);
+
+    await fireEvent.press(screen.getByText("MP3 herunterladen"));
+
+    await waitFor(() => expect(screen.getByText("MP3 herunterladen")).toBeTruthy());
+    expect(location.href).toBe("");
+  });
+
+  it("shows why the file could not be checked, without navigating", async () => {
+    const location = onWeb(jest.fn().mockRejectedValue(new Error("Server weg")));
+    await render(<HomeScreen />);
+    await mockDownloader.push([finishedJob()]);
+
+    await fireEvent.press(screen.getByText("MP3 herunterladen"));
+
+    await waitFor(() => expect(screen.getByText("Server weg")).toBeTruthy());
+    expect(location.href).toBe("");
+  });
+
   it("shares a file:// prefixed path unchanged when sharing is available", async () => {
     (Sharing.isAvailableAsync as jest.Mock).mockResolvedValue(true);
     (Sharing.shareAsync as jest.Mock).mockResolvedValue(undefined);
@@ -1025,6 +1155,41 @@ describe("job list rendering", () => {
   });
 });
 
+describe("retry", () => {
+  const failedJob = () => makeJob({ id: "a", phase: "error" });
+
+  it("removes the old card only after the new job was accepted", async () => {
+    let accept!: (id: string) => void;
+    mockDownloader = makeDownloader({ enqueue: jest.fn(() => new Promise<string>((resolve) => (accept = resolve))) });
+    await render(<HomeScreen />);
+    await mockDownloader.push([failedJob()]);
+
+    // Not awaited: the press only settles once the pending request below does.
+    fireEvent.press(screen.getByText("Erneut versuchen"));
+    await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalled());
+    expect(mockDownloader.removeJob).not.toHaveBeenCalled();
+    // A second press while the first is still in flight must not queue the download twice.
+    await fireEvent.press(screen.getByText("Erneut versuchen"));
+    expect(mockDownloader.enqueue).toHaveBeenCalledTimes(1);
+
+    await act(async () => accept("job-2"));
+    expect(mockDownloader.removeJob).toHaveBeenCalledWith("a");
+  });
+
+  it("keeps the card and shows why when the server is unreachable, and can be tried again", async () => {
+    mockDownloader = makeDownloader({ enqueue: jest.fn().mockRejectedValue(new Error("Server weg")) });
+    await render(<HomeScreen />);
+    await mockDownloader.push([failedJob()]);
+
+    await fireEvent.press(screen.getByText("Erneut versuchen"));
+    await waitFor(() => expect(screen.getByText("Server weg")).toBeTruthy());
+    await fireEvent.press(screen.getByText("Erneut versuchen"));
+
+    expect(mockDownloader.removeJob).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledTimes(2));
+  });
+});
+
 describe("setup phase messages", () => {
   it.each([
     ["preparing", "setup.preparing", undefined, "Bereite yt-dlp vor…"],
@@ -1072,6 +1237,68 @@ describe("layout", () => {
     await render(<HomeScreen />);
     await mockDownloader.push([makeJob({ id: "a", phase: "done" })]);
     expect(screen.getByText("Fertige entfernen")).toBeTruthy();
+  });
+});
+
+describe("low windows", () => {
+  const AUTO_HEIGHT = { flexGrow: 0, flexShrink: 0, flexBasis: "auto" };
+
+  /** The first ancestor of the element whose style has the given property. */
+  function styleAbove(text: string, property: "maxHeight" | "flexDirection") {
+    let node = screen.getByText(text).parent;
+    while (node) {
+      const style = StyleSheet.flatten(node.props.style) ?? {};
+      if (style[property] === (property === "maxHeight" ? "90%" : "row")) return style;
+      node = node.parent;
+    }
+    throw new Error(`no ancestor with ${property}`);
+  }
+
+  function jobListStyle() {
+    return StyleSheet.flatten(screen.getByTestId("job-list").props.style);
+  }
+
+  async function renderWithJob(platform: "web" | "ios", width: number, height: number) {
+    Platform.OS = platform;
+    setWindowWidth(width, height);
+    await render(<HomeScreen />);
+    await mockDownloader.push([makeJob({ id: "a" })]);
+  }
+
+  it.each([400, 900])("scrolls the whole card and not the job list on its own (web, %i wide)", async (width) => {
+    await renderWithJob("web", width, 599);
+    expect(styleAbove("Herunterladen", "maxHeight").overflow).toBe("auto");
+    expect(jobListStyle()).toMatchObject(AUTO_HEIGHT);
+  });
+
+  it("lets the two columns take their content height (web)", async () => {
+    await renderWithJob("web", 900, 500);
+    expect(styleAbove("My Song", "flexDirection")).toBeTruthy();
+    expect(styleAbove("Herunterladen", "flexDirection")).toMatchObject(AUTO_HEIGHT);
+  });
+
+  it.each([
+    ["web", 600],
+    ["ios", 375],
+  ] as const)("leaves the layout alone (%s, %i high)", async (platform, height) => {
+    await renderWithJob(platform, 400, height);
+    expect(styleAbove("Herunterladen", "maxHeight").overflow).not.toBe("auto");
+    expect(jobListStyle().flexBasis).toBeUndefined();
+  });
+
+  it("keeps the URL field and its text when the height crosses the threshold", async () => {
+    await renderWithJob("web", 400, 800);
+    await fireEvent.changeText(screen.getByPlaceholderText(URL_PLACEHOLDER), "https://youtu.be/abc");
+    const input = screen.getByPlaceholderText(URL_PLACEHOLDER);
+
+    setWindowWidth(400, 400);
+    await act(() => {
+      Dimensions.set({ window: { width: 400, height: 400, scale: 1, fontScale: 1 } });
+    });
+
+    expect(styleAbove("Herunterladen", "maxHeight").overflow).toBe("auto");
+    expect(screen.getByPlaceholderText(URL_PLACEHOLDER)).toBe(input);
+    expect(input.props.value).toBe("https://youtu.be/abc");
   });
 });
 
