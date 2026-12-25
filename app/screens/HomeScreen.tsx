@@ -463,7 +463,7 @@ export function HomeScreen() {
         </Text>
       </Pressable>
       {submitError && (
-        <Text style={styles.errorText} accessibilityRole="alert">
+        <Text style={[styles.errorText, styles.submitError]} accessibilityRole="alert">
           {submitError}
         </Text>
       )}

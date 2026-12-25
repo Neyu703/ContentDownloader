@@ -378,6 +378,7 @@ describe("handleConvert — single video", () => {
     await fireEvent.changeText(input, "https://youtu.be/abc");
     await fireEvent.press(screen.getByText("Herunterladen"));
     await waitFor(() => expect(screen.getByRole("alert").props.children).toBe("Server down"));
+    expect(StyleSheet.flatten(screen.getByRole("alert").props.style).marginTop).toBe(10);
     expect(screen.getByText("Herunterladen")).toBeTruthy();
     expect(input.props.value).toBe("https://youtu.be/abc");
   });

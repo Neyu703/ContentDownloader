@@ -21,6 +21,7 @@ const STALL_HINT_MS = 20_000;
 // Progress bar fallback while yt-dlp hasn't reported a real percentage yet.
 const FALLBACK_PROGRESS_MERGING = 90;
 const FALLBACK_PROGRESS_ACTIVE = 10;
+const FALLBACK_PROGRESS_QUEUED = 0;
 const DETAILS_COLLAPSE_DURATION_MS = 220;
 
 export function JobCard({
@@ -56,9 +57,13 @@ export function JobCard({
   const detailsAnim = useRef(new Animated.Value(0)).current;
   const isFinished = isFinishedPhase(job.phase);
   const isStalled = !isFinished && now - job.updatedAt > STALL_HINT_MS;
-  const progressPercent =
-    job.progress ??
-    (job.phase === "converting" || job.phase === "merging" ? FALLBACK_PROGRESS_MERGING : FALLBACK_PROGRESS_ACTIVE);
+  const fallbackProgress =
+    job.phase === "queued"
+      ? FALLBACK_PROGRESS_QUEUED
+      : job.phase === "converting" || job.phase === "merging"
+        ? FALLBACK_PROGRESS_MERGING
+        : FALLBACK_PROGRESS_ACTIVE;
+  const progressPercent = job.progress ?? fallbackProgress;
   const estimatedFinalMB =
     job.format === "audio" && hasPositiveDuration(job.duration)
       ? estimateAudioSizeMB(job.duration, parseInt(job.quality, 10))

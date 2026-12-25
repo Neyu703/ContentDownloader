@@ -119,6 +119,10 @@ export function makeFormStyles(colors: ThemeColors, scale = 1) {
     buttonText: { ...primaryButtonTextShape(colors) },
     secondaryButton: { ...secondaryButtonShape(colors) },
     secondaryButtonText: { ...secondaryButtonTextShape(colors) },
+    // HomeScreen-only: keeps the submit error from sticking to the Download button above it.
+    submitError: {
+      marginTop: 10,
+    },
     // HomeScreen-only: the Download button, scaled by "Formular-Größe" (unlike the shared
     // button/buttonText above, which other screens/modals also render at their fixed size).
     downloadFormButton: { ...primaryButtonShape(colors, scale) },

@@ -183,6 +183,14 @@ describe("JobCard — progress percent and eta", () => {
       <JobCard job={{ ...BASE_JOB, phase: "fetching_info", progress: null }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />
     );
     expect(screen.getByText("Lade Video-Informationen…")).toBeTruthy();
+    expect(JSON.stringify(screen.toJSON())).toContain('{"width":"10%"}');
+  });
+
+  it("shows an empty bar while a queued job has no progress yet", async () => {
+    await render(
+      <JobCard job={{ ...BASE_JOB, phase: "queued", progress: null }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />
+    );
+    expect(JSON.stringify(screen.toJSON())).toContain('{"width":"0%"}');
   });
 
   it("shows the eta badge and debug line when etaSeconds is positive", async () => {
