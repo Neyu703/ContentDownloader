@@ -501,7 +501,7 @@ describe("parseError (indirectly, via a response whose json() throws)", () => {
       json: async () => {
         throw new Error("not json");
       },
-    } as Response);
+    } as unknown as Response);
     await expect(downloader.getVideoInfo!("u")).rejects.toThrow("Unbekannter Fehler.");
   });
 

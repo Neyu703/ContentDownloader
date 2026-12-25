@@ -282,7 +282,7 @@ describe("POST /api/convert", () => {
   });
 
   it("evicts a finished job from the map after the TTL elapses", async () => {
-    jest.useFakeTimers({ toFake: ["setTimeout"] });
+    jest.useFakeTimers();
     try {
       platform.download.mockResolvedValueOnce({ id: "x", filePath: "/x", title: "T", ext: "mp3" });
       const startRes = await request(app)

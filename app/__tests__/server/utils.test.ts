@@ -22,7 +22,7 @@ describe("errorMessage", () => {
 
 describe("delay", () => {
   it("resolves only after the given number of milliseconds", async () => {
-    jest.useFakeTimers({ toFake: ["setTimeout"] });
+    jest.useFakeTimers();
     try {
       const resolved = jest.fn();
       delay(1000).then(resolved);

@@ -330,7 +330,7 @@ describe("download / parseProgressLine / buildFormatArgs (via download)", () => 
 
   describe("retry on transient failure", () => {
     it("retries once and succeeds on the second attempt, emitting a retry progress message", async () => {
-      jest.useFakeTimers({ toFake: ["setTimeout"] });
+      jest.useFakeTimers();
       try {
         const infoChild = createFakeChild();
         const downloadChild1 = createFakeChild();
@@ -367,7 +367,7 @@ describe("download / parseProgressLine / buildFormatArgs (via download)", () => 
     });
 
     it("exhausts all attempts on repeated transient failures and rejects with the last error", async () => {
-      jest.useFakeTimers({ toFake: ["setTimeout"] });
+      jest.useFakeTimers();
       try {
         const infoChild = createFakeChild();
         const downloadChildren = [createFakeChild(), createFakeChild(), createFakeChild()];
