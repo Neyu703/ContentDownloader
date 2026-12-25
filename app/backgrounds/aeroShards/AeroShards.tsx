@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { draw, effect, frame, init, sampler, surface, target, uniforms } from 'vgpu';
 import type { Frame } from 'vgpu';
+import { prepareShader } from '@vgpu/wgsl/prepare';
 
 import './AeroShards.css';
 
@@ -290,7 +291,7 @@ const mixColor = (from: Color, to: Color, amount: number): Color => [
   1
 ];
 
-const SHARD_SHADER = `
+const SHARD_SHADER = prepareShader(`
 struct ViewParams {
   viewport: vec4f,
   shape: vec4f,
@@ -843,9 +844,9 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   let coveredAlpha = in.baseAlpha.a * coverage;
   return vec4f(mapped * coveredAlpha, coveredAlpha);
 }
-`;
+`);
 
-const BLOOM_SHADER = `
+const BLOOM_SHADER = prepareShader(`
 struct PostParams {
   viewport: vec4f,
   bloomInfo: vec4f,
@@ -880,9 +881,9 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   glow += visibleResidual(uv + vec2f(-offset.x, offset.y));
   return glow * 0.25;
 }
-`;
+`);
 
-const BLOOM_BLUR_SHADER = `
+const BLOOM_BLUR_SHADER = prepareShader(`
 struct BlurParams {
   direction: vec4f,
 }
@@ -902,7 +903,7 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   color += textureSampleLevel(bloomTexture, linearSampler, uv - farOffset, 0.0) * 0.0702702703;
   return color;
 }
-`;
+`);
 
 // Compact 5×7 glyphs keep ASCII self-contained: no font downloads, canvas atlas, or readbacks.
 // Space, punctuation, directional strokes, and dense glyphs cover the six shape samples.
@@ -977,7 +978,7 @@ fn inkLevel(color: vec3f) -> f32 {
 }
 `;
 
-const ASCII_CELL_SHADER = `${STYLE_COMMON}
+const ASCII_CELL_SHADER = prepareShader(`${STYLE_COMMON}
 const INNER = array<vec2f, 6>(${ASCII_SAMPLES.map(point => `vec2f(${point.join(', ')})`).join(', ')});
 const OUTER = array<vec2f, 10>(
   vec2f(0.28, -0.2), vec2f(0.72, -0.2), vec2f(-0.22, 0.25), vec2f(1.22, 0.25),
@@ -1040,9 +1041,9 @@ fn fs_main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
   let ink = style.background.rgb + (colorSum / weightSum - style.background.rgb) * 2.2;
   return vec4f(clamp(ink, vec3f(0.0), vec3f(1.0)), f32(best) / 255.0);
 }
-`;
+`);
 
-const STYLE_SHADER = `${STYLE_COMMON}
+const STYLE_SHADER = prepareShader(`${STYLE_COMMON}
 @group(0) @binding(3) var asciiCells: texture_2d<f32>;
 const GLYPHS = array<vec2u, ${ASCII_GLYPHS.length}>(
   ${ASCII_GLYPHS.map(rows => `vec2u(${rows.slice(0, 4).reduce((sum, row, i) => sum + row * 2 ** (i * 5), 0)}u, ${rows.slice(4).reduce((sum, row, i) => sum + row * 2 ** (i * 5), 0)}u)`).join(',\n  ')}
@@ -1093,9 +1094,9 @@ fn fs_main(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
   coverage /= footprint.x * footprint.y;
   return vec4f(mix(style.background.rgb, info.rgb, clamp(coverage, 0.0, 1.0)), 1.0);
 }
-`;
+`);
 
-const FINISH_SHADER = `
+const FINISH_SHADER = prepareShader(`
 struct PostParams {
   viewport: vec4f,
   bloomInfo: vec4f,
@@ -1155,7 +1156,7 @@ fn fs_main(@location(0) uv: vec2f, @builtin(position) pixel: vec4f) -> @location
 
   return vec4f(clamp(background + foreground, vec3f(0.0), vec3f(1.0)), 1.0);
 }
-`;
+`);
 
 const parseColor = (value: string, fallback: string): Color => {
   const match = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(value);
@@ -1340,7 +1341,7 @@ const configureStyle = (
   graph.finishEffect.set({ sceneTexture: source });
 };
 
-const prepareRenderGraph = async (graph: ReturnType<typeof createRenderGraph>, outputFormat: string) => {
+const prepareRenderGraph = async (graph: ReturnType<typeof createRenderGraph>, outputFormat: GPUTextureFormat) => {
   await Promise.all([
     graph.shardDraw.compile({ colors: [outputFormat] }),
     graph.shardDraw.compile(graph.sceneTarget),
