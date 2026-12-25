@@ -110,7 +110,7 @@ describe("updateYtDlp", () => {
   });
 
   it("retries the whole attempt after a backoff delay when both pip forms fail, then succeeds on the next attempt", async () => {
-    jest.useFakeTimers({ toFake: ["setTimeout"] });
+    jest.useFakeTimers();
     try {
       const logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
       const attempt1Plain = createFakeChild();
@@ -137,7 +137,7 @@ describe("updateYtDlp", () => {
   });
 
   it(`warns with the last attempt's Error message once all ${UPDATE_RETRY_ATTEMPTS} retries are exhausted`, async () => {
-    jest.useFakeTimers({ toFake: ["setTimeout"] });
+    jest.useFakeTimers();
     try {
       const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
       const attempts = queueFailingAttempts(UPDATE_RETRY_ATTEMPTS);
@@ -160,7 +160,7 @@ describe("updateYtDlp", () => {
   });
 
   it("warns with the raw rejection when the final attempt's spawn errors without a proper Error", async () => {
-    jest.useFakeTimers({ toFake: ["setTimeout"] });
+    jest.useFakeTimers();
     try {
       const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
       const attempts = queueFailingAttempts(UPDATE_RETRY_ATTEMPTS);
@@ -184,7 +184,7 @@ describe("updateYtDlp", () => {
 
 describe("startPeriodicYtDlpUpdates", () => {
   it("does not trigger an update before the interval elapses", async () => {
-    jest.useFakeTimers({ toFake: ["setTimeout", "setInterval"] });
+    jest.useFakeTimers();
     try {
       startPeriodicYtDlpUpdates();
       await jest.advanceTimersByTimeAsync(6 * 60 * 60 * 1000 - 1);
@@ -195,7 +195,7 @@ describe("startPeriodicYtDlpUpdates", () => {
   });
 
   it("re-runs the pip upgrade once the interval elapses", async () => {
-    jest.useFakeTimers({ toFake: ["setTimeout", "setInterval"] });
+    jest.useFakeTimers();
     try {
       startPeriodicYtDlpUpdates();
       const child = createFakeChild();

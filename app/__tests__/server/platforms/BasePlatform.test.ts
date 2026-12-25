@@ -330,7 +330,7 @@ describe("download / parseProgressLine / buildFormatArgs (via download)", () => 
 
   describe("retry on transient failure", () => {
     it("retries once and succeeds on the second attempt, emitting a retry progress message", async () => {
-      jest.useFakeTimers({ toFake: ["setTimeout"] });
+      jest.useFakeTimers();
       try {
         const infoChild = createFakeChild();
         const downloadChild1 = createFakeChild();
@@ -367,7 +367,7 @@ describe("download / parseProgressLine / buildFormatArgs (via download)", () => 
     });
 
     it("exhausts all attempts on repeated transient failures and rejects with the last error", async () => {
-      jest.useFakeTimers({ toFake: ["setTimeout"] });
+      jest.useFakeTimers();
       try {
         const infoChild = createFakeChild();
         const downloadChildren = [createFakeChild(), createFakeChild(), createFakeChild()];
@@ -537,11 +537,19 @@ describe("download cancellation and cleanup", () => {
     expect(infoChild.kill).not.toHaveBeenCalled();
   });
 
-  it("stops the running download, never retries it and removes its partial files", async () => {
+  // Stopping differs per OS, so both ways are pinned here whatever machine runs the tests.
+  const realPlatform = process.platform;
+  const setPlatform = (platform: NodeJS.Platform) =>
+    Object.defineProperty(process, "platform", { value: platform, configurable: true });
+  afterEach(() => setPlatform(realPlatform));
+
+  it.each(["linux", "win32"] as const)("stops the running download on %s, never retries it and removes its partial files", async (platform) => {
+    setPlatform(platform);
     const infoChild = createKillableChild();
-    const downloadChild = createKillableChild();
+    const downloadChild = Object.assign(createKillableChild(), { pid: 4711 });
     mockNextSpawn(infoChild);
     mockNextSpawn(downloadChild);
+    if (platform === "win32") mockNextSpawn(createKillableChild()); // taskkill
     const controller = new AbortController();
     const promise = tiktok().download("audio", "320", jest.fn(), controller.signal);
     await resolveSpawn(infoChild, JSON.stringify({ title: "T" }));
@@ -551,7 +559,14 @@ describe("download cancellation and cleanup", () => {
     downloadChild.emit("close", 1);
 
     await expect(promise).rejects.toThrow(/abort/i);
-    expect(spawn).toHaveBeenCalledTimes(2);
+    if (platform === "win32") {
+      expect(spawn).toHaveBeenCalledTimes(3);
+      expect(spawn).toHaveBeenLastCalledWith("taskkill", ["/pid", "4711", "/T", "/F"], { windowsHide: true });
+      expect(downloadChild.kill).not.toHaveBeenCalled();
+    } else {
+      expect(spawn).toHaveBeenCalledTimes(2);
+      expect(downloadChild.kill).toHaveBeenCalledWith("SIGINT");
+    }
     expect(fs.unlinkSync).toHaveBeenCalledTimes(1);
     expect(jest.mocked(fs.unlinkSync).mock.calls[0][0]).toMatch(/\.mp3\.part$/);
   });
@@ -580,6 +595,27 @@ describe("download cancellation and cleanup", () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it("kills the process directly when taskkill cannot be started", async () => {
+    setPlatform("win32");
+    const infoChild = createKillableChild();
+    const downloadChild = createKillableChild();
+    const taskkill = createKillableChild();
+    mockNextSpawn(infoChild);
+    mockNextSpawn(downloadChild);
+    mockNextSpawn(taskkill);
+    const controller = new AbortController();
+    const promise = tiktok().download("audio", "320", jest.fn(), controller.signal);
+    await resolveSpawn(infoChild, JSON.stringify({ title: "T" }));
+    filesOfJob();
+
+    controller.abort();
+    taskkill.emit("error", new Error("ENOENT"));
+    downloadChild.emit("close", 1);
+
+    await expect(promise).rejects.toThrow(/abort/i);
+    expect(downloadChild.kill).toHaveBeenCalled();
   });
 
   it("removes the partial files of a download that failed for good", async () => {
