@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import { noSelect, primaryButtonTextShape, RADIUS_MD, secondaryButtonShape } from "./layout";
+import { noSelect, RADIUS_MD, secondaryButtonShape, secondaryButtonTextShape } from "./layout";
 import type { ThemeColors } from "../theme/colors";
 
 // Deliberately theme-invariant: this badge sits on top of the job's own video thumbnail, not app
@@ -153,7 +153,7 @@ export function makeJobCardStyles(colors: ThemeColors, scale = 1) {
     // JobCard-only Cancel/Retry/Share buttons, scaled by "Job-Karten-Größe" — distinct from
     // form.ts's shared secondaryButton/buttonText, which stay fixed-size for other components.
     jobSecondaryButton: { ...secondaryButtonShape(colors, scale) },
-    jobSecondaryButtonText: { ...primaryButtonTextShape(colors, scale) },
+    jobSecondaryButtonText: { ...secondaryButtonTextShape(colors, scale) },
     groupHeader: {
       color: colors.textSecondary,
       fontSize: 12,

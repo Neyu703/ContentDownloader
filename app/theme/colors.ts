@@ -17,6 +17,8 @@ export interface ThemeColors {
   /** Background for a selected/active row (e.g. the picked dropdown option). */
   accentSelected: string;
   onAccent: string;
+  /** Text on secondary buttons, which are filled with `borderStrong`. */
+  onSecondary: string;
   danger: string;
   success: string;
   onSuccess: string;
@@ -39,6 +41,7 @@ export const darkColors: ThemeColors = {
   accentText: "#8b91ff",
   accentSelected: "#2a2a3a",
   onAccent: "#fff",
+  onSecondary: "#fff",
   danger: "#ff6b6b",
   success: "#2ecc71",
   onSuccess: "#0a0a0a",
@@ -61,6 +64,7 @@ export const lightColors: ThemeColors = {
   accentText: "#5459e8",
   accentSelected: "#e6e7fb",
   onAccent: "#fff",
+  onSecondary: "#1a1a1a",
   danger: "#c23a3a",
   success: "#248a4d",
   onSuccess: "#fff",

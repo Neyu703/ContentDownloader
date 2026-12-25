@@ -1,4 +1,4 @@
-import { Platform } from "react-native";
+import { Platform, type ViewStyle } from "react-native";
 import type { ThemeColors } from "../theme/colors";
 
 // web-only: react-native-web's Text renders as a real DOM node, so its label is mouse-selectable
@@ -55,6 +55,10 @@ export function secondaryButtonShape(colors: ThemeColors, scale = 1) {
   } as const;
 }
 
+export function secondaryButtonTextShape(colors: ThemeColors, scale = 1) {
+  return { ...primaryButtonTextShape(colors, scale), color: colors.onSecondary } as const;
+}
+
 export function makeLayoutStyles(colors: ThemeColors, isBackgroundActive: boolean) {
   return {
     // Rendered on a plain View, not SafeAreaView: RN's SafeAreaView is iOS-only (a plain View on
@@ -92,6 +96,19 @@ export function makeLayoutStyles(colors: ThemeColors, isBackgroundActive: boolea
     },
     cardWide: {
       maxWidth: 920,
+    },
+    // Home on the web in a low window: the card itself scrolls, form and jobs together. A style on
+    // the card rather than a wrapping ScrollView, so crossing the height threshold (on-screen
+    // keyboard opening) never remounts the form. React Native's types lack CSS's "auto".
+    cardLowWindow: {
+      overflow: "auto" as string as ViewStyle["overflow"],
+    },
+    // Goes with cardLowWindow: undoes the web-only flex:1 of the row and the job list, which would
+    // otherwise shrink them to the space left in the card instead of letting the card scroll.
+    contentHeight: {
+      flexGrow: 0,
+      flexShrink: 0,
+      flexBasis: "auto",
     },
     // Home has no header (title/subtitle were removed as visual clutter — see the app-name
     // rework), so the URL field needs a bit more breathing room above it than the shared card
@@ -142,9 +159,18 @@ export function makeLayoutStyles(colors: ThemeColors, isBackgroundActive: boolea
       textAlign: "center",
       marginBottom: 10,
     },
+    // The padding makes the text link about 40 px high to the touch; the margins give most of that
+    // space back without letting neighbouring links overlap noticeably.
     linkButton: {
       alignSelf: "center",
-      marginTop: 14,
+      paddingVertical: 12,
+      paddingHorizontal: 8,
+      marginTop: 2,
+      marginBottom: -6,
+    },
+    // flushTop for a link button: also cancels out part of its own top padding.
+    linkFlushTop: {
+      marginTop: -6,
     },
     linkText: {
       color: colors.textSecondary,

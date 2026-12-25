@@ -1,4 +1,4 @@
-import { darkColors } from "../theme/colors";
+import { darkColors, lightColors } from "../theme/colors";
 import { makeStyles } from "../styles";
 import { makeFormStyles } from "../styles/form";
 import { makeJobCardStyles } from "../styles/jobCard";
@@ -82,5 +82,19 @@ describe("makeStyles().debugLine.fontFamily", () => {
       fontFamily = makeStyles(darkColors).debugLine.fontFamily;
     });
     expect(fontFamily).toBeUndefined();
+  });
+});
+
+describe("secondary button text", () => {
+  it.each(["secondaryButtonText", "jobSecondaryButtonText"] as const)("%s uses the theme's onSecondary colour", (key) => {
+    expect(makeStyles(lightColors)[key].color).toBe(lightColors.onSecondary);
+  });
+});
+
+describe("link buttons", () => {
+  it("are padded to a touchable height while the outer margins make up for it", () => {
+    const { linkButton, linkFlushTop } = makeStyles(darkColors);
+    expect(linkButton).toMatchObject({ paddingVertical: 12, marginTop: 2, marginBottom: -6 });
+    expect(linkFlushTop).toEqual({ marginTop: -6 });
   });
 });

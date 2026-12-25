@@ -50,6 +50,8 @@ import { useTheme } from "../theme/ThemeContext";
 
 // Above this window width (tablet landscape / desktop), form and job list switch from stacked to side-by-side.
 const WIDE_LAYOUT_BREAKPOINT = 700;
+// Web only: below this window height the form and the job list no longer both fit into the card.
+const LOW_WINDOW_HEIGHT = 600;
 
 interface QualityOption {
   value: string;
@@ -181,7 +183,8 @@ export function HomeScreen() {
   const hasActiveJob = jobs.some((j) => !isFinishedPhase(j.phase));
   const hasFinishedJob = jobs.some((j) => isFinishedPhase(j.phase));
   const now = useNow(hasActiveJob);
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const isLowWindow = Platform.OS === "web" && windowHeight < LOW_WINDOW_HEIGHT;
   // Two-column layout only pays off once there's actually a job list to put next to the form.
   const useTwoColumnLayout = windowWidth >= WIDE_LAYOUT_BREAKPOINT && jobs.length > 0;
 
@@ -507,7 +510,7 @@ export function HomeScreen() {
     <>
       {hasFinishedJob && (
         <Pressable
-          style={withFeedback(styles, [styles.linkButton, useTwoColumnLayout && styles.flushTop])}
+          style={withFeedback(styles, [styles.linkButton, useTwoColumnLayout && styles.linkFlushTop])}
           onPress={() => downloader.clearFinished()}
           accessibilityRole="button"
         >
@@ -515,7 +518,12 @@ export function HomeScreen() {
         </Pressable>
       )}
       <ScrollView
-        style={[styles.jobList, useTwoColumnLayout && !hasFinishedJob && styles.flushTop]}
+        testID="job-list"
+        style={[
+          styles.jobList,
+          useTwoColumnLayout && !hasFinishedJob && styles.flushTop,
+          isLowWindow && styles.contentHeight,
+        ]}
       >
         {renderedJobs}
       </ScrollView>
@@ -524,7 +532,14 @@ export function HomeScreen() {
 
   return (
     <View style={styles.page}>
-      <View style={[styles.card, styles.cardHome, useTwoColumnLayout && styles.cardWide]}>
+      <View
+        style={[
+          styles.card,
+          styles.cardHome,
+          useTwoColumnLayout && styles.cardWide,
+          isLowWindow && styles.cardLowWindow,
+        ]}
+      >
         {isSetupMessagePhase(setup.phase) && (
           <Text style={[styles.searchMessage, setup.phase === "failed" && styles.errorText]}>
             {translate(setup.message, setup.messageParams)}
@@ -543,7 +558,7 @@ export function HomeScreen() {
         )}
 
         {useTwoColumnLayout ? (
-          <View style={styles.twoColumnRow}>
+          <View style={[styles.twoColumnRow, isLowWindow && styles.contentHeight]}>
             <View style={styles.twoColumnLeft}>{formSection}</View>
             <View style={styles.twoColumnRight}>{jobsSection}</View>
           </View>

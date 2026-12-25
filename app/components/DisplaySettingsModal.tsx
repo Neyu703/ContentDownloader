@@ -128,7 +128,7 @@ export function DisplaySettingsModal({ visible, onClose }: { visible: boolean; o
             );
           })}
 
-          <Pressable style={withFeedback(styles, [styles.linkButton, styles.flushTop])} onPress={onClose} accessibilityRole="button">
+          <Pressable style={withFeedback(styles, [styles.linkButton, styles.linkFlushTop])} onPress={onClose} accessibilityRole="button">
             <Text style={styles.linkText}>{translate("displaySettings.closeButton")}</Text>
           </Pressable>
         </ScrollView>

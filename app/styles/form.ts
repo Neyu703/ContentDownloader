@@ -1,11 +1,11 @@
 import { Platform } from "react-native";
-import { noSelect, primaryButtonShape, primaryButtonTextShape, RADIUS_MD, secondaryButtonShape } from "./layout";
+import { noSelect, primaryButtonShape, primaryButtonTextShape, RADIUS_MD, secondaryButtonShape, secondaryButtonTextShape } from "./layout";
 import type { ThemeColors } from "../theme/colors";
 
 /**
  * `scale` (from the user's "Formular-Größe" display preference) only widens/enlarges the URL
  * field, paste button, and the two new `downloadForm*` keys below — `button`/`buttonText`/
- * `secondaryButton` stay unscaled (scale-independent callers: PlaylistPickerModal,
+ * `secondaryButton`/`secondaryButtonText` stay unscaled (scale-independent callers: PlaylistPickerModal,
  * CookieImportModal, ChangelogModal) so their buttons never change size from this setting.
  */
 export function makeFormStyles(colors: ThemeColors, scale = 1) {
@@ -118,6 +118,7 @@ export function makeFormStyles(colors: ThemeColors, scale = 1) {
     },
     buttonText: { ...primaryButtonTextShape(colors) },
     secondaryButton: { ...secondaryButtonShape(colors) },
+    secondaryButtonText: { ...secondaryButtonTextShape(colors) },
     // HomeScreen-only: the Download button, scaled by "Formular-Größe" (unlike the shared
     // button/buttonText above, which other screens/modals also render at their fixed size).
     downloadFormButton: { ...primaryButtonShape(colors, scale) },

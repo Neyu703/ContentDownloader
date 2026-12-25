@@ -30,8 +30,8 @@ jest.mock("../../downloader", () => ({
   },
 }));
 
-function setWindowWidth(width: number) {
-  jest.spyOn(Dimensions, "get").mockReturnValue({ width, height: 800, scale: 1, fontScale: 1 });
+function setWindowWidth(width: number, height = 800) {
+  jest.spyOn(Dimensions, "get").mockReturnValue({ width, height, scale: 1, fontScale: 1 });
 }
 
 function makeDownloader(overrides: Record<string, unknown> = {}) {
@@ -1236,6 +1236,68 @@ describe("layout", () => {
     await render(<HomeScreen />);
     await mockDownloader.push([makeJob({ id: "a", phase: "done" })]);
     expect(screen.getByText("Fertige entfernen")).toBeTruthy();
+  });
+});
+
+describe("low windows", () => {
+  const AUTO_HEIGHT = { flexGrow: 0, flexShrink: 0, flexBasis: "auto" };
+
+  /** The first ancestor of the element whose style has the given property. */
+  function styleAbove(text: string, property: "maxHeight" | "flexDirection") {
+    let node = screen.getByText(text).parent;
+    while (node) {
+      const style = StyleSheet.flatten(node.props.style) ?? {};
+      if (style[property] === (property === "maxHeight" ? "90%" : "row")) return style;
+      node = node.parent;
+    }
+    throw new Error(`no ancestor with ${property}`);
+  }
+
+  function jobListStyle() {
+    return StyleSheet.flatten(screen.getByTestId("job-list").props.style);
+  }
+
+  async function renderWithJob(platform: "web" | "ios", width: number, height: number) {
+    Platform.OS = platform;
+    setWindowWidth(width, height);
+    await render(<HomeScreen />);
+    await mockDownloader.push([makeJob({ id: "a" })]);
+  }
+
+  it.each([400, 900])("scrolls the whole card and not the job list on its own (web, %i wide)", async (width) => {
+    await renderWithJob("web", width, 599);
+    expect(styleAbove("Herunterladen", "maxHeight").overflow).toBe("auto");
+    expect(jobListStyle()).toMatchObject(AUTO_HEIGHT);
+  });
+
+  it("lets the two columns take their content height (web)", async () => {
+    await renderWithJob("web", 900, 500);
+    expect(styleAbove("My Song", "flexDirection")).toBeTruthy();
+    expect(styleAbove("Herunterladen", "flexDirection")).toMatchObject(AUTO_HEIGHT);
+  });
+
+  it.each([
+    ["web", 600],
+    ["ios", 375],
+  ] as const)("leaves the layout alone (%s, %i high)", async (platform, height) => {
+    await renderWithJob(platform, 400, height);
+    expect(styleAbove("Herunterladen", "maxHeight").overflow).not.toBe("auto");
+    expect(jobListStyle().flexBasis).toBeUndefined();
+  });
+
+  it("keeps the URL field and its text when the height crosses the threshold", async () => {
+    await renderWithJob("web", 400, 800);
+    await fireEvent.changeText(screen.getByPlaceholderText(URL_PLACEHOLDER), "https://youtu.be/abc");
+    const input = screen.getByPlaceholderText(URL_PLACEHOLDER);
+
+    setWindowWidth(400, 400);
+    await act(() => {
+      Dimensions.set({ window: { width: 400, height: 400, scale: 1, fontScale: 1 } });
+    });
+
+    expect(styleAbove("Herunterladen", "maxHeight").overflow).toBe("auto");
+    expect(screen.getByPlaceholderText(URL_PLACEHOLDER)).toBe(input);
+    expect(input.props.value).toBe("https://youtu.be/abc");
   });
 });
 

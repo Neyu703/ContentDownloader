@@ -33,7 +33,7 @@ export function BackgroundSettingsModal({ visible, onClose }: { visible: boolean
           <definition.ParamsPanel params={params} onChange={(nextParams) => setBackground(backgroundId, nextParams)} />
         )}
         <Pressable
-          style={withFeedback(styles, [styles.linkButton, styles.flushTop])}
+          style={withFeedback(styles, [styles.linkButton, styles.linkFlushTop])}
           onPress={onClose}
           accessibilityRole="button"
         >
