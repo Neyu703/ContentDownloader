@@ -19,6 +19,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { COOKIES_FILE } from "../../../server/cookies.js";
 import * as environment from "../../../server/environment.js";
+import { clearInfoCache } from "../../../server/infoCache.js";
 import type { ProgressUpdate } from "../../../server/progress.js";
 import { TikTok } from "../../../server/platforms/TikTok.js";
 
@@ -57,6 +58,7 @@ function allLoggedContent(): string {
 }
 
 beforeEach(() => {
+  clearInfoCache();
   jest.mocked(fs.existsSync).mockReturnValue(true);
   jest.mocked(fs.readdirSync).mockReturnValue([] as never);
   jest.mocked(fs.statSync).mockReturnValue({ size: 1024 * 1024, mtimeMs: 0 } as never);
@@ -456,6 +458,47 @@ describe("download / parseProgressLine / buildFormatArgs (via download)", () => 
     await promise;
     // 10 kept (MAX_LOG_FILES), 2 oldest (lowest mtime = old-0, old-1) evicted.
     expect(fs.unlinkSync).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("metadata reuse", () => {
+  async function lookUpPreview(): Promise<void> {
+    const infoChild = createFakeChild();
+    mockNextSpawn(infoChild);
+    const preview = tiktok().lookUpInfo();
+    await resolveSpawn(infoChild, JSON.stringify({ title: "Previewed" }));
+    await preview;
+  }
+
+  it("downloads without looking the metadata up again after the preview", async () => {
+    await lookUpPreview();
+    const downloadChild = createFakeChild();
+    mockNextSpawn(downloadChild);
+
+    const promise = tiktok().download("audio", "320", jest.fn());
+    // The download only spawns once the cached lookup has been delivered.
+    await new Promise(setImmediate);
+    await resolveSpawn(downloadChild, "");
+
+    await expect(promise).resolves.toMatchObject({ title: "Previewed" });
+    expect(spawn).toHaveBeenCalledTimes(2);
+    expect(allLoggedContent().match(/--dump-json/g)).toBeNull();
+    expect(allLoggedContent()).toContain("metadata reused from an earlier lookup");
+  });
+
+  it("logs the info command when the download looks the metadata up itself", async () => {
+    const infoChild = createFakeChild();
+    const downloadChild = createFakeChild();
+    mockNextSpawn(infoChild);
+    mockNextSpawn(downloadChild);
+
+    const promise = tiktok().download("audio", "320", jest.fn());
+    await resolveSpawn(infoChild, JSON.stringify({ title: "T" }));
+    await resolveSpawn(downloadChild, "");
+    await promise;
+
+    expect(allLoggedContent()).toContain("--dump-json");
+    expect(allLoggedContent()).not.toContain("metadata reused");
   });
 });
 

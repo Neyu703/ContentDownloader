@@ -115,7 +115,7 @@ function requirePlatform(url: unknown, res: ServerResponse): Platform | null {
   return null;
 }
 
-/** Writes the shared 502 response for a platform error, e.g. a failed fetchInfo()/fetchPlaylistInfo(). */
+/** Writes the shared 502 response for a platform error, e.g. a failed lookUpInfo()/fetchPlaylistInfo(). */
 function respondWithPlatformError(res: ServerResponse, platform: Platform, err: unknown): void {
   const { key, params } = platform.describeError(err);
   sendJson(res, 502, { errorKey: key, errorParams: params });
@@ -154,7 +154,7 @@ async function handleInfo(res: ServerResponse, query: URLSearchParams): Promise<
   if (!platform) return;
 
   try {
-    const info = await platform.fetchInfo();
+    const info = await platform.lookUpInfo();
     sendJson(res, 200, info);
   } catch (err) {
     respondWithPlatformError(res, platform, err);

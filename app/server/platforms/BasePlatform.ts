@@ -5,6 +5,7 @@ import { delay, errorMessage, isHttpOrHttps } from "../utils.js";
 import { cookiesArgs } from "../cookies.js";
 import { deleteDownloadFiles } from "../downloadFiles.js";
 import { DownloadLogger } from "../downloadLog.js";
+import { cachedInfo, hasCachedInfo } from "../infoCache.js";
 import { DOWNLOADS_DIR, getYtDlpVersion, isFfmpegAvailable } from "../environment.js";
 import { runYtDlp } from "../ytdlpProcess.js";
 import { parseProgressLine, type ProgressUpdate } from "../progress.js";
@@ -34,6 +35,10 @@ export abstract class BasePlatform implements Platform {
   /** The exact yt-dlp argv used for a metadata-only lookup, shared by fetchInfo() and its download-log entry. */
   private infoArgs(): string[] {
     return ["--dump-json", "--no-playlist", "--no-warnings", "--no-plugin-dirs", ...cookiesArgs(), this.url];
+  }
+
+  lookUpInfo(): Promise<VideoInfo> {
+    return cachedInfo(this.url, () => this.fetchInfo());
   }
 
   async fetchInfo(): Promise<VideoInfo> {
@@ -130,9 +135,10 @@ export abstract class BasePlatform implements Platform {
     try {
       onProgress({ stage: "fetching_info", messageKey: "job.fetchingInfo", progress: null });
       logger.section("FETCH INFO");
-      logger.command(this.infoArgs());
+      if (hasCachedInfo(this.url)) logger.line("metadata reused from an earlier lookup");
+      else logger.command(this.infoArgs());
       const infoStartedAt = Date.now();
-      const info = await this.fetchInfo();
+      const info = await this.lookUpInfo();
       signal?.throwIfAborted();
       logger.line(`resolved in ${BasePlatform.elapsedSince(infoStartedAt)}`);
       logger.line(

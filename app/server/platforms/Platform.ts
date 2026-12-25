@@ -50,6 +50,8 @@ export interface Platform {
   /** Throws if this URL isn't actually usable by this platform. */
   checkAvailability(): void;
   fetchInfo(): Promise<VideoInfo>;
+  /** Like fetchInfo(), but shares and remembers the result per URL for a while. */
+  lookUpInfo(): Promise<VideoInfo>;
   buildFormatArgs(format: MediaFormat, quality: string): string[];
   /** Aborting `signal` stops the download and removes its files. */
   download(

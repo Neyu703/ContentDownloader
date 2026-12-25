@@ -37,6 +37,7 @@ function fakePlatform() {
     id: "fake",
     checkAvailability: jest.fn(),
     fetchInfo: jest.fn(),
+    lookUpInfo: jest.fn(),
     buildFormatArgs: jest.fn(),
     download: jest.fn(),
     isRetryableError: jest.fn(),
@@ -134,14 +135,14 @@ describe("GET /api/info", () => {
   });
 
   it("returns the video info on success", async () => {
-    platform.fetchInfo.mockResolvedValueOnce({ title: "T", duration: 1, thumbnail: null, uploader: null });
+    platform.lookUpInfo.mockResolvedValueOnce({ title: "T", duration: 1, thumbnail: null, uploader: null });
     const res = await request(app).get("/api/info").query({ url: VALID_URL });
     expect(res.status).toBe(200);
     expect(res.body.title).toBe("T");
   });
 
-  it("502s when fetchInfo rejects", async () => {
-    platform.fetchInfo.mockRejectedValueOnce(new Error("boom"));
+  it("502s when the lookup rejects", async () => {
+    platform.lookUpInfo.mockRejectedValueOnce(new Error("boom"));
     const res = await request(app).get("/api/info").query({ url: VALID_URL });
     expect(res.status).toBe(502);
     expect(res.body.errorKey).toBe("errors.raw");
