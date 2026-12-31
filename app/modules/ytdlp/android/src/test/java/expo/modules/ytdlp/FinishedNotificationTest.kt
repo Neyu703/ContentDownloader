@@ -28,7 +28,7 @@ class FinishedNotificationTest {
     @Before
     fun setUp() {
         DownloadQueue.engine = engine
-        DownloadQueue.ffmpeg = mockk(relaxed = true)
+        DownloadQueue.tools = mockk(relaxed = true)
         DownloadQueue.isAppInForeground = { false }
         jobs().clear()
         every { engine.execute(any(), any(), any(), null) } returns YoutubeDLResponse(emptyList(), 0, 0L, "Song", "")
@@ -43,7 +43,7 @@ class FinishedNotificationTest {
         jobs().clear()
         DownloadQueue.isAppInForeground = visibility
         DownloadQueue.engine = RealYtdlpEngine()
-        DownloadQueue.ffmpeg = RealFfmpegEngine()
+        DownloadQueue.tools = AssetToolInstaller()
     }
 
     @Suppress("UNCHECKED_CAST")

@@ -57,7 +57,7 @@ private const val RETRY_DELAY_MS = 2000L
  */
 object DownloadQueue {
     internal var engine: YtdlpEngine = RealYtdlpEngine()
-    internal var ffmpeg: FfmpegEngine = RealFfmpegEngine()
+    internal var tools: ToolInstaller = AssetToolInstaller()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val slots = Semaphore(MAX_PARALLEL)
@@ -159,8 +159,8 @@ object DownloadQueue {
             if (setupPhase == SetupPhase.READY) return
             try {
                 setSetup(SetupPhase.PREPARING, "setup.preparing")
+                tools.install(appContext)
                 engine.init(appContext)
-                ffmpeg.init(appContext)
                 ytdlpVersion = engine.version(appContext)
                 DebugLog.add("yt-dlp version: ${ytdlpVersion ?: "unknown"}")
 
@@ -170,6 +170,7 @@ object DownloadQueue {
                     ytdlpVersion = engine.version(appContext)
                 } catch (updateError: Throwable) {
                     // Offline or GitHub unreachable: the bundled binary still works.
+                    tools.restoreYtdlp(appContext)
                     Log.w(TAG, "yt-dlp update skipped", updateError)
                     DebugLog.addError("yt-dlp update skipped (bundled binary still used)", updateError)
                 }

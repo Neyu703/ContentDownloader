@@ -260,7 +260,7 @@ Names and logos of the supported platforms belong to their respective owners.
 
 ## ffmpeg in the Android app
 
-`app/android/app/src/main/jniLibs/arm64-v8a` holds an unmodified [ffmpeg](https://ffmpeg.org) 7.1.6, built with [app/android/ffmpeg/build.sh](app/android/ffmpeg/build.sh). The script names the source archive of every part with its checksum, together with all build options.
+`app/android/app/src/main/jniLibs` and `app/android/ffmpeg` hold an unmodified [ffmpeg](https://ffmpeg.org) 7.1.6, built with [app/android/ffmpeg/build.sh](app/android/ffmpeg/build.sh). The script names the source archive of every part with its checksum, together with all build options.
 
 | Part | Version | License |
 | --- | --- | --- |

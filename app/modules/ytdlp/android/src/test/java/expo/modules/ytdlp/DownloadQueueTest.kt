@@ -14,6 +14,7 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkObject
 import io.mockk.unmockkStatic
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,15 +35,15 @@ import java.io.File
 class DownloadQueueTest {
     private lateinit var context: Context
     private lateinit var engine: YtdlpEngine
-    private lateinit var ffmpeg: FfmpegEngine
+    private lateinit var tools: ToolInstaller
 
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         engine = mockk(relaxed = true)
-        ffmpeg = mockk(relaxed = true)
+        tools = mockk(relaxed = true)
         DownloadQueue.engine = engine
-        DownloadQueue.ffmpeg = ffmpeg
+        DownloadQueue.tools = tools
         resetDownloadQueueState()
     }
 
@@ -256,13 +257,15 @@ class DownloadQueueTest {
     // --- prepare() ---
 
     @Test
-    fun `prepare initializes engine and ffmpeg, then reaches READY with the fetched version`() = runTest {
+    fun `prepare unpacks the tools before the engine starts, then reaches READY with the fetched version`() = runTest {
         every { engine.version(any()) } returns "2024.1.1"
 
         DownloadQueue.prepare(context)
 
-        verify { engine.init(any()) }
-        verify { ffmpeg.init(any()) }
+        verifyOrder {
+            tools.install(any())
+            engine.init(any())
+        }
         assertEquals(SetupPhase.READY, DownloadQueue.setupPhase)
         assertEquals("2024.1.1", DownloadQueue.ytdlpVersion)
         assertEquals("setup.ready", DownloadQueue.setupMessage)
@@ -288,6 +291,7 @@ class DownloadQueueTest {
 
         assertEquals(SetupPhase.READY, DownloadQueue.setupPhase)
         assertEquals("bundled-1.0", DownloadQueue.ytdlpVersion)
+        verify { tools.restoreYtdlp(any()) }
     }
 
     @Test

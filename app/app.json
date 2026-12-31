@@ -3,7 +3,7 @@
     "name": "Reaper",
     "slug": "content-downloader",
     "scheme": "reaper",
-    "version": "1.15.3",
+    "version": "1.15.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.contentdownloader.app",
-      "versionCode": 80,
+      "versionCode": 81,
       "adaptiveIcon": {
         "backgroundColor": "#5459e8",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -37,13 +37,7 @@
             ],
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
-            "packagingOptions": {
-              "doNotStrip": [
-                "**/libpython.zip.so",
-                "**/libffmpeg.zip.so"
-              ]
-            },
-            "extraProguardRules": "-keep class com.yausername.** { *; }\n-keep class com.fasterxml.jackson.databind.ext.** { *; }\n-keepnames class com.fasterxml.jackson.** { *; }\n-dontwarn com.fasterxml.jackson.databind.**\n-keepclassmembers class com.yausername.youtubedl_android.mapper.** { <fields>; <init>(...); }\n-keep class org.apache.commons.compress.archivers.zip.** { *; }\n-dontwarn org.apache.commons.compress.**"
+            "extraProguardRules": "-keep class com.yausername.** { *; }\n-keep class com.fasterxml.jackson.databind.ext.** { *; }\n-keepnames class com.fasterxml.jackson.** { *; }\n-dontwarn com.fasterxml.jackson.databind.**\n-keepclassmembers class com.yausername.youtubedl_android.mapper.** { <fields>; <init>(...); }\n-dontwarn org.apache.commons.compress.**"
           }
         }
       ],

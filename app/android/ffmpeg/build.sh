@@ -3,12 +3,12 @@
 # pkg-config and autotools-dev (for config.sub).
 # Usage: ANDROID_NDK=/path/to/ndk build.sh <arm64-v8a|x86_64> <output directory>
 #
-# The result is committed under app/src/main/jniLibs/arm64-v8a, where it replaces the much larger ffmpeg of
-# the youtubedl-android library, so an app build never depends on the upstream download servers.
+# The result is committed: the programs under app/src/main/jniLibs, their libraries next to this script, from
+# where app/tools.gradle packs them. An app build therefore never depends on the upstream download servers.
 #
-# Every native demuxer, muxer, decoder, parser, bitstream filter and protocol stays in, because yt-dlp
-# merges, repairs and extracts whatever a site delivers. Left out are the parts nothing in the app
-# calls: video encoders, most filters, capture devices and hardware access.
+# The app only accepts links of the platforms in PlatformRegistry.kt. They deliver MP4, WebM, MPEG-TS, FLV
+# and the usual audio files, live streams come as HLS or DASH. yt-dlp merges, repairs and extracts them
+# without ever encoding a video. All parsers and bitstream filters stay in, they are small.
 set -euo pipefail
 
 ABI=$1
@@ -75,6 +75,10 @@ cmake_install libxml2 -DLIBXML2_WITH_ICONV=OFF -DLIBXML2_WITH_ZLIB=OFF -DLIBXML2
   -DLIBXML2_WITH_SCHEMATRON=OFF -DLIBXML2_WITH_RELAXNG=OFF -DLIBXML2_WITH_XINCLUDE=OFF -DLIBXML2_WITH_XPTR=OFF \
   -DLIBXML2_WITH_C14N=OFF -DLIBXML2_WITH_MODULES=OFF
 
+DECODERS=aac,aac_latm,ac3,alac,amrnb,amrwb,eac3,flac,mp1float,mp2float,mp3,mp3float,opus,pcm_alaw,pcm_f32le,pcm_f64le,pcm_mulaw,pcm_s16be,pcm_s16le,pcm_s24be,pcm_s24le,pcm_s32be,pcm_s32le,pcm_u8,vorbis,av1,bmp,flv,gif,h263,h264,hevc,mjpeg,mpeg1video,mpeg2video,mpeg4,png,rawvideo,vp8,vp9,webp,ass,ccaption,movtext,srt,ssa,subrip,text,webvtt
+DEMUXERS=aac,ac3,aiff,amr,ass,av1,avi,caf,concat,dash,data,eac3,ffmetadata,flac,flv,gif,h264,hevc,hls,image2,image2pipe,image_jpeg_pipe,image_png_pipe,image_webp_pipe,ivf,live_flv,matroska,mjpeg,mov,mp3,mpegps,mpegts,ogg,rawvideo,srt,wav,webm_dash_manifest,webvtt
+MUXERS=ac3,adts,aiff,ass,caf,data,eac3,ffmetadata,flac,flv,gif,h264,hevc,image2,image2pipe,ipod,matroska,matroska_audio,mjpeg,mov,mp3,mp4,mpegts,null,ogg,opus,pcm_s16le,rawvideo,srt,wav,webm,webp,webvtt
+PROTOCOLS=concat,concatf,crypto,data,fd,file,hls,http,httpproxy,https,pipe,subfile,tcp,tls
 ENCODERS=aac,ac3,alac,flac,libmp3lame,libopus,pcm_f32le,pcm_s16be,pcm_s16le,pcm_s24le,pcm_s32le,gif,mjpeg,png,rawvideo,wrapped_avframe,ass,ssa,mov_text,srt,subrip,text,webvtt
 AUDIO_FILTERS=acompressor,afade,aformat,alimiter,amerge,amix,anull,aresample,aselect,asetnsamples,asetpts,asetrate,asplit,atempo,atrim,channelmap,concat,dynaudnorm,equalizer,highpass,loudnorm,lowpass,pan,silencedetect,silenceremove,volume,volumedetect
 VIDEO_FILTERS=crop,format,fps,hflip,null,pad,palettegen,paletteuse,scale,select,setdar,setpts,setsar,split,thumbnail,tile,transpose,trim,vflip
@@ -90,28 +94,22 @@ VIDEO_FILTERS=crop,format,fps,hflip,null,pad,palettegen,paletteuse,scale,select,
     --enable-shared --disable-static --disable-debug --disable-doc --disable-ffplay \
     --disable-avdevice --disable-postproc --disable-hwaccels --disable-vulkan --disable-autodetect --enable-small \
     --enable-version3 --enable-zlib --enable-mbedtls --enable-libxml2 --enable-libmp3lame --enable-libopus \
+    --disable-decoders --enable-decoder="$DECODERS" \
     --disable-encoders --enable-encoder="$ENCODERS" \
+    --disable-demuxers --enable-demuxer="$DEMUXERS" \
+    --disable-muxers --enable-muxer="$MUXERS" \
+    --disable-protocols --enable-protocol="$PROTOCOLS" \
     --disable-filters --enable-filter="$AUDIO_FILTERS,$VIDEO_FILTERS" \
     || { tail -40 ffbuild/config.log; exit 1; }
   make -j "$JOBS"
   make install
 )
 
-mkdir -p "$OUT/$ABI"
-"$STRIP" -o "$OUT/$ABI/libffmpeg.so" "$PREFIX/bin/ffmpeg"
-"$STRIP" -o "$OUT/$ABI/libffprobe.so" "$PREFIX/bin/ffprobe"
-# The app unpacks this archive at first start and puts its usr/lib on the library path.
-python3 - "$PREFIX/lib" "$OUT/$ABI/libffmpeg.zip.so" <<'PY'
-import sys
-import zipfile
-from pathlib import Path
-
-libraries, archive = Path(sys.argv[1]), Path(sys.argv[2])
-with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as target:
-  for library in sorted(libraries.glob("lib*.so")):
-    entry = zipfile.ZipInfo(f"usr/lib/{library.name}")
-    entry.external_attr = 0o100700 << 16
-    entry.compress_type = zipfile.ZIP_DEFLATED
-    target.writestr(entry, library.read_bytes())
-PY
-ls -l "$OUT/$ABI"
+mkdir -p "$OUT/$ABI/lib"
+for program in ffmpeg ffprobe; do
+  "$STRIP" -o "$OUT/$ABI/lib$program.so" "$PREFIX/bin/$program"
+done
+for library in "$PREFIX"/lib/lib*.so; do
+  "$STRIP" -o "$OUT/$ABI/lib/$(basename "$library")" "$library"
+done
+ls -lR "$OUT/$ABI"
