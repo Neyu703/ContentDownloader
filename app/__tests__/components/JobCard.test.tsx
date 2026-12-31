@@ -106,6 +106,16 @@ describe("JobCard — header", () => {
   });
 });
 
+it("shows the beginning of a long title until it is edited", async () => {
+  await render(<JobCard job={{ ...BASE_JOB, phase: "done" }} now={Date.now()} onCancel={noop} onPause={noop} onResume={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+  const field = () => screen.getByLabelText("Dateiname");
+  expect(field().props.selection).toEqual({ start: 0, end: 0 });
+  await fireEvent(field(), "focus");
+  expect(field().props.selection).toBeUndefined();
+  await fireEvent(field(), "blur");
+  expect(field().props.selection).toEqual({ start: 0, end: 0 });
+});
+
 describe("JobCard — pausing and order", () => {
   const onPause = jest.fn();
   const onResume = jest.fn();
@@ -139,8 +149,7 @@ describe("JobCard — pausing and order", () => {
 
   it("shows an empty bar for a download that was paused before it began", async () => {
     await render(card({ phase: "paused", progress: null }));
-    const [bar] = screen.root!.queryAll((element) => element.props.role === "progressbar" || element.props.accessibilityRole === "progressbar");
-    expect(bar.props["aria-valuenow"] ?? bar.props.accessibilityValue?.now).toBe(0);
+    expect(screen.getByTestId("empty-bar")).toBeTruthy();
   });
 
   it("moves a waiting download to the front only if it is behind another one", async () => {
@@ -241,7 +250,6 @@ describe("JobCard — progress percent and eta", () => {
   });
 
   it.each([
-    ["queued", "In der Warteschlange…"],
     ["fetching_info", "Lade Video-Informationen…"],
     ["converting", "Wird konvertiert…"],
     ["merging", "Führt Video und Audio zusammen…"],

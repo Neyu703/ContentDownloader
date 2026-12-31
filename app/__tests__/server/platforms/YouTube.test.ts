@@ -96,8 +96,9 @@ describe("defaultThumbnail", () => {
     const child = createFakeChild();
     mockNextSpawn(child);
     const promise = youtube().fetchPlaylistInfo();
-    await resolveSpawn(child, JSON.stringify({ id: "def", title: "Video B" }));
+    await resolveSpawn(child, JSON.stringify({ id: "def", title: null }));
     const info = await promise;
+    expect(info.entries[0].title).toBe("def");
     expect(info.entries[0].thumbnail).toBe("https://i.ytimg.com/vi/def/hqdefault.jpg");
   });
 });
