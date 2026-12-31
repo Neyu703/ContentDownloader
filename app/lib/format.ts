@@ -112,6 +112,24 @@ export function generateGroupId(): string {
 // A video can legitimately appear more than once in the same YouTube playlist (re-added), so
 // entry ids aren't guaranteed unique — selection is keyed by entry index instead, otherwise a
 // duplicate id would collapse two distinct entries onto one Set entry.
-export function isAllPlaylistEntriesSelected(picker: { info: PlaylistInfo; selected: Set<number> }): boolean {
-  return picker.info.entries.every((_, index) => picker.selected.has(index));
+export function isAllPlaylistEntriesSelected(picker: PlaylistSelection): boolean {
+  const isRestCovered = picker.isRestSelected || countUnloadedEntries(picker) === 0;
+  return isRestCovered && picker.info.entries.every((_, index) => picker.selected.has(index));
+}
+
+interface PlaylistSelection {
+  info: PlaylistInfo;
+  selected: Set<number>;
+  isRestSelected: boolean;
+  noMorePages: boolean;
+}
+
+/** How many entries are known to follow the loaded ones; 0 without a total, as in YouTube's endless mixes. */
+export function countUnloadedEntries({ info, noMorePages }: Pick<PlaylistSelection, "info" | "noMorePages">): number {
+  return noMorePages ? 0 : Math.max(0, (info.totalCount ?? 0) - info.entries.length);
+}
+
+/** How many downloads confirming the picker starts. */
+export function countSelectedEntries(picker: PlaylistSelection): number {
+  return picker.selected.size + (picker.isRestSelected ? countUnloadedEntries(picker) : 0);
 }

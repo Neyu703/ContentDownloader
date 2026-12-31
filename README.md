@@ -15,7 +15,10 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 
 - Paste a link from any supported platform, choose **audio (MP3 up to 320 kbps, or M4A, Opus and FLAC)** or **video (MP4, up to 1080p / best available)**
 - Video preview (thumbnail, title, duration) before starting a download
-- Playlist links: pick which entries to download instead of just the first video
+- Playlist links: pick which entries to download, or all of them at once
+- Android: a link shared to the app offers audio or video right away
+- Optionally save every finished file without another tap
+- The download list survives closing the app and reloading the page
 - Paste multiple links at once (one per line) to queue them as separate jobs
 - In the web app, paste (Ctrl+V) or drop a link anywhere in the window
 - Live progress: percentage, downloaded/total size, speed, ETA; automatic retry on transient errors

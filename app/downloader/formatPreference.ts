@@ -4,27 +4,40 @@ import type { MediaFormat } from "./types";
 
 export interface FormatPreference {
   format: MediaFormat;
-  quality: string;
+  /** The quality last chosen for each format. */
+  qualities: Record<MediaFormat, string>;
 }
 
-function isValidQuality(format: MediaFormat, quality: string): boolean {
-  const validQualities: readonly string[] = format === "audio" ? AUDIO_QUALITIES : VIDEO_QUALITIES;
-  return validQualities.includes(quality);
+export const DEFAULT_FORMAT_PREFERENCE: FormatPreference = {
+  format: "audio",
+  qualities: { audio: "320", video: "best" },
+};
+
+const VALID_QUALITIES: Record<MediaFormat, readonly string[]> = { audio: AUDIO_QUALITIES, video: VIDEO_QUALITIES };
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 }
 
-function isFormatPreference(value: unknown): value is FormatPreference {
-  if (typeof value !== "object" || value === null) return false;
-  const { format, quality } = value as Record<string, unknown>;
-  if (format !== "audio" && format !== "video") return false;
-  return typeof quality === "string" && isValidQuality(format, quality);
+function parsePreference(value: unknown): FormatPreference | null {
+  const { format, quality, qualities } = asRecord(value);
+  if (format !== "audio" && format !== "video") return null;
+  // Up to v1.14.14 only one quality was kept, the one of the chosen format.
+  const stored = qualities === undefined ? { [format]: quality } : asRecord(qualities);
+  const qualityOf = (id: MediaFormat): string => {
+    const candidate = stored[id];
+    return typeof candidate === "string" && VALID_QUALITIES[id].includes(candidate)
+      ? candidate
+      : DEFAULT_FORMAT_PREFERENCE.qualities[id];
+  };
+  return { format, qualities: { audio: qualityOf("audio"), video: qualityOf("video") } };
 }
 
-const formatSetting = createPersistedSetting<FormatPreference | null>("contentdownloader.formatPreference", {
-  fallback: null,
+const formatSetting = createPersistedSetting<FormatPreference>("contentdownloader.formatPreference", {
+  fallback: DEFAULT_FORMAT_PREFERENCE,
   parse: (raw) => {
     try {
-      const parsed: unknown = JSON.parse(raw);
-      return isFormatPreference(parsed) ? parsed : null;
+      return parsePreference(JSON.parse(raw));
     } catch {
       return null;
     }
@@ -32,8 +45,8 @@ const formatSetting = createPersistedSetting<FormatPreference | null>("contentdo
   serialize: (value) => JSON.stringify(value),
 });
 
-/** Reads the user's saved default format+quality, or null if none was ever saved (or it's no longer valid). */
+/** Reads the format and qualities chosen last, the defaults if there are none. */
 export const loadFormatPreference = formatSetting.load;
 
-/** Persists the user's default format+quality so future launches start with it instead of the hardcoded default. */
-export const saveFormatPreference = (preference: FormatPreference): Promise<void> => formatSetting.save(preference);
+/** Keeps the format and qualities, so that the next start and a shared link begin with them. */
+export const saveFormatPreference = formatSetting.save;

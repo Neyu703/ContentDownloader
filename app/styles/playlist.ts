@@ -31,6 +31,11 @@ export function makePlaylistStyles(colors: ThemeColors) {
       fontSize: 14,
       lineHeight: 19,
     },
+    playlistLoadError: {
+      alignItems: "flex-start",
+      gap: 12,
+      paddingVertical: 12,
+    },
     playlistLoadingMore: {
       paddingVertical: 16,
     },

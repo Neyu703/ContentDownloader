@@ -39,6 +39,14 @@ private const val MAX_PARALLEL = 2
 
 private const val OUTPUT_DIR_NAME = "ytdlp"
 
+private val MIME_TYPES = mapOf(
+    "mp3" to "audio/mpeg",
+    "m4a" to "audio/mp4",
+    "opus" to "audio/ogg",
+    "flac" to "audio/flac",
+    "mp4" to "video/mp4"
+)
+
 /** Total download attempts per job (including the first try) before a transient failure gives up. Mirrors MAX_ATTEMPTS in server/src/platforms/BasePlatform.ts. */
 private const val MAX_ATTEMPTS = 3
 private const val RETRY_DELAY_MS = 2000L
@@ -67,6 +75,10 @@ object DownloadQueue {
 
     private val jobs = mutableListOf<DownloadJob>()
     private val coroutines = mutableMapOf<String, kotlinx.coroutines.Job>()
+
+    /** Set by [restore], which comes before anything that changes the list. */
+    @Volatile
+    private var storeContext: Context? = null
 
     @Volatile
     var setupPhase: SetupPhase = SetupPhase.IDLE
@@ -99,6 +111,29 @@ object DownloadQueue {
             ),
             "jobs" to list
         )
+    }
+
+    /**
+     * Brings back the downloads of the last run, once per process, and deletes files in the output folder
+     * that belong to none of them.
+     */
+    fun restore(context: Context) {
+        val appContext = context.applicationContext
+        synchronized(lock) {
+            if (storeContext != null) return
+            storeContext = appContext
+            jobs.addAll(0, JobStore.load(appContext))
+            val keptPaths = jobs.mapNotNull { it.filePath }.toSet()
+            File(appContext.cacheDir, OUTPUT_DIR_NAME).listFiles()
+                ?.filter { it.isFile && it.absolutePath !in keptPaths }
+                ?.forEach { it.delete() }
+        }
+        touch()
+    }
+
+    private fun persist() {
+        val context = storeContext ?: return
+        synchronized(lock) { JobStore.save(context, jobs) }
     }
 
     fun hasPendingWork(): Boolean {
@@ -158,8 +193,10 @@ object DownloadQueue {
         groupTitle: String? = null
     ): String {
         val appContext = context.applicationContext
+        restore(appContext)
         val job = DownloadJob(UUID.randomUUID().toString(), normalizeUrl(url), format, quality, groupId, groupTitle)
         synchronized(lock) { jobs.add(job) }
+        persist()
         touch()
 
         DownloadService.start(appContext)
@@ -204,6 +241,7 @@ object DownloadQueue {
             // Removed immediately rather than left sitting in the list until "Fertige entfernen".
             jobs.remove(job)
         }
+        persist()
         touch()
     }
 
@@ -218,7 +256,10 @@ object DownloadQueue {
             val job = jobs.firstOrNull { it.id == id && it.phase.isFinished } ?: return@synchronized false
             jobs.remove(job)
         }
-        if (removed) touch()
+        if (removed) {
+            persist()
+            touch()
+        }
     }
 
     fun clearFinished() {
@@ -228,6 +269,7 @@ object DownloadQueue {
             finished
         }
         removed.forEach { job -> job.filePath?.let { runCatching { File(it).delete() } } }
+        persist()
         touch()
     }
 
@@ -263,6 +305,7 @@ object DownloadQueue {
                 job.filePath?.let { runCatching { File(it).delete() } }
                 return
             }
+            saveAutomatically(context, job)
             advance(job, JobPhase.DONE)
             announceFinished(context, job)
             val sizeBytes = job.filePath?.let { runCatching { File(it).length() }.getOrNull() }
@@ -285,6 +328,22 @@ object DownloadQueue {
             if (job.finishedAt == null) job.finishedAt = System.currentTimeMillis()
             synchronized(lock) { coroutines.remove(job.id) }
             touch()
+        }
+    }
+
+    /** Saves the finished file like a tap on its save button would, if the user wants that for every download. */
+    private fun saveAutomatically(context: Context, job: DownloadJob) {
+        if (!AutoSavePreference.get(context)) return
+        try {
+            val file = File(job.filePath!!)
+            MediaStoreSaver.saveToDownloads(context, file.path, file.name, MIME_TYPES.getValue(file.extension))
+            job.savedTo = mapOf("folder" to DownloadsFolderPreference.getUri(context)?.let { folderDisplayName(context, it) })
+        } catch (error: Throwable) {
+            DebugLog.addError("job ${job.id}: not saved automatically", error)
+            val raw = describeErrorRaw(error)
+            val isKey = raw.startsWith("errors.")
+            job.saveError = if (isKey) raw else "errors.raw"
+            job.saveErrorParams = if (isKey) null else mapOf("raw" to raw)
         }
     }
 
@@ -398,6 +457,7 @@ object DownloadQueue {
         job.phase = phase
         job.updatedAt = System.currentTimeMillis()
         DebugLog.add("job ${job.id} -> ${phase.jsName}")
+        persist()
         touch()
     }
 

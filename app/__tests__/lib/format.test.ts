@@ -6,6 +6,8 @@ import {
   formatMB,
   formatSecondsShort,
   generateGroupId,
+  countSelectedEntries,
+  countUnloadedEntries,
   isAllPlaylistEntriesSelected,
   isFinishedPhase,
   playlistConfirmLabel,
@@ -119,7 +121,8 @@ describe("generateGroupId", () => {
   });
 });
 
-describe("isAllPlaylistEntriesSelected", () => {
+describe("playlist selection", () => {
+  const picker = { isRestSelected: false, noMorePages: false };
   const info: PlaylistInfo = {
     title: "P",
     totalCount: 2,
@@ -130,14 +133,27 @@ describe("isAllPlaylistEntriesSelected", () => {
   };
 
   it("is true when every entry is selected", () => {
-    expect(isAllPlaylistEntriesSelected({ info, selected: new Set([0, 1]) })).toBe(true);
+    expect(isAllPlaylistEntriesSelected({ ...picker, info, selected: new Set([0, 1]) })).toBe(true);
   });
 
   it("is true for the vacuous zero-entries case", () => {
-    expect(isAllPlaylistEntriesSelected({ info: { ...info, entries: [] }, selected: new Set() })).toBe(true);
+    expect(isAllPlaylistEntriesSelected({ ...picker, info: { ...info, entries: [], totalCount: 0 }, selected: new Set() })).toBe(true);
   });
 
   it("is false when fewer entries are selected", () => {
-    expect(isAllPlaylistEntriesSelected({ info, selected: new Set([0]) })).toBe(false);
+    expect(isAllPlaylistEntriesSelected({ ...picker, info, selected: new Set([0]) })).toBe(false);
+  });
+
+  it("counts the entries that have not loaded yet, if they are selected too", () => {
+    const long = { ...picker, info: { ...info, totalCount: 300 }, selected: new Set([0, 1]) };
+    expect(countSelectedEntries({ ...long, isRestSelected: true })).toBe(300);
+    expect(isAllPlaylistEntriesSelected({ ...long, isRestSelected: true })).toBe(true);
+    expect(countSelectedEntries(long)).toBe(2);
+    expect(isAllPlaylistEntriesSelected(long)).toBe(false);
+  });
+
+  it("expects nothing more without a total or after an empty page", () => {
+    expect(countUnloadedEntries({ info: { ...info, totalCount: null }, noMorePages: false })).toBe(0);
+    expect(countUnloadedEntries({ info: { ...info, totalCount: 300 }, noMorePages: true })).toBe(0);
   });
 });

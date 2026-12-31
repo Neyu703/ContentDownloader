@@ -2,8 +2,11 @@ import i18n from "../i18n";
 import { imageExtension, isFinishedPhase, sanitizeFilename } from "../lib/format";
 import { saveBlob } from "../lib/saveBlob.web";
 import { serverKeySetting } from "../lib/serverKey";
+import { startBrowserDownload } from "../lib/startBrowserDownload.web";
 import { displayTitle } from "../lib/title";
+import { autoSaveSetting } from "./autoSavePreference";
 import { notifyFinished, requestFinishedNotifications } from "./finishedNotification";
+import { forgetJob, loadJob, loadJobs, storeJob } from "./jobStore.web";
 import type { Downloader, DownloadRequest, JobPhase, JobState, PlaylistInfo, PreviewPatch, SetupState, VideoInfo } from "./types";
 
 // In dev (`expo start --web`) the API runs as a separate process on its own port. In a production
@@ -133,9 +136,52 @@ function patchJob(id: string, patch: Partial<JobState>) {
   if (!existing) return;
   const patched = { ...existing, ...patch, updatedAt: Date.now() };
   jobs.set(id, patched);
+  // Progress alone is not worth a write, the server has it anyway.
+  if (patched.phase !== existing.phase || patch.phase === undefined) storeJob(patched);
   notify();
   // Only the poll that sees the job end sets this phase.
-  if (patch.phase === "done") notifyFinished(patched, sortedJobs());
+  if (patch.phase === "done") {
+    notifyFinished(patched, sortedJobs());
+    void saveAutomatically(id);
+  }
+}
+
+/** Hands a finished file to the browser if the user wants that for every download. */
+async function saveAutomatically(id: string): Promise<void> {
+  if (!(await autoSaveSetting.load())) return;
+  const job = jobs.get(id);
+  // Another tab watching the same download may have been faster.
+  if (!job?.result || loadJob(id)?.savedTo) return;
+  patchJob(id, { savedTo: { folder: null } });
+  startBrowserDownload(job.result);
+}
+
+let hasRestored = false;
+
+/** Takes over the downloads from before the page was loaded and goes on asking for the running ones. */
+function restoreJobs(): void {
+  if (hasRestored) return;
+  hasRestored = true;
+  const finished: JobState[] = [];
+  for (const job of loadJobs()) {
+    const isFromLastRun = isFinishedPhase(job.phase);
+    jobs.set(job.id, { ...job, isFromLastRun });
+    if (!isFromLastRun) pollJob(job.id);
+    else if (job.phase === "done") finished.push(job);
+  }
+  void markExpiredFiles(finished);
+}
+
+/** The server drops a file after some hours; asked one after another, as there may be hundreds. */
+async function markExpiredFiles(finished: JobState[]): Promise<void> {
+  for (const job of finished) {
+    try {
+      await downloader.checkResult!(job);
+    } catch {
+      // Without a server nothing is known about the others either.
+      return;
+    }
+  }
 }
 
 function stopPolling(id: string) {
@@ -161,7 +207,9 @@ async function pollOnce(id: string): Promise<boolean> {
   if (!res.ok) {
     stopPolling(id);
     const { errorKey, errorParams } = await parseErrorKeyParams(res);
-    patchJob(id, { phase: "error", errorKey, errorParams });
+    // The server was restarted meanwhile and knows nothing of the download any more.
+    const isLost = errorKey === "errors.jobNotFound";
+    patchJob(id, { phase: "error", errorKey: isLost ? "errors.interrupted" : errorKey, errorParams });
     return false;
   }
   const job: ServerJob = await res.json();
@@ -228,6 +276,7 @@ export const downloader: Downloader = {
   checkServer: CONFIGURED_SERVER_URL ? isServerReachable : undefined,
 
   subscribe(listener) {
+    restoreJobs();
     listeners.add(listener);
     listener(sortedJobs(), READY_SETUP);
     return () => listeners.delete(listener);
@@ -245,7 +294,7 @@ export const downloader: Downloader = {
       body: JSON.stringify(request),
     });
     const now = Date.now();
-    jobs.set(jobId, {
+    const job: JobState = {
       id: jobId,
       url: request.url,
       format: request.format,
@@ -264,7 +313,9 @@ export const downloader: Downloader = {
       updatedAt: now,
       groupId: request.groupId ?? null,
       groupTitle: request.groupTitle ?? null,
-    });
+    };
+    jobs.set(jobId, job);
+    storeJob(job);
     notify();
     pollJob(jobId);
     return jobId;
@@ -293,6 +344,10 @@ export const downloader: Downloader = {
   async clearCookies() {
     await fetchJson("/api/cookies", { method: "DELETE" });
   },
+
+  getAutoSave: autoSaveSetting.load,
+
+  setAutoSave: autoSaveSetting.save,
 
   async getServerKey() {
     return serverKeySetting.load();
@@ -353,6 +408,7 @@ export const downloader: Downloader = {
     // "Fertige entfernen" is clicked; the server stops yt-dlp in the background.
     stopPolling(id);
     if (jobs.delete(id)) void deleteServerJob(id);
+    forgetJob(id);
     notify();
   },
 
@@ -361,6 +417,7 @@ export const downloader: Downloader = {
     if (!job || !isFinishedPhase(job.phase)) return;
     stopPolling(id);
     jobs.delete(id);
+    forgetJob(id);
     void deleteServerJob(id);
     notify();
   },

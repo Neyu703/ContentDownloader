@@ -1,6 +1,7 @@
 package expo.modules.ytdlp
 
 import android.content.Context
+import androidx.documentfile.provider.DocumentFile
 import androidx.test.core.app.ApplicationProvider
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -8,6 +9,10 @@ import com.yausername.youtubedl_android.YoutubeDLResponse
 import expo.modules.ytdlp.platforms.YouTube
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.mockkStatic
+import io.mockk.unmockkObject
+import io.mockk.unmockkStatic
 import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlinx.coroutines.CancellationException
@@ -46,6 +51,9 @@ class DownloadQueueTest {
     private fun resetDownloadQueueState() {
         (privateField("jobs").get(DownloadQueue) as MutableList<*>).clear()
         (privateField("coroutines").get(DownloadQueue) as MutableMap<*, *>).clear()
+        privateField("storeContext").set(DownloadQueue, null)
+        File(context.filesDir, "downloads.json").delete()
+        AutoSavePreference.set(context, false)
         privateField("setupPhase").set(DownloadQueue, SetupPhase.IDLE)
         privateField("setupMessage").set(DownloadQueue, "")
         privateField("setupMessageParams").set(DownloadQueue, null)
@@ -81,6 +89,123 @@ class DownloadQueueTest {
         @Suppress("UNCHECKED_CAST")
         val coroutine = (privateField("coroutines").get(DownloadQueue) as Map<String, Job>)[jobId]
         runBlocking { coroutine?.join() }
+    }
+
+    private fun jobIds() = (DownloadQueue.snapshot()["jobs"] as List<*>).map { (it as Map<*, *>)["id"] }
+
+    // --- restore() ---
+
+    @Test
+    fun `restore brings the stored list back once and deletes files of nobody`() {
+        val outputDir = File(context.cacheDir, "ytdlp").apply { mkdirs() }
+        val kept = File(outputDir, "kept.mp3").apply { writeText("x") }
+        val orphan = File(outputDir, "orphan.part").apply { writeText("x") }
+        val ytdlpCache = File(outputDir, "yt-dlp-cache").apply { mkdirs() }
+        JobStore.save(context, listOf(DownloadJob("old", "https://youtu.be/x", "audio", "320").apply {
+            phase = JobPhase.DONE
+            filePath = kept.absolutePath
+        }))
+
+        DownloadQueue.restore(context)
+        DownloadQueue.restore(context)
+
+        assertEquals(listOf("old"), jobIds())
+        assertTrue(kept.exists())
+        assertFalse(orphan.exists())
+        assertTrue(ytdlpCache.exists())
+    }
+
+    @Test
+    fun `restore works before anything was ever downloaded`() {
+        File(context.cacheDir, "ytdlp").deleteRecursively()
+        DownloadQueue.restore(context)
+        assertTrue(jobIds().isEmpty())
+    }
+
+    @Test
+    fun `every change of the list is stored`() {
+        DownloadQueue.restore(context)
+        seedJob(DownloadJob("a", "https://youtu.be/a", "audio", "320").apply { phase = JobPhase.ERROR })
+        seedJob(DownloadJob("b", "https://youtu.be/b", "audio", "320").apply { phase = JobPhase.ERROR })
+        seedJob(DownloadJob("c", "https://youtu.be/c", "audio", "320"))
+        fun stored() = JobStore.load(context).map { it.id }
+
+        DownloadQueue.removeIfFinished("a")
+        assertEquals(listOf("b", "c"), stored())
+        DownloadQueue.cancel("c")
+        assertEquals(listOf("b"), stored())
+        DownloadQueue.clearFinished()
+        assertTrue(stored().isEmpty())
+    }
+
+    // --- saving without a tap ---
+
+    private suspend fun runFinishedJob(): DownloadJob {
+        val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320")
+        every { engine.execute(any(), any(), any(), null) } returns response("Song|||NA")
+        every { engine.execute(any(), any(), any(), isNull(inverse = true)) } answers {
+            File(firstArg<YoutubeDLRequest>().getOption("-o")!!.replace("%(ext)s", "mp3")).writeText("audio-bytes")
+            response("")
+        }
+        DownloadQueue.runJob(context, job)
+        return job
+    }
+
+    @Test
+    fun `a finished file is only saved when the user wants that`() = runTest {
+        mockkObject(MediaStoreSaver)
+        try {
+            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any()) } returns "content://saved"
+
+            assertNull(runFinishedJob().savedTo)
+
+            AutoSavePreference.set(context, true)
+            val job = runFinishedJob()
+
+            assertEquals(mapOf("folder" to null), job.savedTo)
+            verify(exactly = 1) { MediaStoreSaver.saveToDownloads(any(), job.filePath!!, File(job.filePath!!).name, "audio/mpeg") }
+        } finally {
+            unmockkObject(MediaStoreSaver)
+        }
+    }
+
+    @Test
+    fun `saving names the picked folder`() = runTest {
+        mockkObject(MediaStoreSaver)
+        mockkStatic(DocumentFile::class)
+        try {
+            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any()) } returns "content://saved"
+            every { DocumentFile.fromTreeUri(any(), any()) } returns mockk { every { name } returns "Musik" }
+            AutoSavePreference.set(context, true)
+            DownloadsFolderPreference.set(context, "content://tree/musik")
+
+            assertEquals(mapOf("folder" to "Musik"), runFinishedJob().savedTo)
+        } finally {
+            DownloadsFolderPreference.set(context, null)
+            unmockkStatic(DocumentFile::class)
+            unmockkObject(MediaStoreSaver)
+        }
+    }
+
+    @Test
+    fun `a file that cannot be saved stays available and says why`() = runTest {
+        mockkObject(MediaStoreSaver)
+        try {
+            AutoSavePreference.set(context, true)
+            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any()) } throws
+                IllegalStateException("errors.saveFolderUnavailable") andThenThrows java.io.IOException("disk full")
+
+            val known = runFinishedJob()
+            val other = runFinishedJob()
+
+            assertEquals(JobPhase.DONE, known.phase)
+            assertTrue(File(known.filePath!!).exists())
+            assertEquals("errors.saveFolderUnavailable" to null, known.saveError to known.saveErrorParams)
+            assertEquals("errors.raw" to mapOf("raw" to "disk full"), other.saveError to other.saveErrorParams)
+            assertNull(other.savedTo)
+        } finally {
+            unmockkObject(MediaStoreSaver)
+        }
     }
 
     // --- hasPendingWork() / activeJob() / queuedCount() ---

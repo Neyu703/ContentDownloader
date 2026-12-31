@@ -30,6 +30,15 @@ export function SettingsGroup({ title, footer, children }: { title?: string; foo
   );
 }
 
+function IconTile({ icon, color }: { icon: IconName; color?: string }) {
+  const styles = useStyles();
+  return (
+    <View style={[styles.settingsIconTile, { backgroundColor: color }]}>
+      <Icon name={icon} size={18} color="#ffffff" />
+    </View>
+  );
+}
+
 export interface SettingsRowProps {
   label: string;
   /** What is currently chosen, shown at the end of the row. */
@@ -52,11 +61,7 @@ export function SettingsRow({ label, value, icon, iconColor, onPress, disabled, 
   const { colors } = useTheme();
   const content = (
     <>
-      {icon && (
-        <View style={[styles.settingsIconTile, { backgroundColor: iconColor }]}>
-          <Icon name={icon} size={18} color="#ffffff" />
-        </View>
-      )}
+      {icon && <IconTile icon={icon} color={iconColor} />}
       <Text style={[styles.settingsRowLabel, onPress && !trailing && !isRadio && styles.settingsRowAction]}>{label}</Text>
       {value !== undefined && (
         <Text style={styles.settingsRowValue} numberOfLines={1}>
@@ -86,7 +91,19 @@ export function SettingsRow({ label, value, icon, iconColor, onPress, disabled, 
 }
 
 /** A row that switches something on or off; the whole row is the target. */
-export function SettingsSwitchRow({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
+export function SettingsSwitchRow({
+  label,
+  value,
+  onChange,
+  icon,
+  iconColor,
+}: {
+  label: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+  icon?: IconName;
+  iconColor?: string;
+}) {
   const styles = useStyles();
   return (
     <Pressable
@@ -95,6 +112,7 @@ export function SettingsSwitchRow({ label, value, onChange }: { label: string; v
       accessibilityRole="switch"
       aria-checked={value}
     >
+      {icon && <IconTile icon={icon} color={iconColor} />}
       <Text style={styles.settingsRowLabel}>{label}</Text>
       <Toggle value={value} />
     </Pressable>

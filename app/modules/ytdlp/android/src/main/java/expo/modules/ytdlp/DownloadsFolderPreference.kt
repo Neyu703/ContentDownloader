@@ -2,8 +2,9 @@ package expo.modules.ytdlp
 
 import android.content.Context
 import android.net.Uri
+import androidx.documentfile.provider.DocumentFile
 
-private const val PREFS_NAME = "ytdlp_prefs"
+internal const val PREFS_NAME = "ytdlp_prefs"
 private const val KEY_DOWNLOADS_FOLDER_URI = "downloadsFolderUri"
 
 /**
@@ -20,6 +21,10 @@ object DownloadsFolderPreference {
         }.apply()
     }
 }
+
+/** The picked folder's own display name (its last path segment), or null if it's no longer reachable. */
+internal fun folderDisplayName(context: Context, treeUri: Uri): String? =
+    DocumentFile.fromTreeUri(context, treeUri)?.name
 
 /** [DownloadsFolderPreference.get], parsed to a [Uri], or null the same way `get()` is. */
 internal fun DownloadsFolderPreference.getUri(context: Context): Uri? = get(context)?.let { Uri.parse(it) }

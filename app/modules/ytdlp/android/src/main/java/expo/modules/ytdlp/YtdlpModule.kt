@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import androidx.documentfile.provider.DocumentFile
 import expo.modules.interfaces.permissions.PermissionsStatus
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.activityresult.AppContextActivityResultLauncher
@@ -20,10 +19,6 @@ import kotlinx.coroutines.launch
 private const val STATE_EVENT = "onStateChange"
 
 private const val FOLDER_GRANT_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-
-/** The picked folder's own display name (its last path segment), or null if it's no longer reachable. */
-private fun folderDisplayName(context: Context, treeUri: Uri): String? =
-    DocumentFile.fromTreeUri(context, treeUri)?.name
 
 /**
  * Thin bridge between JS and [DownloadQueue]. Holds no download logic itself, only forwards calls
@@ -55,6 +50,7 @@ class YtdlpModule : Module() {
         }
 
         AsyncFunction("getState") {
+            DownloadQueue.restore(context)
             DownloadQueue.snapshot()
         }
 
@@ -88,6 +84,14 @@ class YtdlpModule : Module() {
 
         AsyncFunction("saveThumbnail") { imageUrl: String, baseName: String ->
             ThumbnailSaver.save(context, imageUrl, baseName)
+        }
+
+        AsyncFunction("getAutoSave") {
+            AutoSavePreference.get(context)
+        }
+
+        AsyncFunction("setAutoSave") { isOn: Boolean ->
+            AutoSavePreference.set(context, isOn)
         }
 
         // Opens Android's Storage Access Framework folder picker so the user can choose where

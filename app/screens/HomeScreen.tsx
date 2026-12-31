@@ -13,10 +13,10 @@ import {
 import * as Clipboard from "expo-clipboard";
 import { useShareIntent } from "expo-share-intent";
 import * as Sharing from "expo-sharing";
-import { useIsFocused } from "@react-navigation/native";
+import { useIsFocused, useNavigation, type NavigationProp } from "@react-navigation/native";
 import { useTranslation } from "react-i18next";
 import { downloader } from "../downloader";
-import { loadFormatPreference, saveFormatPreference } from "../downloader/formatPreference";
+import { DEFAULT_FORMAT_PREFERENCE, loadFormatPreference, saveFormatPreference, type FormatPreference } from "../downloader/formatPreference";
 import {
   type JobState,
   type MediaFormat,
@@ -31,6 +31,7 @@ import { JobRow, type JobRowActions } from "../components/JobRow";
 import { Notice } from "../components/Notice";
 import { PlaylistPickerModal } from "../components/PlaylistPickerModal";
 import { ServerNotice } from "../components/ServerNotice";
+import { ShareSheet, type SharedLink } from "../components/ShareSheet";
 import { ThumbnailSaveButton } from "../components/ThumbnailSaveButton";
 import { UndoBar } from "../components/UndoBar";
 import { useDebugLog } from "../hooks/useDebugLog";
@@ -54,6 +55,7 @@ import {
 } from "../lib/format";
 import { displayTitle } from "../lib/title";
 import { Reveal } from "../motion/Reveal";
+import type { RootTabParamList } from "../navigation/types";
 import { Segmented } from "../settings/Segmented";
 import { useTopInset } from "../styles/useTopInset";
 import { useStyles } from "../styles/useStyles";
@@ -92,11 +94,6 @@ function isSubmitKeyPress(event: NativeSyntheticEvent<TextInputKeyPressEventData
   return Platform.OS === "web" && event.nativeEvent.key === "Enter" && !event.nativeEvent.shiftKey;
 }
 
-const DEFAULT_QUALITY: Record<MediaFormat, string> = {
-  audio: "320",
-  video: "best",
-};
-
 /**
  * Tallies each playlist group's done/total counts in one pass, so consecutive jobs sharing a
  * groupId get one summary header above their cards instead of each card repeating the playlist title.
@@ -131,8 +128,10 @@ export function HomeScreen() {
   const { preferences } = useDisplayPreferences();
   const formScale = SIZE_SCALE_FACTORS[preferences.formSize];
   const [url, setUrl] = useState("");
-  const [format, setFormat] = useState<MediaFormat>("audio");
-  const [quality, setQuality] = useState(DEFAULT_QUALITY.audio);
+  const [formatPreference, setFormatPreference] = useState(DEFAULT_FORMAT_PREFERENCE);
+  const { format, qualities } = formatPreference;
+  const quality = qualities[format];
+  const [sharedLink, setSharedLink] = useState<SharedLink | null>(null);
   const [jobs, setJobs] = useState<JobState[]>([]);
   // Cleared jobs are only hidden, so that this can be undone; they are removed with the next download.
   const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(new Set());
@@ -216,36 +215,41 @@ export function HomeScreen() {
   }, []);
 
   const { shareIntent, resetShareIntent } = useShareIntent();
+  const navigation = useNavigation<NavigationProp<RootTabParamList>>();
 
-  // A link shared in from another app (Android only; the hook no-ops on web): prefilled, never
-  // auto-started — the activity is exported, so any installed app can fire this intent.
+  // A link shared in from another app (Android only; the hook no-ops on web): the sheet offers to
+  // start it, but nothing starts without a tap — the activity is exported, so any installed app can
+  // fire this intent.
   useEffect(() => {
-    if (!shareIntent.webUrl) return;
-    setUrl(shareIntent.webUrl);
+    const { webUrl } = shareIntent;
+    if (!webUrl) return;
+    setUrl(webUrl);
+    navigation.navigate("Home");
+    if (detectPlatformId(webUrl) !== null) setSharedLink({ url: webUrl, title: shareIntent.meta?.title ?? null });
     resetShareIntent();
   }, [shareIntent]);
+
+  async function handleShareChoice(url: string, choice: MediaFormat) {
+    setSharedLink(null);
+    setSubmitError(null);
+    handleFormatChange(choice);
+    await handleSingleConvert(url, choice);
+  }
 
   // Starts the form with whatever format/quality the user picked last time, instead of always
   // resetting to the hardcoded "Audio/320" default on every launch.
   useEffect(() => {
-    loadFormatPreference().then((preference) => {
-      if (!preference) return;
-      setFormat(preference.format);
-      setQuality(preference.quality);
-    });
+    loadFormatPreference().then(setFormatPreference);
   }, []);
 
-  function handleFormatChange(next: MediaFormat) {
-    const nextQuality = DEFAULT_QUALITY[next];
-    setFormat(next);
-    setQuality(nextQuality);
-    saveFormatPreference({ format: next, quality: nextQuality });
+  function changeFormatPreference(next: FormatPreference) {
+    setFormatPreference(next);
+    saveFormatPreference(next);
   }
 
-  function handleQualityChange(next: string) {
-    setQuality(next);
-    saveFormatPreference({ format, quality: next });
-  }
+  const handleFormatChange = (next: MediaFormat) => changeFormatPreference({ format: next, qualities });
+  const handleQualityChange = (next: string) =>
+    changeFormatPreference({ format, qualities: { ...qualities, [format]: next } });
 
   const isFocused = useIsFocused();
   const isDraggingLink = useWebLinkIntake(isFocused, (links) => {
@@ -313,7 +317,7 @@ export function HomeScreen() {
     await handleBatchConvert(urlLines);
   }
 
-  async function handleSingleConvert(targetUrl: string) {
+  async function handleSingleConvert(targetUrl: string, targetFormat = format) {
     if (PLAYLIST_URL_PATTERN.test(targetUrl)) {
       await startPlaylistFetch(targetUrl);
       return;
@@ -325,7 +329,7 @@ export function HomeScreen() {
     // thumbnail are patched in afterwards if they weren't ready yet, so a slow yt-dlp lookup never
     // delays the actual download start.
     const immediateInfo = preview?.url === targetUrl ? preview.info : null;
-    const jobId = await submit(targetUrl, format, quality, immediateInfo);
+    const jobId = await submit(targetUrl, targetFormat, qualities[targetFormat], immediateInfo);
     if (!jobId) {
       // Give the link back, unless the user has typed something new in the meantime.
       setUrl((current) => current || targetUrl);
@@ -615,6 +619,7 @@ export function HomeScreen() {
       isBusy={isSendingLog}
     />
   );
+  const labelOf = (id: MediaFormat) => qualityOptions[id].find((option) => option.value === qualities[id])!.label;
   const contentStyle = [styles.homeContent, { paddingTop: 16 + topInset }];
 
   return (
@@ -643,13 +648,20 @@ export function HomeScreen() {
           <Text style={styles.dropOverlayText}>{translate("home.dropLink")}</Text>
         </View>
       )}
+      <ShareSheet
+        link={sharedLink}
+        lastFormat={format}
+        qualityLabels={{ audio: labelOf("audio"), video: labelOf("video") }}
+        onChoose={handleShareChoice}
+        onClose={() => setSharedLink(null)}
+      />
       <PlaylistPickerModal
         picker={playlistPicker}
         format={format}
         onToggleEntry={togglePlaylistEntry}
         onToggleAll={togglePlaylistSelectAll}
-        onLoadMore={loadMorePlaylistEntries}
-        onConfirm={confirmPlaylistDownload}
+        onLoadMore={() => void loadMorePlaylistEntries()}
+        onConfirm={() => void confirmPlaylistDownload()}
         onCancel={closePlaylistPicker}
       />
     </View>

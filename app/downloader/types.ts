@@ -49,6 +49,13 @@ export interface JobState {
   ext: MediaExt | null;
   errorKey?: string;
   errorParams?: Record<string, string | number>;
+  /** Set once the file was saved without a tap: the folder's name, or null for the default place. */
+  savedTo?: { folder: string | null };
+  /** Why saving it without a tap failed; the file itself is still there. */
+  saveErrorKey?: string;
+  saveErrorParams?: Record<string, string | number>;
+  /** Had already ended when the app started; taken over from the last run. */
+  isFromLastRun?: boolean;
   createdAt: number;
   updatedAt: number;
   /** Set when this job was started as part of a playlist download; jobs share one groupId/groupTitle. */
@@ -110,6 +117,9 @@ export interface Downloader {
   getDownloadsFolderName?(): Promise<string | null>;
   /** Native only — resets saveToDownloads() back to the default public Downloads folder. */
   resetDownloadsFolder?(): Promise<void>;
+  /** Whether finished files are saved without a tap. */
+  getAutoSave(): Promise<boolean>;
+  setAutoSave(isOn: boolean): Promise<void>;
   /** Web only — the key saved for a server that asks for one, "" without one. */
   getServerKey?(): Promise<string>;
   /** Web only — saves the key ("" removes it) and reports what the server says to it. */
