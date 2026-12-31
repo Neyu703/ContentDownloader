@@ -166,7 +166,7 @@ describe("CookieImportModal", () => {
   it("calls onClose when the close link is pressed", async () => {
     const onClose = jest.fn();
     await renderModal(onClose);
-    await fireEvent.press(screen.getByText("Schließen"));
+    await fireEvent.press(screen.getByLabelText("Schließen"));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

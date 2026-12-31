@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState, type ReactElement } from "react";
+import { useContext, useEffect, useRef, useState, type ReactElement } from "react";
 import { BackHandler, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { NavigationContext } from "@react-navigation/native";
 import Constants from "expo-constants";
@@ -12,6 +12,7 @@ import { ServerKeyModal } from "../components/ServerKeyModal";
 import { downloader } from "../downloader";
 import i18n from "../i18n";
 import { loadLanguageSetting, resolveLanguage, saveLanguageSetting, type LanguageSetting } from "../i18n/languagePreference";
+import { Enter } from "../motion/Enter";
 import { BackgroundPage } from "../settings/BackgroundPage";
 import { DisplayPage } from "../settings/DisplayPage";
 import { LanguagePage } from "../settings/LanguagePage";
@@ -20,12 +21,16 @@ import { ThemePage } from "../settings/ThemePage";
 import { useLanguageNames } from "../settings/useLanguageNames";
 import { withFeedback } from "../styles/interactive";
 import { useStyles } from "../styles/useStyles";
+import { useTopInset } from "../styles/useTopInset";
 import { useTheme } from "../theme/ThemeContext";
 
 type PageId = "theme" | "background" | "display" | "language";
 
 /** From this width on the list and the open page stand side by side. */
 const TWO_PANE_MIN_WIDTH = 840;
+
+/** How far an opening page glides; short, so that it only hints at the direction. */
+const PAGE_TRAVEL = 40;
 
 const PAGE_TITLE_KEYS: Record<PageId, string> = {
   theme: "settings.theme",
@@ -65,6 +70,10 @@ export function SettingsScreen() {
   // Side by side there is always a page next to the list.
   const page = openPage ?? (isTwoPane ? "theme" : null);
   const isPageOnly = page !== null && !isTwoPane;
+  const topInset = useTopInset();
+  // The list slides back in from the left, but does not move when the tab is first opened.
+  const hasLeftList = useRef(false);
+  if (isPageOnly) hasLeftList.current = true;
   const hasWindow = page === "background" && isBackgroundActive;
 
   useEffect(() => {
@@ -126,7 +135,7 @@ export function SettingsScreen() {
   };
 
   const list = (
-    <ScrollView style={[styles.settingsColumn, isTwoPane && styles.settingsColumnList]} contentContainerStyle={[styles.settingsColumnScroll, styles.settingsColumnContent]}>
+    <ScrollView style={[styles.settingsColumn, isTwoPane && styles.settingsColumnList]} contentContainerStyle={[styles.settingsColumnScroll, styles.settingsColumnContent, { paddingTop: 24 + topInset }]}>
       <Text style={styles.settingsTitle} accessibilityRole="header">
         {translate("settings.title")}
       </Text>
@@ -192,29 +201,38 @@ export function SettingsScreen() {
 
   return (
     <View style={styles.settingsPage}>
-      {!isPageOnly && list}
+      {!isPageOnly &&
+        (isTwoPane ? (
+          list
+        ) : (
+          <Enter key="list" fromX={hasLeftList.current ? -PAGE_TRAVEL : 0} style={styles.settingsColumn}>
+            {list}
+          </Enter>
+        ))}
       {page && (
         // Keyed so every page starts at its top instead of where the previous one was scrolled to.
-        <ScrollView key={page} style={styles.settingsColumn} contentContainerStyle={styles.settingsColumnScroll}>
-          <View style={styles.settingsColumnContent}>
-            {isPageOnly && (
-              <Pressable
-                style={withFeedback(styles, styles.settingsBack)}
-                onPress={() => setOpenPage(null)}
-                accessibilityRole="button"
-                accessibilityLabel={translate("settings.backToSettings")}
-              >
-                <Icon name="chevron-back" size={24} color={colors.accentText} />
-                <Text style={styles.settingsBackText}>{translate("settings.title")}</Text>
-              </Pressable>
-            )}
-            <Text style={styles.settingsTitle} accessibilityRole="header">
-              {translate(PAGE_TITLE_KEYS[page])}
-            </Text>
-          </View>
-          {hasWindow && <View style={styles.settingsWindow} />}
-          <View style={[styles.settingsColumnContent, styles.settingsColumnFill, !hasWindow && styles.settingsColumnJoined]}>{pages[page]}</View>
-        </ScrollView>
+        <Enter key={page} fromX={isTwoPane ? 0 : PAGE_TRAVEL} style={styles.settingsColumn}>
+          <ScrollView contentContainerStyle={styles.settingsColumnScroll}>
+            <View style={[styles.settingsColumnContent, { paddingTop: 24 + topInset }]}>
+              {isPageOnly && (
+                <Pressable
+                  style={withFeedback(styles, styles.settingsBack)}
+                  onPress={() => setOpenPage(null)}
+                  accessibilityRole="button"
+                  accessibilityLabel={translate("settings.backToSettings")}
+                >
+                  <Icon name="chevron-back" size={24} color={colors.accentText} />
+                  <Text style={styles.settingsBackText}>{translate("settings.title")}</Text>
+                </Pressable>
+              )}
+              <Text style={styles.settingsTitle} accessibilityRole="header">
+                {translate(PAGE_TITLE_KEYS[page])}
+              </Text>
+            </View>
+            {hasWindow && <View style={styles.settingsWindow} />}
+            <View style={[styles.settingsColumnContent, styles.settingsColumnFill, !hasWindow && styles.settingsColumnJoined]}>{pages[page]}</View>
+          </ScrollView>
+        </Enter>
       )}
       <ChangelogModal visible={isChangelogVisible} onClose={() => setIsChangelogVisible(false)} />
       <CookieImportModal visible={isCookieImportVisible} onClose={() => setIsCookieImportVisible(false)} />

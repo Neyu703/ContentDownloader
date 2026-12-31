@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
-import { Linking, Pressable, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import * as DocumentPicker from "expo-document-picker";
 import { useTranslation } from "react-i18next";
 import { downloader } from "../downloader";
 import { looksLikeNetscapeCookiesFile } from "../lib/cookies";
 import { useStyles } from "../styles/useStyles";
-import { withFeedback } from "../styles/interactive";
 import { useTheme } from "../theme/ThemeContext";
+import { Button, IconButton } from "./Button";
+import { Field } from "./Field";
 import { Icon } from "./Icon";
+import { Link } from "./Link";
+import { Notice } from "./Notice";
 import { OverlayModal } from "./OverlayModal";
 
 type CookiesStatus = { present: boolean; updatedAt: string | null };
@@ -131,99 +134,62 @@ export function CookieImportModal({ visible, onClose }: { visible: boolean; onCl
   const steps = translate("cookieImport.steps", { returnObjects: true }) as unknown as string[];
 
   return (
-    <OverlayModal visible={visible} onClose={onClose}>
-      <Pressable style={styles.cookieImportModal} onPress={() => {}} accessibilityRole="none">
-        <Text style={styles.cookieImportTitle}>{translate("cookieImport.title")}</Text>
-        {steps.map((step, index) => (
-          <View key={index}>
-            <Text style={styles.cookieImportStep}>
-              {index + 1}. {step}
-            </Text>
-            {index === 0 && (
-              <View style={styles.cookieImportLinksRow}>
-                <Pressable
-                  style={withFeedback(styles, undefined)}
-                  onPress={() => Linking.openURL(CHROME_EXTENSION_URL)}
-                  accessibilityRole="link"
-                >
-                  <Text style={styles.linkText}>{translate("cookieImport.chromeLink")}</Text>
-                </Pressable>
-                <Pressable
-                  style={withFeedback(styles, undefined)}
-                  onPress={() => Linking.openURL(FIREFOX_EXTENSION_URL)}
-                  accessibilityRole="link"
-                >
-                  <Text style={styles.linkText}>{translate("cookieImport.firefoxLink")}</Text>
-                </Pressable>
-              </View>
-            )}
-          </View>
-        ))}
-        <View
-          testID={DROP_ZONE_TEST_ID}
-          // isDragOver only ever flips true via the drag-and-drop effect above, which itself can't
-          // run under react-test-renderer — see that effect's own istanbul-ignore comment.
-          style={[styles.cookieImportDropZone, /* istanbul ignore next */ isDragOver && styles.cookieImportDropZoneActive]}
-        >
-          <Text style={styles.cookieImportDropIcon}>📤</Text>
-          <Text style={styles.cookieImportDropHint}>{translate("cookieImport.dropHint")}</Text>
-          <Text style={styles.cookieImportDropOr}>{translate("cookieImport.dropOr")}</Text>
-          <Pressable style={withFeedback(styles, styles.secondaryButton)} onPress={handlePickFile} accessibilityRole="button">
-            <Text style={styles.secondaryButtonText}>{translate("cookieImport.pickFileButton")}</Text>
-          </Pressable>
+    <OverlayModal visible={visible} onClose={onClose} title={translate("cookieImport.title")}>
+      {steps.map((step, index) => (
+        <View key={index}>
+          <Text style={styles.cookieImportStep}>
+            {index + 1}. {step}
+          </Text>
+          {index === 0 && (
+            <View style={styles.cookieImportLinksRow}>
+              <Link label={translate("cookieImport.chromeLink")} url={CHROME_EXTENSION_URL} />
+              <Link label={translate("cookieImport.firefoxLink")} url={FIREFOX_EXTENSION_URL} />
+            </View>
+          )}
         </View>
-        <Text style={styles.cookieImportManualPasteLabel}>{translate("cookieImport.manualPasteLabel")}</Text>
-        <View style={styles.urlRow}>
-          <TextInput
-            style={styles.urlInput}
-            placeholder={translate("cookieImport.pasteHint")}
-            value={cookiesText}
-            onChangeText={setCookiesText}
-            multiline
-          />
-          <Pressable
-            style={withFeedback(styles, styles.pasteButton)}
-            onPress={handlePaste}
-            accessibilityLabel={translate("cookieImport.pasteHint")}
-            accessibilityRole="button"
-          >
-            <Icon name="clipboard-outline" size={22} color={colors.onSecondary} />
-          </Pressable>
-        </View>
-        <Text style={styles.searchMessage}>
-          {status?.present
+      ))}
+      <View
+        testID={DROP_ZONE_TEST_ID}
+        // isDragOver only ever flips true via the drag-and-drop effect above, which itself can't
+        // run under react-test-renderer — see that effect's own istanbul-ignore comment.
+        style={[styles.cookieImportDropZone, /* istanbul ignore next */ isDragOver && styles.cookieImportDropZoneActive]}
+      >
+        <Icon name="document-text-outline" size={30} color={colors.textMuted} />
+        <Text style={styles.cookieImportDropHint}>{translate("cookieImport.dropHint")}</Text>
+        <Text style={styles.cookieImportDropOr}>{translate("cookieImport.dropOr")}</Text>
+        <Button kind="tinted" label={translate("cookieImport.pickFileButton")} onPress={handlePickFile} />
+      </View>
+      <Text style={styles.cookieImportStep}>{translate("cookieImport.manualPasteLabel")}</Text>
+      <Field>
+        {(focusProps) => (
+          <>
+            <TextInput
+              {...focusProps}
+              style={styles.fieldInput}
+              placeholder={translate("cookieImport.pasteHint")}
+              placeholderTextColor={colors.textFaint}
+              value={cookiesText}
+              onChangeText={setCookiesText}
+              multiline
+            />
+            <IconButton icon="clipboard-outline" label={translate("cookieImport.pasteHint")} onPress={handlePaste} />
+          </>
+        )}
+      </Field>
+      <Notice
+        kind={status?.present ? "success" : "info"}
+        text={
+          status?.present
             ? translate("settings.cookieImportStatusPresent", {
                 date: status.updatedAt ? new Date(status.updatedAt).toLocaleString(i18n.language) : "",
               })
-            : translate("settings.cookieImportStatusAbsent")}
-        </Text>
-        {successMessage && <Text style={styles.cookieImportSuccessText}>{successMessage}</Text>}
-        {errorMessage && <Text style={styles.errorText}>{errorMessage}</Text>}
-        <Pressable
-          style={withFeedback(styles, styles.button)}
-          onPress={handleSave}
-          disabled={isSaving}
-          accessibilityRole="button"
-        >
-          <Text style={styles.buttonText}>{translate("cookieImport.saveButton")}</Text>
-        </Pressable>
-        {status?.present && (
-          <Pressable
-            style={withFeedback(styles, [styles.linkButton, styles.linkFlushTop])}
-            onPress={handleClear}
-            accessibilityRole="button"
-          >
-            <Text style={styles.linkText}>{translate("settings.cookieImportClearButton")}</Text>
-          </Pressable>
-        )}
-        <Pressable
-          style={withFeedback(styles, [styles.linkButton, styles.linkFlushTop])}
-          onPress={onClose}
-          accessibilityRole="button"
-        >
-          <Text style={styles.linkText}>{translate("cookieImport.closeButton")}</Text>
-        </Pressable>
-      </Pressable>
+            : translate("settings.cookieImportStatusAbsent")
+        }
+      />
+      {successMessage && <Notice kind="success" text={successMessage} />}
+      {errorMessage && <Notice kind="error" text={errorMessage} />}
+      <Button label={translate("cookieImport.saveButton")} onPress={handleSave} isBusy={isSaving} />
+      {status?.present && <Button kind="plain" label={translate("settings.cookieImportClearButton")} onPress={handleClear} />}
     </OverlayModal>
   );
 }

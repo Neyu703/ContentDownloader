@@ -6,11 +6,11 @@ import type { PressableStateCallbackType, StyleProp, ViewStyle } from "react-nat
  * `hovered` is a no-op on native (react-native-web is the only Pressable that ever sets it).
  */
 export function withFeedback(
-  styles: { interactiveHovered: StyleProp<ViewStyle>; interactivePressed: StyleProp<ViewStyle> },
+  styles: { interactiveBase?: StyleProp<ViewStyle>; interactiveHovered: StyleProp<ViewStyle>; interactivePressed: StyleProp<ViewStyle> },
   base: StyleProp<ViewStyle>
 ) {
   return (state: PressableStateCallbackType): StyleProp<ViewStyle> => {
-    return [base, isHovered(state) && styles.interactiveHovered, state.pressed && styles.interactivePressed];
+    return [styles.interactiveBase, base, isHovered(state) && styles.interactiveHovered, state.pressed && styles.interactivePressed];
   };
 }
 

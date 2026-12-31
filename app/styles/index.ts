@@ -1,6 +1,7 @@
 import { StyleSheet } from "react-native";
 import type { ThemeColors } from "../theme/colors";
 import { makeLayoutStyles } from "./layout";
+import { makeControlStyles } from "./controls";
 import { makeFormStyles } from "./form";
 import { makeDropdownStyles } from "./dropdown";
 import { makeJobCardStyles } from "./jobCard";
@@ -19,6 +20,7 @@ export function makeStyles(
 ) {
   return StyleSheet.create({
     ...makeLayoutStyles(colors, isBackgroundActive),
+    ...makeControlStyles(colors),
     ...makeFormStyles(colors, formScale),
     ...makeDropdownStyles(colors),
     ...makeJobCardStyles(colors, jobCardScale),

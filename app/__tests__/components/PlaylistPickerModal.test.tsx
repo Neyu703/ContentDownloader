@@ -105,10 +105,10 @@ describe("PlaylistPickerModal", () => {
     expect(onConfirm).toHaveBeenCalled();
   });
 
-  it("calls onCancel on the Abbrechen button and on the overlay", async () => {
+  it("calls onCancel on the close button and on the overlay", async () => {
     const onCancel = jest.fn();
     await render(<PlaylistPickerModal picker={makePicker()} format="audio" {...NOOP_HANDLERS} onCancel={onCancel} />);
-    await fireEvent.press(screen.getByText("Abbrechen"));
+    await fireEvent.press(screen.getByLabelText("Schließen"));
     expect(onCancel).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByTestId("dropdown-overlay"));
     expect(onCancel).toHaveBeenCalledTimes(2);

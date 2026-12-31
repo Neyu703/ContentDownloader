@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Image, Pressable, Text, TextInput, View } from "react-native";
+import { Animated, Image, Pressable, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { type JobState } from "../downloader/types";
+import { SIZE_SCALE_FACTORS } from "../display/displayPreferences";
 import { useDisplayPreferences } from "../display/DisplayPreferencesContext";
 import { useJobSave } from "../hooks/useJobSave";
-import { ThumbnailSaveButton } from "./ThumbnailSaveButton";
 import {
   estimateAudioSizeMB,
   formatDuration,
@@ -14,17 +14,22 @@ import {
   hasPositiveDuration,
   isFinishedPhase,
 } from "../lib/format";
-import { useStyles } from "../styles/useStyles";
 import { displayTitle } from "../lib/title";
+import { useReducedMotion } from "../motion/reducedMotion";
+import { Pop } from "../motion/Pop";
+import { Reveal } from "../motion/Reveal";
+import { EASE_OUT, NATIVE_DRIVER, OPEN_MS } from "../motion/tokens";
 import { withFeedback } from "../styles/interactive";
+import { useStyles } from "../styles/useStyles";
+import { useTheme } from "../theme/ThemeContext";
+import { Button, IconButton } from "./Button";
+import { Icon } from "./Icon";
+import { Notice } from "./Notice";
+import { ProgressBar } from "./ProgressBar";
+import { ThumbnailSaveButton } from "./ThumbnailSaveButton";
 
 // No fresh line from yt-dlp for this long: the job is still alive, YouTube is just slow to answer.
 const STALL_HINT_MS = 20_000;
-// Progress bar fallback while yt-dlp hasn't reported a real percentage yet.
-const FALLBACK_PROGRESS_MERGING = 90;
-const FALLBACK_PROGRESS_ACTIVE = 10;
-const FALLBACK_PROGRESS_QUEUED = 0;
-const DETAILS_COLLAPSE_DURATION_MS = 220;
 
 export function JobCard({
   job,
@@ -47,25 +52,22 @@ export function JobCard({
 }) {
   const styles = useStyles();
   const { t: translate } = useTranslation();
+  const { colors } = useTheme();
+  const isReduced = useReducedMotion();
   const { preferences } = useDisplayPreferences();
   const debugFields = preferences.debugFields;
+  const jobScale = SIZE_SCALE_FACTORS[preferences.jobCardSize];
   // User-edited filename for a finished job, overriding the auto-picked title — null until touched.
   const [customName, setCustomName] = useState<string | null>(null);
   const { saveState, handleSavePress } = useJobSave(onSave, customName);
   // Collapsed by default — the always-visible core line below (speed/ETA, or the phase label as a
   // fallback) already gives a glance-worthy summary without the full metadata box.
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
-  const [debugBoxHeight, setDebugBoxHeight] = useState(0);
-  const detailsAnim = useRef(new Animated.Value(0)).current;
+  const chevronTurn = useRef(new Animated.Value(0)).current;
+  // Only a download that finishes while it is on screen celebrates; the first state is just shown.
+  const startPhase = useRef(job.phase).current;
   const isFinished = isFinishedPhase(job.phase);
   const isStalled = !isFinished && now - job.updatedAt > STALL_HINT_MS;
-  const fallbackProgress =
-    job.phase === "queued"
-      ? FALLBACK_PROGRESS_QUEUED
-      : job.phase === "converting" || job.phase === "merging"
-        ? FALLBACK_PROGRESS_MERGING
-        : FALLBACK_PROGRESS_ACTIVE;
-  const progressPercent = job.progress ?? fallbackProgress;
   const estimatedFinalMB =
     job.format === "audio" && Number.isFinite(Number(job.quality)) && hasPositiveDuration(job.duration)
       ? estimateAudioSizeMB(job.duration, parseInt(job.quality, 10))
@@ -117,9 +119,7 @@ export function JobCard({
   // reasoning as before display preferences existed) — excluded here even when enabled, but its
   // own line above is still gated by the preference once the box is showing for another reason.
   const hasDebugInfo = debugLines.some((line) => line.id !== "runningSince" && line.visible);
-  // Collapsed-view summary on the progress bar: speed/ETA (whichever the user still has visible).
-  // Null once neither applies — the phase label is already shown right above, so no badge at all
-  // rather than repeating it.
+  // Speed and ETA under the bar, whichever the user still has visible.
   const coreSpeedValue = debugFields.speed && job.speedMBs != null ? job.speedMBs.toFixed(2) : null;
   const coreEtaValue = debugFields.eta ? etaLabel : null;
   const coreLineText =
@@ -133,21 +133,25 @@ export function JobCard({
   // Several cards have the same buttons, so each one also says which download it belongs to.
   const actionLabel = (action: string): string =>
     translate("jobCard.actionAccessibilityLabel", { action, title: displayTitle(job.title) ?? job.url });
-  const statusLabel = (
-    <Text style={styles.statusText}>
-      {translate(`phase.${job.phase}`)}
-      {isStalled ? translate("jobCard.stalledSuffix") : ""}
-    </Text>
+  const phaseLabel = translate(`phase.${job.phase}`);
+  const statusLine = (
+    <>
+      <Text style={styles.statusText} numberOfLines={2}>
+        {phaseLabel}
+        {isStalled ? translate("jobCard.stalledSuffix") : ""}
+      </Text>
+      {job.progress !== null && <Text style={styles.statusPercent}>{Math.round(job.progress)} %</Text>}
+    </>
   );
 
   useEffect(() => {
-    Animated.timing(detailsAnim, {
+    Animated.timing(chevronTurn, {
       toValue: isDetailsExpanded ? 1 : 0,
-      duration: DETAILS_COLLAPSE_DURATION_MS,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false, // height/margin can't run on the native driver
+      duration: isReduced ? 0 : OPEN_MS,
+      easing: EASE_OUT,
+      useNativeDriver: NATIVE_DRIVER,
     }).start();
-  }, [isDetailsExpanded, detailsAnim]);
+  }, [isDetailsExpanded, isReduced, chevronTurn]);
 
   return (
     <View style={styles.jobCard}>
@@ -162,82 +166,49 @@ export function JobCard({
               accessibilityLabel={translate("jobCard.renameAccessibilityLabel")}
             />
           ) : (
-            <Text style={styles.jobTitle} numberOfLines={1}>
+            <Text style={styles.jobTitle} numberOfLines={2}>
               {displayTitle(job.title) ?? job.url}
             </Text>
           )}
-          {hasPositiveDuration(job.duration) && (
-            <Text style={styles.jobDuration}>{formatDuration(job.duration)}</Text>
-          )}
+          {hasPositiveDuration(job.duration) && <Text style={styles.jobMeta}>{formatDuration(job.duration)}</Text>}
         </View>
+        {!isFinished && (
+          <View style={styles.jobHeaderAction}>
+            <IconButton icon="close" label={actionLabel(translate("jobCard.cancel"))} onPress={onCancel} />
+          </View>
+        )}
       </View>
 
-      {job.phase === "error" ? (
-        <Text style={styles.errorText} accessibilityRole="alert">
-          {errorText}
-        </Text>
-      ) : job.phase === "done" || job.phase === "cancelled" ? (
-        <Text style={styles.statusText}>{translate(`phase.${job.phase}`)}</Text>
-      ) : (
-        <>
-          {hasDebugInfo ? (
-            <Pressable
-              style={withFeedback(styles, styles.statusRow)}
-              onPress={() => setIsDetailsExpanded((expanded) => !expanded)}
-              accessibilityLabel={isDetailsExpanded ? translate("jobCard.detailsCollapse") : translate("jobCard.detailsExpand")}
-              accessibilityRole="button"
-              aria-expanded={isDetailsExpanded}
-            >
-              {statusLabel}
-              <View style={styles.collapseButton}>
-                <Animated.Text
-                  style={[
-                    styles.collapseChevron,
-                    {
-                      transform: [
-                        { rotate: detailsAnim.interpolate({ inputRange: [0, 1], outputRange: ["-90deg", "0deg"] }) },
-                      ],
-                    },
-                  ]}
+      {/* Both halves fold, so that the cards below glide along when a download ends. */}
+      <View>
+        <Reveal isOpen={!isFinished} startsOpen>
+          <View style={styles.jobProgress}>
+            {hasDebugInfo ? (
+              <Pressable
+                style={withFeedback(styles, styles.statusRow)}
+                onPress={() => setIsDetailsExpanded((expanded) => !expanded)}
+                accessibilityLabel={translate(isDetailsExpanded ? "jobCard.detailsCollapse" : "jobCard.detailsExpand")}
+                accessibilityRole="button"
+                aria-expanded={isDetailsExpanded}
+                hitSlop={10}
+              >
+                {statusLine}
+                <Animated.View
+                  style={{ transform: [{ rotate: chevronTurn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "180deg"] }) }] }}
                 >
-                  ▾
-                </Animated.Text>
-              </View>
-            </Pressable>
-          ) : (
-            <View style={styles.statusRow}>{statusLabel}</View>
-          )}
-          <View style={styles.progressWrapper}>
-            <View style={styles.progressTrack}>
-              <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
-            </View>
-            {coreLineText != null && (
-              <Animated.View
-                style={[
-                  styles.progressCoreBadge,
-                  { opacity: detailsAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) },
-                ]}
-              >
-                <Text style={styles.progressCoreText} numberOfLines={1}>
-                  {coreLineText}
-                </Text>
-              </Animated.View>
+                  <Icon name="chevron-down" size={16} color={colors.textMuted} />
+                </Animated.View>
+              </Pressable>
+            ) : (
+              <View style={styles.statusRow}>{statusLine}</View>
             )}
-          </View>
-          {hasDebugInfo && (
-            <Animated.View
-              style={{
-                height: detailsAnim.interpolate({ inputRange: [0, 1], outputRange: [0, debugBoxHeight] }),
-                marginTop: detailsAnim.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }),
-                opacity: detailsAnim,
-                overflow: "hidden",
-              }}
-            >
-              <View
-                testID="job-debug-box"
-                onLayout={(e) => setDebugBoxHeight(e.nativeEvent.layout.height)}
-                style={styles.debugBox}
-              >
+            <ProgressBar percent={job.progress} label={phaseLabel} />
+            {/* Always there, so that the first figures do not push anything down. */}
+            <Text style={styles.statusFigures} numberOfLines={1}>
+              {coreLineText ?? " "}
+            </Text>
+            <Reveal isOpen={hasDebugInfo && isDetailsExpanded}>
+              <View testID="job-debug-box" style={styles.debugBox}>
                 {debugLines
                   .filter((line) => line.visible)
                   .map((line) => (
@@ -246,70 +217,73 @@ export function JobCard({
                     </Text>
                   ))}
               </View>
-            </Animated.View>
-          )}
-        </>
-      )}
+            </Reveal>
+          </View>
+        </Reveal>
 
-      <View style={styles.jobActions}>
-        {!isFinished && (
-          <Pressable style={withFeedback(styles, styles.jobSecondaryButton)} onPress={onCancel} accessibilityRole="button" accessibilityLabel={actionLabel(translate("jobCard.cancel"))}>
-            <Text style={styles.jobSecondaryButtonText}>{translate("jobCard.cancel")}</Text>
-          </Pressable>
-        )}
-        {job.phase === "error" && (
-          <Pressable style={withFeedback(styles, styles.jobSecondaryButton)} onPress={onRetry} accessibilityRole="button" accessibilityLabel={actionLabel(translate("jobCard.tryAgain"))}>
-            <Text style={styles.jobSecondaryButtonText}>{translate("jobCard.tryAgain")}</Text>
-          </Pressable>
-        )}
-        {job.phase === "done" && onSave && (
-          <>
-            <Pressable
-              style={withFeedback(styles, [styles.downloadButton, saveState === "saving" && styles.buttonDisabled])}
-              onPress={handleSavePress}
-              disabled={saveState === "saving"}
-              accessibilityRole="button"
-            >
-              <Text style={styles.downloadButtonText}>
-                {saveState === "saving"
-                  ? translate("jobCard.saving")
-                  : saveState === "saved"
-                    ? translate("jobCard.savedCheck")
-                    : translate("jobCard.save", { ext: extLabel })}
-              </Text>
-            </Pressable>
-            <Pressable
-              style={withFeedback(styles, styles.jobSecondaryButton)}
-              onPress={() => onShare(customName ?? undefined)}
-              disabled={isSharing}
-              accessibilityRole="button"
-              accessibilityLabel={actionLabel(translate("jobCard.share"))}
-            >
-              <Text style={styles.jobSecondaryButtonText}>{isSharing ? translate("jobCard.sharingEllipsis") : translate("jobCard.share")}</Text>
-            </Pressable>
-          </>
-        )}
-        {job.phase === "done" && !onSave && (
-          <Pressable
-            style={withFeedback(styles, [styles.downloadButton, isSharing && styles.buttonDisabled])}
-            onPress={() => onShare(customName ?? undefined)}
-            disabled={isSharing}
-            accessibilityRole="button"
-          >
-            <Text style={styles.downloadButtonText}>
-              {isSharing ? translate("jobCard.downloadingEllipsis") : translate("jobCard.downloadExt", { ext: extLabel })}
-            </Text>
-          </Pressable>
-        )}
+        <Reveal isOpen={isFinished} startsOpen={isFinishedPhase(startPhase)}>
+          <View style={styles.jobResult}>
+            {job.phase === "error" ? (
+              <Notice kind="error" text={errorText} />
+            ) : (
+              <Pop isActive={job.phase === "done"} startsStill={startPhase === "done"}>
+                <Notice kind={job.phase === "done" ? "success" : "info"} text={phaseLabel} />
+              </Pop>
+            )}
+            <View style={styles.jobActions}>
+              {job.phase === "error" && (
+                <Button
+                  kind="tinted"
+                  icon="refresh"
+                  label={translate("jobCard.tryAgain")}
+                  accessibilityLabel={actionLabel(translate("jobCard.tryAgain"))}
+                  onPress={onRetry}
+                  scale={jobScale}
+                />
+              )}
+              {job.phase === "done" && onSave && (
+                <>
+                  <Button
+                    icon={saveState === "saved" ? "checkmark" : "download-outline"}
+                    label={
+                      saveState === "saving"
+                        ? translate("jobCard.saving")
+                        : saveState === "saved"
+                          ? translate("jobCard.savedCheck")
+                          : translate("jobCard.save", { ext: extLabel })
+                    }
+                    onPress={handleSavePress}
+                    isBusy={saveState === "saving"}
+                    scale={jobScale}
+                  />
+                  <Button
+                    kind="tinted"
+                    icon="share-social-outline"
+                    label={translate(isSharing ? "jobCard.sharingEllipsis" : "jobCard.share")}
+                    accessibilityLabel={actionLabel(translate("jobCard.share"))}
+                    onPress={() => onShare(customName ?? undefined)}
+                    disabled={isSharing}
+                    scale={jobScale}
+                  />
+                </>
+              )}
+              {job.phase === "done" && !onSave && (
+                <Button
+                  icon="download-outline"
+                  label={isSharing ? translate("jobCard.downloadingEllipsis") : translate("jobCard.downloadExt", { ext: extLabel })}
+                  onPress={() => onShare(customName ?? undefined)}
+                  isBusy={isSharing}
+                  scale={jobScale}
+                />
+              )}
+              {job.thumbnail && job.phase !== "error" && (
+                <ThumbnailSaveButton video={{ url: job.url, thumbnail: job.thumbnail, title: job.title }} />
+              )}
+            </View>
+            {saveState === "error" && <Notice kind="error" text={translate("jobCard.saveFailed")} />}
+          </View>
+        </Reveal>
       </View>
-      {job.thumbnail && isFinished && (
-        <ThumbnailSaveButton video={{ url: job.url, thumbnail: job.thumbnail, title: job.title }} />
-      )}
-      {saveState === "error" && (
-        <Text style={styles.errorText} accessibilityRole="alert">
-          {translate("jobCard.saveFailed")}
-        </Text>
-      )}
     </View>
   );
 }

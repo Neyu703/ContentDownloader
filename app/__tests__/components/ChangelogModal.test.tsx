@@ -46,7 +46,7 @@ describe("ChangelogModal", () => {
   it("calls onClose when the close button is pressed", async () => {
     const onClose = jest.fn();
     await render(<ChangelogModal visible onClose={onClose} />);
-    await fireEvent.press(screen.getByText("Schließen"));
+    await fireEvent.press(screen.getByLabelText("Schließen"));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

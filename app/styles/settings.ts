@@ -1,4 +1,4 @@
-import { StyleSheet } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 import type { ThemeColors } from "../theme/colors";
 import { noSelect } from "./layout";
 
@@ -175,12 +175,19 @@ export function makeSettingsStyles(colors: ThemeColors, isBackgroundActive: bool
       alignItems: "center",
       justifyContent: "center",
     },
-    segmentChosen: {
+    segmentMarker: {
+      position: "absolute",
+      top: 3,
+      bottom: 3,
+      left: 3,
+      borderRadius: 8,
       backgroundColor: colors.accent,
     },
     segmentText: {
       color: colors.textPrimary,
       fontSize: 14,
+      // The marker reaches the new option a moment after the press.
+      ...Platform.select({ web: { transitionProperty: "color", transitionDuration: "200ms" }, default: {} }),
       ...noSelect,
     },
     segmentTextChosen: {

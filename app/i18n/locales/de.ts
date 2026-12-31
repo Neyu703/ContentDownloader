@@ -3,6 +3,9 @@
  * is typed against, so a missing/extra key fails `tsc` instead of drifting silently.
  */
 export const de = {
+  common: {
+    close: "Schließen",
+  },
   navigation: {
     home: "Start",
     history: "Verlauf",
@@ -10,9 +13,12 @@ export const de = {
   },
   home: {
     urlAccessibilityLabel: "Link zum Herunterladen",
-    urlPlaceholder: "Link einfügen (YouTube, TikTok, Instagram, ...)",
+    urlPlaceholder: "Link hier einfügen",
     pasteAccessibilityLabel: "Einfügen",
-    loadingPlaylist: "Lade Playlist…",
+    clearUrl: "Link entfernen",
+    downloadsTitle: "Downloads",
+    empty: "Noch keine Downloads",
+    emptyHint: "Füge einen Link ein. Es klappt mit YouTube, TikTok, Instagram, Twitter/X, SoundCloud, Vimeo und Twitch.",
     searchingVideo: "Suche Video…",
     urlRecognizedPlatform: "{{platform}} erkannt",
     urlPlaylistDetected: "{{platform}} · Playlist erkannt",
@@ -22,9 +28,9 @@ export const de = {
     qualityLabel: "Qualität",
     formatAudio: "Nur Audio",
     formatVideo: "Video (MP4)",
-    audioQuality128: "MP3 · Standard (128 kbps)",
-    audioQuality192: "MP3 · Gut (192 kbps)",
-    audioQuality320: "MP3 · Beste (320 kbps)",
+    audioQuality128: "MP3 128 kbps · Standard",
+    audioQuality192: "MP3 192 kbps · Gut",
+    audioQuality320: "MP3 320 kbps · Beste",
     audioQualityM4a: "M4A (AAC)",
     audioQualityOpus: "Opus",
     audioQualityFlac: "FLAC (große Dateien)",
@@ -104,8 +110,6 @@ export const de = {
     twitch: "Twitch",
   },
   history: {
-    pinButton: "Anheften",
-    unpinButton: "Lösen",
     pinAccessibilityLabel: "„{{title}}“ anheften",
     unpinAccessibilityLabel: "„{{title}}“ nicht mehr anheften",
     pinned: "Angeheftet",
@@ -119,23 +123,23 @@ export const de = {
     reDownloadAccessibilityLabel: "„{{title}}“ erneut herunterladen",
     searchPlaceholder: "Titel oder Kanal suchen",
     clearSearch: "Suche zurücksetzen",
-    noMatches: "Keine Treffer.",
+    noMatches: "Keine Treffer",
     title: "Verlauf",
-    empty: "Noch keine abgeschlossenen Downloads.",
+    empty: "Noch kein Verlauf",
+    emptyHint: "Fertige Downloads landen hier und lassen sich jederzeit erneut laden.",
+    moreActions: "Exportieren, importieren, leeren",
     emptyAction: "Ersten Download starten",
     clearAll: "Verlauf leeren",
-    removeButton: "Entfernen",
     removeAccessibilityLabel: "„{{title}}“ aus dem Verlauf entfernen",
     removed_one: "{{count}} Eintrag entfernt",
     removed_other: "{{count}} Einträge entfernt",
     undo: "Rückgängig",
-    reDownloadButton: "Erneut herunterladen",
+    reDownloadButton: "Erneut laden",
   },
   playlist: {
     selectAll: "Alle auswählen",
     deselectAll: "Alle abwählen",
     loadingMore: "Lädt weitere Videos…",
-    cancel: "Abbrechen",
     confirmAudio_one: "{{count}} Audio herunterladen",
     confirmAudio_other: "{{count}} Audios herunterladen",
     confirmVideo_one: "{{count}} Video herunterladen",
@@ -259,7 +263,6 @@ export const de = {
   },
   changelog: {
     title: "Änderungsprotokoll",
-    close: "Schließen",
   },
   cookieImport: {
     title: "YouTube-Cookies importieren",
@@ -277,7 +280,6 @@ export const de = {
     manualPasteLabel: "Oder Inhalt manuell einfügen:",
     pasteHint: "Cookie-Inhalt hier einfügen",
     saveButton: "Speichern",
-    closeButton: "Schließen",
   },
   phase: {
     queued: "In der Warteschlange…",
@@ -285,7 +287,7 @@ export const de = {
     downloading: "Lädt herunter…",
     converting: "Wird konvertiert…",
     merging: "Führt Video und Audio zusammen…",
-    done: "Fertig!",
+    done: "Fertig",
     error: "Fehlgeschlagen",
     cancelled: "Abgebrochen",
   },
@@ -296,7 +298,7 @@ export const de = {
   },
   job: {
     starting: "Wird gestartet…",
-    done: "Fertig!",
+    done: "Fertig",
     fetchingInfo: "Lade Video-Informationen…",
     downloading: "Wird heruntergeladen…",
     downloadingTitled: "„{{title}}“ wird heruntergeladen…",
@@ -317,7 +319,6 @@ export const de = {
     unreachable: "Gespeichert, aber der Server antwortet nicht.",
     save: "Speichern",
     remove: "Entfernen",
-    close: "Schließen",
   },
   notification: {
     downloadFinished: "Download fertig",
