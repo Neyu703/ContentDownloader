@@ -8,6 +8,7 @@ import expo.modules.ytdlp.YtdlpEngine
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -135,6 +136,7 @@ class BasePlatformTest {
                 "--audio-quality" to "192K",
                 "--no-playlist" to null,
                 "--no-warnings" to null,
+                "--cache-dir" to File("/out/yt-dlp-cache").path,
                 "-o" to "/out/%(ext)s"
             ),
             options
