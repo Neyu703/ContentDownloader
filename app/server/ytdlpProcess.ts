@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { withCookiesCopy } from "./cookies.js";
 
 /**
  * Builds a stream `data` handler that always accumulates the full text (for callers that need the
@@ -57,6 +58,10 @@ function stopProcess(child: ChildProcess): void {
  * Aborting `signal` stops the process; the promise then rejects once it has exited, so its files are free.
  */
 export function runYtDlp(args: string[], onLine?: (line: string) => void, signal?: AbortSignal): Promise<string> {
+  return withCookiesCopy(args, (ownArgs) => spawnYtDlp(ownArgs, onLine, signal));
+}
+
+function spawnYtDlp(args: string[], onLine?: (line: string) => void, signal?: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
     const child = spawn("yt-dlp", onLine ? [...args, "--newline", "--no-color"] : args, { windowsHide: true });

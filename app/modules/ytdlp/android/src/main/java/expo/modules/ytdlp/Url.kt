@@ -5,7 +5,7 @@ import android.net.Uri
 private val HAS_SCHEME = Regex("^[a-zA-Z][a-zA-Z\\d+.-]*://")
 
 /**
- * Mirrors normalizeUrl() in server/src/url.ts. Adds "https://" to a schemeless link like
+ * Mirrors normalizeUrl() in server/url.ts. Adds "https://" to a schemeless link like
  * "youtube.com/watch?v=x".
  */
 internal fun normalizeUrl(url: String): String {

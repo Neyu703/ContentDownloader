@@ -5,14 +5,24 @@ import java.io.File
 /** Characters not allowed in a filename on common filesystems. */
 private val ILLEGAL_FILENAME_CHARS = Regex("[\\\\/:*?\"<>|]")
 
+/** File systems allow 255 bytes per name; the rest is kept free for a counter and the extension. */
+private const val MAX_NAME_BYTES = 240
+
 /** Turns a yt-dlp job's raw output filename into a human, collision-safe title-based name. */
 internal object FileNaming {
     private val lock = Any()
 
-    /** Mirrors sanitizeFilename() in server/src/index.ts and app/App.tsx. */
+    /** Mirrors sanitizeFilename() in server/index.ts and app/App.tsx. */
     fun sanitizeFilename(name: String): String {
         val cleaned = name.replace(ILLEGAL_FILENAME_CHARS, "").trim()
-        return cleaned.ifEmpty { "download" }
+        return cleaned.truncateToBytes(MAX_NAME_BYTES).ifEmpty { "download" }
+    }
+
+    /** Never cuts a character in half, unlike cutting the bytes themselves. */
+    private fun String.truncateToBytes(maxBytes: Int): String {
+        var end = length
+        while (substring(0, end).toByteArray().size > maxBytes) end = offsetByCodePoints(end, -1)
+        return substring(0, end).trimEnd()
     }
 
     /**

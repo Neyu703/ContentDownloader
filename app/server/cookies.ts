@@ -1,8 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { clearInfoCache } from "./infoCache.js";
 
 export const COOKIES_FILE = path.join(process.cwd(), "data", "cookies.txt");
+const COPY_NAME = /^cookies-.+\.txt$/;
 
 /**
  * Writes the Netscape-format cookies.txt content, replacing whatever was stored before. Locked to
@@ -18,9 +20,43 @@ export function saveCookies(text: string): void {
   clearInfoCache();
 }
 
-/** Removes the stored cookies file, if any. */
+function readIfPresent(file: string): string | null {
+  return fs.existsSync(file) ? fs.readFileSync(file, "utf-8") : null;
+}
+
+/**
+ * Calls `run` with the stored cookies in `args` swapped for a copy of their own. yt-dlp rewrites its cookies
+ * file when it exits, which would bring back cookies that were removed or replaced in the meantime. What it
+ * refreshed is only kept while the stored cookies are still the ones it started with.
+ */
+export function withCookiesCopy<T>(args: string[], run: (args: string[]) => Promise<T>): Promise<T> {
+  return args.includes(COOKIES_FILE) ? runWithCopy(args, run) : run(args);
+}
+
+async function runWithCopy<T>(args: string[], run: (args: string[]) => Promise<T>): Promise<T> {
+  const copy = path.join(path.dirname(COOKIES_FILE), `cookies-${randomUUID()}.txt`);
+  const original = readIfPresent(COOKIES_FILE);
+  if (original !== null) fs.writeFileSync(copy, original, { encoding: "utf-8", mode: 0o600 });
+  try {
+    const result = await run(args.map((arg) => (arg === COOKIES_FILE ? copy : arg)));
+    const refreshed = readIfPresent(copy);
+    if (original !== null && refreshed && refreshed !== original && readIfPresent(COOKIES_FILE) === original) {
+      fs.writeFileSync(COOKIES_FILE, refreshed, "utf-8");
+    }
+    return result;
+  } finally {
+    fs.rmSync(copy, { force: true });
+  }
+}
+
+/** Removes the stored cookies file, if any, and copies a killed server left behind. */
 export function deleteCookies(): void {
-  if (fs.existsSync(COOKIES_FILE)) fs.unlinkSync(COOKIES_FILE);
+  const dir = path.dirname(COOKIES_FILE);
+  if (fs.existsSync(dir)) {
+    for (const name of fs.readdirSync(dir)) {
+      if (name === path.basename(COOKIES_FILE) || COPY_NAME.test(name)) fs.rmSync(path.join(dir, name), { force: true });
+    }
+  }
   clearInfoCache();
 }
 

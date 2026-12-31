@@ -40,7 +40,7 @@ internal data class TitleSource(
  * Picks the best available title out of everything yt-dlp's info-dict offers, for platforms
  * (Instagram, TikTok) whose own title field is often a low-effort placeholder rather than a real
  * title. Falls through: real title -> caption (description) -> composed uploader/date -> raw
- * title/id. Mirrors pickTitle() in server/src/platforms/titleQuality.ts.
+ * title/id. Mirrors pickTitle() in server/platforms/titleQuality.ts.
  */
 internal fun pickTitle(source: TitleSource): String {
     val title = source.title?.trim()

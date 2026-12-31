@@ -164,6 +164,37 @@ class DownloadServiceTest {
         assertTrue(observerJobField.getBoolean(controller.get()))
     }
 
+    // --- Android's time limit ---
+
+    @Test
+    fun `onTimeout stops the service but not the queue, and posts no further notification`() {
+        seedJob(DownloadJob("id-1", "https://youtu.be/x", "audio", "320"))
+        controller.create()
+        controller.get().onStartCommand(null, 0, 1)
+
+        controller.get().onTimeout(1, 1)
+        // Robolectric keeps the notification that Android removes together with the foreground state.
+        notificationManager.cancel(NOTIFICATION_ID)
+        DownloadQueue.touch()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        assertTrue(shadowOf(controller.get()).isStoppedBySelf)
+        assertTrue(DownloadQueue.hasPendingWork())
+        assertNull(shadowOf(notificationManager).getNotification(NOTIFICATION_ID))
+    }
+
+    @Test
+    fun `onStartCommand stops the service when Android refuses the foreground start`() {
+        seedJob(DownloadJob("id-1", "https://youtu.be/x", "audio", "320"))
+        controller.create()
+        shadowOf(controller.get()).setThrowInStartForeground(IllegalStateException("Time limit already exhausted"))
+
+        controller.get().onStartCommand(null, 0, 1)
+
+        assertTrue(shadowOf(controller.get()).isStoppedBySelf)
+        assertTrue(DownloadQueue.hasPendingWork())
+    }
+
     // --- buildNotification() content, exercised via the foreground call in onStartCommand ---
 
     @Test

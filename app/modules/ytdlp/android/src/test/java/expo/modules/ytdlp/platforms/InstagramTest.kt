@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Mirrors server/src/platforms/Instagram.test.ts. */
+/** Mirrors __tests__/server/platforms/Instagram.test.ts. */
 class InstagramTest {
     private fun instagram(url: String = "https://www.instagram.com/p/abc123/") = Instagram(url)
 

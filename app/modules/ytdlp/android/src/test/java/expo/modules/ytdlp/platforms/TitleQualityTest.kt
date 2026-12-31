@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Mirrors server/src/platforms/titleQuality.test.ts. */
+/** Mirrors __tests__/server/platforms/titleQuality.test.ts. */
 class TitleQualityTest {
     // --- isLowQualityTitle ---
 

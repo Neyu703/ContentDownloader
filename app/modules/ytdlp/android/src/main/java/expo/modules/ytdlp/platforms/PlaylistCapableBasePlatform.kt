@@ -13,14 +13,14 @@ import java.util.UUID
 /**
  * Adds generic playlist listing to BasePlatform's generic single-item behavior. Only platforms
  * that yt-dlp can list via --flat-playlist implement PlaylistCapablePlatform. Mirrors
- * server/src/platforms/PlaylistCapableBasePlatform.ts.
+ * server/platforms/PlaylistCapableBasePlatform.ts.
  */
 abstract class PlaylistCapableBasePlatform(url: String) : BasePlatform(url), PlaylistCapablePlatform {
     override fun defaultThumbnail(id: String): String? = null
 
     /**
      * Lists one page of a playlist's entries (1-indexed, inclusive range), without downloading
-     * anything. Mirrors fetchPlaylistInfo() in server/src/platforms/PlaylistCapableBasePlatform.ts
+     * anything. Mirrors fetchPlaylistInfo() in server/platforms/PlaylistCapableBasePlatform.ts
      * (same --flat-playlist --dump-json flags, same bundled yt-dlp binary). Paged so the UI can
      * virtualize/infinite-scroll instead of enumerating an entire (potentially thousand-video)
      * playlist upfront.

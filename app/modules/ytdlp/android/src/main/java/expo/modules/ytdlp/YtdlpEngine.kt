@@ -8,7 +8,7 @@ import com.yausername.youtubedl_android.YoutubeDLResponse
 
 /**
  * Seam over [YoutubeDL]'s singleton so [DownloadQueue] can be tested against a fake instead of the
- * real native binary. [RealYtdlpEngine] delegates 1:1 to the SDK and carries no logic of its own.
+ * real native binary. [RealYtdlpEngine] only delegates to the SDK and carries no logic of its own.
  */
 interface YtdlpEngine {
     fun init(context: Context)
@@ -34,7 +34,9 @@ class RealYtdlpEngine : YtdlpEngine {
         processId: String,
         redirectStderr: Boolean,
         callback: ((progress: Float, etaInSeconds: Long, line: String) -> Unit)?
-    ): YoutubeDLResponse = YoutubeDL.getInstance().execute(request, processId, redirectStderr, callback)
+    ): YoutubeDLResponse = CookiesStore.withCopy(request) {
+        YoutubeDL.getInstance().execute(request, processId, redirectStderr, callback)
+    }
     override fun destroyProcessById(id: String) {
         YoutubeDL.getInstance().destroyProcessById(id)
     }
