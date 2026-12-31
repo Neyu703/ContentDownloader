@@ -154,6 +154,14 @@ class YtdlpModule : Module() {
             CookiesStore.clear(context)
         }
 
+        AsyncFunction("getAppIcon") {
+            AppIcon.get(context)
+        }
+
+        AsyncFunction("setAppIcon") { id: String ->
+            AppIcon.set(context, id)
+        }
+
         // Android 13+ only: without this the queue still runs, the notification just never
         // shows, which is exactly the "feels stuck" experience the app is meant to avoid.
         AsyncFunction("requestNotificationPermission") { promise: Promise ->

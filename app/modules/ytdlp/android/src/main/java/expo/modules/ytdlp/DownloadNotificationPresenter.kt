@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -18,6 +19,9 @@ internal fun Context.notificationManager(): NotificationManager =
 
 internal fun Context.openAppIntent(): PendingIntent? {
     val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return null
+    // That is the alias of the current app icon. A notification outlives a change of the icon, the activity behind it stays.
+    val alias = packageManager.getActivityInfo(launch.component!!, 0)
+    launch.component = ComponentName(packageName, alias.targetActivity ?: alias.name)
     return PendingIntent.getActivity(this, 0, launch, PENDING_INTENT_FLAGS)
 }
 
@@ -38,7 +42,7 @@ class DownloadNotificationPresenter(private val context: Context) {
         }
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))

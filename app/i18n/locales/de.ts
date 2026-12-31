@@ -258,6 +258,22 @@ export const de = {
     version: "Version",
     backToSettings: "Zurück zu Einstellungen",
   },
+  appIcon: {
+    title: "App-Icon",
+    androidFooter: "Beim Wechsel schließt sich Reaper, laufende Downloads gehen weiter. Der Startbildschirm zeigt das neue Icon nach ein paar Sekunden. Je nach Handy verschwindet dort die Verknüpfung, in der App-Übersicht bleibt Reaper immer.",
+    failed: "Das Icon ließ sich nicht wechseln. Das bisherige bleibt.",
+    name: {
+      scythe: "Sense",
+      hood: "Kapuze",
+      skull: "Schädel",
+      soul: "Seele",
+      hourglass: "Sanduhr",
+      raven: "Rabe",
+      moon: "Mondnacht",
+      harvest: "Ernte",
+      classic: "Klassisch",
+    },
+  },
   displaySettings: {
     jobCardSizeLabel: "Job-Karten-Größe",
     formSizeLabel: "Formular-Größe",

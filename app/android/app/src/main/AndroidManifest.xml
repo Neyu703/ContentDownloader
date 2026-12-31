@@ -10,21 +10,83 @@
       <data android:scheme="https"/>
     </intent>
   </queries>
-  <application android:name=".MainApplication" android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:allowBackup="true" android:dataExtractionRules="@xml/data_extraction_rules" android:fullBackupContent="@xml/backup_rules" android:theme="@style/AppTheme" android:supportsRtl="true" android:enableOnBackInvokedCallback="false">
+  <application android:name=".MainApplication" android:label="@string/app_name" android:icon="@mipmap/icon_scythe" android:allowBackup="true" android:dataExtractionRules="@xml/data_extraction_rules" android:fullBackupContent="@xml/backup_rules" android:theme="@style/AppTheme" android:supportsRtl="true" android:enableOnBackInvokedCallback="false">
     <meta-data android:name="expo.modules.updates.ENABLED" android:value="false"/>
     <meta-data android:name="expo.modules.updates.ENABLE_BSDIFF_PATCH_SUPPORT" android:value="true"/>
     <meta-data android:name="expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH" android:value="ALWAYS"/>
     <meta-data android:name="expo.modules.updates.EXPO_UPDATES_LAUNCH_WAIT_MS" android:value="0"/>
-    <activity android:name=".MainActivity" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode|smallestScreenSize|assetsPaths" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.App.SplashScreen" android:exported="true" android:screenOrientation="portrait">
-      <intent-filter>
-        <action android:name="android.intent.action.MAIN"/>
-        <category android:name="android.intent.category.LAUNCHER"/>
-      </intent-filter>
+    <activity android:name=".ReaperActivity" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode|smallestScreenSize|assetsPaths" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.App.SplashScreen" android:exported="true" android:screenOrientation="portrait">
       <intent-filter>
         <action android:name="android.intent.action.SEND"/>
         <category android:name="android.intent.category.DEFAULT"/>
         <data android:mimeType="text/plain"/>
       </intent-filter>
     </activity>
+    <!-- One alias per app icon, exactly one of them enabled (AppIcon.kt). Updates keep that state, so a
+         name that was ever released must stay. The standard icon has the name of the former activity:
+         home screens and Android's own records from older versions still point to it. -->
+    <activity-alias android:name=".MainActivity" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_scythe" android:enabled="true" android:exported="true">
+      <meta-data android:name="appIcon" android:value="scythe"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".HoodIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_hood" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="hood"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".SkullIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_skull" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="skull"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".SoulIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_soul" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="soul"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".HourglassIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_hourglass" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="hourglass"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".RavenIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_raven" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="raven"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".MoonIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_moon" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="moon"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".HarvestIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_harvest" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="harvest"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".ClassicIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_classic" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="classic"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
   </application>
 </manifest>

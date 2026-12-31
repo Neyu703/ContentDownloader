@@ -1,24 +1,25 @@
-// Rasterises the SVGs next to this file into every app icon, using a headless Edge (no dependency).
+// Turns icons.mjs into Android vectors and PNGs, the latter with a headless Edge (no dependency).
 // Usage: node assets/icon-source/generate.mjs [download-page folder]   (EDGE_PATH overrides the browser)
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
+import { ICONS, toAdaptiveIcon, toColors, toSvg, toVector } from "./icons.mjs";
 
 const EDGE =
   process.env.EDGE_PATH ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const source = fileURLToPath(new URL(".", import.meta.url));
 const assets = join(source, "..");
 const res = join(assets, "..", "android", "app", "src", "main", "res");
-const svg = (name) => readFileSync(join(source, `${name}.svg`), "utf8");
+const moduleRes = join(assets, "..", "modules", "ytdlp", "android", "src", "main", "res");
+const [standard] = ICONS;
 
 // The part of the 108 canvas a launcher shows of an adaptive icon
 const VISIBLE = "18 18 72 72";
 // Edge length of the splash tile relative to its canvas, as the previous logo had it
 const SPLASH_SHARE = 200 / 288;
-const DENSITIES = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
 
 /** Draws one SVG inside the browser and returns the raw RGBA pixels as base64. */
 const draw = `async (markup, size, mask, share) => {
@@ -33,7 +34,7 @@ const draw = `async (markup, size, mask, share) => {
     // Compositing keeps the edge smooth, a clip path would leave it jagged
     context.globalCompositeOperation = "destination-in";
     context.beginPath();
-    context.roundRect(offset, offset, tile, tile, tile * (mask === "circle" ? 0.5 : 0.22));
+    context.roundRect(offset, offset, tile, tile, tile * 0.22);
     context.fill();
   }
   const data = context.getImageData(0, 0, size, size).data;
@@ -72,45 +73,45 @@ const png = (rgba, size, alpha) => {
   ]);
 };
 
-/** Lists every output file with its SVG, pixel size and shape. */
-const targets = (pages) => {
-  const full = svg("full");
-  const small = svg("small");
-  const foreground = svg("foreground");
-  const cropped = (markup) => markup.replace('viewBox="0 0 108 108"', `viewBox="${VISIBLE}"`);
-  const background = full.replace(/<g[\s\S]*<\/g>/, "");
-  const list = [
-    { file: join(assets, "icon.png"), markup: cropped(full), size: 1024, alpha: false },
-    { file: join(assets, "android-icon-foreground.png"), markup: foreground, size: 512 },
-    { file: join(assets, "android-icon-background.png"), markup: background, size: 512 },
-    { file: join(assets, "android-icon-monochrome.png"), markup: foreground, size: 432 },
-    { file: join(assets, "favicon.png"), markup: cropped(small), size: 48, mask: "square" },
-    { file: join(assets, "splash-icon.png"), markup: cropped(full), size: 1024, mask: "square", share: SPLASH_SHARE },
-  ];
-  for (const [density, factor] of Object.entries(DENSITIES)) {
-    // The launcher files are PNG data with a .webp name; Android reads the content, not the suffix
-    const mipmap = (name) => join(res, `mipmap-${density}`, `${name}.webp`);
-    const legacy = cropped(48 * factor <= 48 ? small : full);
-    list.push(
-      { file: mipmap("ic_launcher"), markup: legacy, size: 48 * factor, mask: "square" },
-      { file: mipmap("ic_launcher_round"), markup: legacy, size: 48 * factor, mask: "circle" },
-      { file: mipmap("ic_launcher_foreground"), markup: foreground, size: 108 * factor },
-      { file: mipmap("ic_launcher_background"), markup: background, size: 108 * factor },
-      { file: mipmap("ic_launcher_monochrome"), markup: foreground, size: 108 * factor },
-      {
-        file: join(res, `drawable-${density}`, "splashscreen_logo.png"),
-        markup: cropped(full),
-        size: 288 * factor,
-        mask: "square",
-        share: SPLASH_SHARE,
-      },
-    );
+/** Writes the launcher icons and the splash logo, all of them vectors. */
+const writeVectors = () => {
+  const write = (folder, name, text, root = res) => {
+    mkdirSync(join(root, folder), { recursive: true });
+    writeFileSync(join(root, folder, `${name}.xml`), text);
+  };
+  for (const { id, background, scale, art, mono } of ICONS) {
+    write("drawable", `icon_${id}_foreground`, toVector(art, { scale }));
+    write("drawable", `icon_${id}_monochrome`, toVector(mono, { scale }));
+    write("mipmap-anydpi-v26", `icon_${id}`, toAdaptiveIcon(id));
+    // Android 7 knows no adaptive icons and shows this one as it is.
+    write("mipmap-anydpi", `icon_${id}`, toVector(art, { background, scale, size: 48, crop: true }));
   }
+  write("values", "icon_colors", toColors(ICONS));
+  write("drawable", "splashscreen_logo", toVector(standard.art, { background: standard.background, scale: standard.scale, size: 200, crop: true }));
+  write("drawable", "ic_notification", toVector(standard.mono, { scale: 1, size: 24, crop: true }), moduleRes);
+};
+
+/** Lists every PNG with its SVG, pixel size and shape. */
+const targets = (pages) => {
+  const { background, scale, art, mono } = standard;
+  const full = toSvg(art, { background, scale, view: VISIBLE });
+  const list = [
+    { file: join(assets, "icon.png"), markup: full, size: 1024, alpha: false },
+    { file: join(assets, "android-icon-foreground.png"), markup: toSvg(art, { scale }), size: 512 },
+    { file: join(assets, "android-icon-background.png"), markup: toSvg([], { background, scale }), size: 512 },
+    { file: join(assets, "android-icon-monochrome.png"), markup: toSvg(mono, { scale }), size: 432 },
+    { file: join(assets, "favicon.png"), markup: full, size: 48, mask: "square" },
+    { file: join(assets, "splash-icon.png"), markup: full, size: 1024, mask: "square", share: SPLASH_SHARE },
+    // Shown in the settings, in the browser also as the icon of the tab.
+    ...ICONS.map((icon) => ({
+      file: join(assets, "app-icons", `${icon.id}.png`),
+      markup: toSvg(icon.art, { background: icon.background, scale: icon.scale, view: VISIBLE }),
+      size: 192,
+      mask: "square",
+    })),
+  ];
   if (pages) {
-    list.push(
-      { file: join(pages, "icon.png"), markup: cropped(full), size: 192 },
-      { file: join(pages, "favicon.png"), markup: cropped(small), size: 48 },
-    );
+    list.push({ file: join(pages, "icon.png"), markup: full, size: 192 }, { file: join(pages, "favicon.png"), markup: full, size: 48 });
   }
   return list;
 };
@@ -166,6 +167,8 @@ const startBrowser = async () => {
   };
 };
 
+mkdirSync(join(assets, "app-icons"), { recursive: true });
+writeVectors();
 const browser = await startBrowser();
 try {
   const list = targets(process.argv[2]);
@@ -175,7 +178,7 @@ try {
     );
     writeFileSync(file, png(Buffer.from(pixels, "base64"), size, alpha));
   }
-  console.log(`${list.length} files written`);
+  console.log(`${list.length} pictures and ${ICONS.length} launcher icons written`);
 } finally {
   await browser.close();
 }

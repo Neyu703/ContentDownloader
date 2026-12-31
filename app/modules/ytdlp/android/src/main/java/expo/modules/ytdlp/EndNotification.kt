@@ -38,7 +38,7 @@ class EndNotification(private val context: Context) {
         val first = jobs.first()
         val done = jobs.filter { it.phase == JobPhase.DONE }
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(if (done.isEmpty()) android.R.drawable.stat_notify_error else android.R.drawable.stat_sys_download_done)
+            .setSmallIcon(if (done.isEmpty()) android.R.drawable.stat_notify_error else R.drawable.ic_notification)
             .setContentTitle(title(first, jobs.size, done.size))
             .setContentText(first.groupTitle ?: first.title ?: first.url)
             .setAutoCancel(true)

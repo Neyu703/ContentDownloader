@@ -3,6 +3,7 @@ import { I18nextProvider } from "react-i18next";
 import { NavigationContainer } from "@react-navigation/native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import Constants from "expo-constants";
+import { showSavedAppIcon } from "./appIcons/appIcon";
 import i18n, { initI18n } from "./i18n";
 import { loadLanguageSetting, resolveLanguage } from "./i18n/languagePreference";
 import { checkForVersionUpdate } from "./changelog/lastSeenVersion";
@@ -20,6 +21,7 @@ export default function App() {
   const [changelogVisible, setChangelogVisible] = useState(false);
 
   useEffect(() => {
+    void showSavedAppIcon();
     // The AsyncStorage reads and the icon font are independent of each other, so run them together instead of
     // gating the changelog check behind i18n's own state update/re-render.
     Promise.all([loadLanguageSetting(), checkForVersionUpdate(Constants.expoConfig?.version ?? ""), loadIcons()]).then(

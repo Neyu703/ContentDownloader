@@ -4,6 +4,7 @@ import { NavigationContext } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import * as DocumentPicker from "expo-document-picker";
+import { loadAppIcon, saveAppIcon } from "../../appIcons/appIcon";
 import { saveTextFile } from "../../lib/saveTextFile";
 import { SettingsScreen } from "../../screens/SettingsScreen";
 import i18n, { initI18n } from "../../i18n";
@@ -13,6 +14,7 @@ import { ThemeProvider } from "../../theme/ThemeContext";
 initI18n("de");
 
 jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
+jest.mock("../../appIcons/appIcon", () => ({ loadAppIcon: jest.fn(), saveAppIcon: jest.fn() }));
 jest.mock("../../lib/saveTextFile", () => ({ saveTextFile: jest.fn() }));
 
 jest.mock("@react-native-async-storage/async-storage", () =>
@@ -80,6 +82,8 @@ function renderSettings() {
 beforeEach(async () => {
   await AsyncStorage.clear();
   mockDownloader = makeDownloader();
+  jest.mocked(loadAppIcon).mockResolvedValue("scythe");
+  jest.mocked(saveAppIcon).mockReset().mockResolvedValue(undefined);
   mockDimensions.mockReturnValue({ width: 390, height: 844, scale: 1, fontScale: 1 });
 });
 
@@ -96,6 +100,43 @@ describe("SettingsScreen saving without a tap", () => {
     await fireEvent.press(row);
     expect(row).not.toBeChecked();
     expect(mockDownloader.setAutoSave).toHaveBeenCalledWith(false);
+  });
+});
+
+describe("SettingsScreen app icon", () => {
+  const isChosen = (name: string) => screen.queryByRole("radio", { name, checked: true }) !== null;
+
+  it("shows the active icon and switches to another one", async () => {
+    jest.mocked(loadAppIcon).mockResolvedValue("raven");
+    await renderSettings();
+    await waitFor(() => expect(screen.getByText("Rabe")).toBeTruthy());
+    await fireEvent.press(screen.getByText("App-Icon"));
+    expect(isChosen("Rabe")).toBe(true);
+    await fireEvent.press(screen.getByRole("radio", { name: "Kapuze" }));
+    await waitFor(() => expect(isChosen("Kapuze")).toBe(true));
+    expect(saveAppIcon).toHaveBeenCalledWith("hood");
+  });
+
+  it("keeps the active icon and says so if switching fails, until another try", async () => {
+    jest.mocked(saveAppIcon).mockRejectedValueOnce(new Error("no"));
+    await renderSettings();
+    await fireEvent.press(screen.getByText("App-Icon"));
+    await fireEvent.press(screen.getByRole("radio", { name: "Kapuze" }));
+    await waitFor(() => expect(screen.getByText(/ließ sich nicht wechseln/)).toBeTruthy());
+    expect(isChosen("Sense")).toBe(true);
+    await fireEvent.press(screen.getByRole("radio", { name: "Sense" }));
+    expect(screen.queryByText(/ließ sich nicht wechseln/)).toBeNull();
+    expect(saveAppIcon).toHaveBeenCalledTimes(1);
+  });
+
+  it("warns about lost shortcuts on Android only", async () => {
+    const platform = jest.replaceProperty(Platform, "OS", "android");
+    await renderSettings();
+    await fireEvent.press(screen.getByText("App-Icon"));
+    expect(screen.getByText(/Verknüpfung/)).toBeTruthy();
+    platform.restore();
+    await fireEvent.press(screen.getByRole("radio", { name: "Kapuze" }));
+    await waitFor(() => expect(screen.queryByText(/Verknüpfung/)).toBeNull());
   });
 });
 
@@ -128,7 +169,7 @@ describe("SettingsScreen", () => {
 
   it("opens each page in place of the list and leads back", async () => {
     await renderSettings();
-    for (const page of ["Farbthema", "Hintergrund", "Größen und Infos", "Sprache"]) {
+    for (const page of ["Farbthema", "Hintergrund", "App-Icon", "Größen und Infos", "Sprache"]) {
       await fireEvent.press(screen.getByText(page));
       expect(screen.queryByText("Darstellung")).toBeNull();
       expect(screen.getByText(page)).toBeTruthy();

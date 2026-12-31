@@ -26,6 +26,8 @@ jest.mock("../../downloader", () => ({
   },
 }));
 
+jest.mock("../../appIcons/appIcon", () => ({ loadAppIcon: jest.fn().mockResolvedValue("scythe") }));
+
 // HomeScreen's share-intent prefill: no share pending in these navigation-focused tests.
 jest.mock("expo-share-intent", () => ({
   useShareIntent: jest.fn().mockReturnValue({

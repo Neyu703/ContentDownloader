@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import Constants from "expo-constants";
 import App from "../App";
+import { showSavedAppIcon } from "../appIcons/appIcon";
 import { loadLanguageSetting } from "../i18n/languagePreference";
 import { checkForVersionUpdate } from "../changelog/lastSeenVersion";
 
@@ -64,6 +65,8 @@ jest.mock("../downloader", () => ({
   },
 }));
 
+jest.mock("../appIcons/appIcon", () => ({ loadAppIcon: jest.fn().mockResolvedValue("scythe"), showSavedAppIcon: jest.fn() }));
+
 // HomeScreen's share-intent prefill: no share pending in these App-level tests.
 jest.mock("expo-share-intent", () => ({
   useShareIntent: jest.fn().mockReturnValue({
@@ -93,6 +96,11 @@ describe("App", () => {
     await render(<App />);
     await waitFor(() => expect(screen.getByText("Herunterladen")).toBeTruthy());
     await waitFor(() => expect(screen.queryByText("Änderungsprotokoll")).toBeNull());
+  });
+
+  it("shows the saved app icon at the start", async () => {
+    await render(<App />);
+    expect(showSavedAppIcon).toHaveBeenCalledTimes(1);
   });
 
   it("checks for a version update using the app's configured version", async () => {
