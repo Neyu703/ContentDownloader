@@ -46,6 +46,7 @@ app/                    Expo React Native app + its own backend (single pnpm wor
   modules/ytdlp/        custom Expo native module wrapping yt-dlp (Android only)
                          platforms/ subfolder mirrors app/server/platforms/ in Kotlin
   settings/             the pages behind the Settings list and the rows they are made of
+  motion/               folding, sliding and popping, all following the reduced motion setting
   theme/, i18n/         colour palettes and translation (de/en), state + persistence
   backgrounds/          registry.web.tsx (animated + gradients), registry.native.ts (gradients only)
   android/              committed native Android project (Gradle wrapper lives here)
