@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { TextInput } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useTranslation } from "react-i18next";
@@ -7,6 +7,7 @@ import { DEFAULT_FORMAT_PREFERENCE, loadFormatPreference, saveFormatPreference, 
 import type { JobState, MediaFormat } from "../downloader/types";
 import { parseUrlLines, PLAYLIST_URL_PATTERN } from "../lib/format";
 import { detectPlatformId, type PlatformId } from "../lib/platformDetection";
+import { useStoredSetting } from "../lib/restoredSettings";
 import { usePlaylistPicker, type SubmitFn } from "./usePlaylistPicker";
 import { usePreview } from "./usePreview";
 
@@ -60,9 +61,7 @@ export function useDownloadForm({
 
   // Starts the form with whatever format/quality the user picked last time, instead of always
   // resetting to the hardcoded "Audio/320" default on every launch.
-  useEffect(() => {
-    loadFormatPreference().then(setFormatPreference);
-  }, []);
+  useStoredSetting(loadFormatPreference, setFormatPreference);
 
   function changeFormatPreference(next: FormatPreference) {
     setFormatPreference(next);

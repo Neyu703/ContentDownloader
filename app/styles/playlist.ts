@@ -2,9 +2,16 @@ import type { ThemeColors } from "../theme/colors";
 
 export function makePlaylistStyles(colors: ThemeColors) {
   return {
-    playlistToggleAll: {
-      alignSelf: "flex-start",
-      marginLeft: -8,
+    playlistTools: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      columnGap: 8,
+      marginHorizontal: -8,
+    },
+    playlistHint: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      paddingBottom: 8,
     },
     playlistEntryList: {
       flex: 1,

@@ -1,18 +1,17 @@
 import { useCallback, useMemo, useState } from "react";
-import { FlatList, Text, TextInput, View } from "react-native";
+import { FlatList, Text, View } from "react-native";
 import { useFocusEffect, useNavigation, type NavigationProp } from "@react-navigation/native";
 import { useTranslation } from "react-i18next";
 import { BackupImportSheet } from "../components/BackupImportSheet";
 import { Button, IconButton } from "../components/Button";
 import { Chip } from "../components/Chip";
 import { EmptyState } from "../components/EmptyState";
-import { Field } from "../components/Field";
 import { HistoryFilterSheet } from "../components/HistoryFilterSheet";
 import { HistoryRow, type HistoryRowActions } from "../components/HistoryRow";
-import { Icon } from "../components/Icon";
 import { MediaActionsSheet } from "../components/MediaActionsSheet";
 import { Notice } from "../components/Notice";
 import { OverlayModal } from "../components/OverlayModal";
+import { SearchField } from "../components/SearchField";
 import { SelectionBar } from "../components/SelectionBar";
 import { UndoBar } from "../components/UndoBar";
 import { useAndroidBack } from "../hooks/useAndroidBack";
@@ -193,27 +192,7 @@ export function HistoryScreen() {
         )}
       </View>
       {entries.length > 0 && (
-        <Field>
-          {(focusProps) => (
-            <>
-              <Icon name="search" size={18} color={colors.textMuted} style={styles.fieldIcon} />
-              <TextInput
-                {...focusProps}
-                style={styles.fieldInput}
-                value={query}
-                onChangeText={setQuery}
-                placeholder={translate("history.searchPlaceholder")}
-                placeholderTextColor={colors.textFaint}
-                accessibilityLabel={translate("history.searchPlaceholder")}
-                autoCapitalize="none"
-                autoCorrect={false}
-                returnKeyType="search"
-                clearButtonMode="never"
-              />
-              {query !== "" && <IconButton icon="close-circle" label={translate("history.clearSearch")} onPress={() => setQuery("")} />}
-            </>
-          )}
-        </Field>
+        <SearchField value={query} onChange={setQuery} placeholder={translate("history.searchPlaceholder")} clearLabel={translate("history.clearSearch")} />
       )}
       {activeFilters.length > 0 && (
         <View style={styles.chipRow}>

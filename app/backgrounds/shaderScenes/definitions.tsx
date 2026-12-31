@@ -1,5 +1,5 @@
 import { SCENES, ShaderBackground, sceneOfDay, type SceneId } from "@neyu703/react-lib/backgrounds";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import { createParamsPanel } from "../createParamsPanel";
 import { scenePreview } from "../scenePreview";
 import type { BackgroundDefinition } from "../types";
@@ -36,7 +36,7 @@ function define(
   id: string,
   labelKey: string,
   component: BackgroundDefinition<ShaderSceneParams>["component"],
-  Preview: BackgroundDefinition["Preview"],
+  Preview: ComponentType,
 ): BackgroundDefinition<ShaderSceneParams> {
   return { id, labelKey, component, Preview, ParamsPanel: ShaderSceneParamsPanel, defaultParams: DEFAULT_PARAMS };
 }

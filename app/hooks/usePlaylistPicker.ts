@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import { downloader } from "../downloader";
 import type { MediaFormat, PlaylistInfo, PreviewPatch } from "../downloader/types";
 import { countUnloadedEntries, generateGroupId, isAllPlaylistEntriesSelected } from "../lib/format";
+import { loadKnownMedia, mediaKey } from "../lib/mediaKey";
 
 /** State backing the playlist-selection picker; url is only needed to fetch further pages. */
 export interface PlaylistPickerState {
@@ -13,6 +14,10 @@ export interface PlaylistPickerState {
   selected: Set<number>;
   /** Whether the entries that are not loaded yet are selected too. */
   isRestSelected: boolean;
+  /** Indexes of the entries that were downloaded before. */
+  known: ReadonlySet<number>;
+  /** Leaves those out, also on pages that are still to come. */
+  isSkippingKnown: boolean;
   isLoadingMore: boolean;
   /** The last page failed to load; the picker offers to try again. */
   hasLoadError: boolean;
@@ -49,6 +54,7 @@ export function usePlaylistPicker(params: {
   // The page on its way, shared by everyone who asks for more meanwhile: two onEndReached calls can come
   // before React commits the isLoadingMore flag of the first.
   const pendingPage = useRef<Promise<void> | null>(null);
+  const knownMedia = useRef<ReadonlyMap<string, unknown>>(new Map());
 
   function showPicker(next: PlaylistPickerState | null) {
     pickerRef.current = next;
@@ -59,12 +65,15 @@ export function usePlaylistPicker(params: {
     setSubmitError(null);
     setIsPlaylistLoading(true);
     try {
-      const info = await downloader.getPlaylistInfo(url, 1);
+      const [info, media] = await Promise.all([downloader.getPlaylistInfo(url, 1), loadKnownMedia()]);
+      knownMedia.current = media;
       showPicker({
         url,
         info,
         selected: new Set(info.entries.map((_, index) => index)),
         isRestSelected: true,
+        known: knownIndexes(info.entries, 0),
+        isSkippingKnown: false,
         isLoadingMore: false,
         hasLoadError: false,
         isConfirming: false,
@@ -75,6 +84,11 @@ export function usePlaylistPicker(params: {
     } finally {
       setIsPlaylistLoading(false);
     }
+  }
+
+  function knownIndexes(entries: PlaylistInfo["entries"], offset: number): Set<number> {
+    const indexes = entries.flatMap((entry, index) => (knownMedia.current.has(mediaKey(entry.url)) ? [offset + index] : []));
+    return new Set(indexes);
   }
 
   // Applies `update` only while the picker is still open — it can fire after the user already
@@ -96,8 +110,22 @@ export function usePlaylistPicker(params: {
     updatePlaylistPicker((current) => {
       const isRestSelected = !isAllPlaylistEntriesSelected(current);
       const selected = new Set(isRestSelected ? current.info.entries.map((_, index) => index) : []);
-      return { ...current, selected, isRestSelected };
+      return { ...current, selected, isRestSelected, isSkippingKnown: false };
     });
+  }
+
+  /** Leaves out everything that was downloaded before, or takes it back in. */
+  function toggleSkipKnown() {
+    updatePlaylistPicker((current) => {
+      const isSkippingKnown = !current.isSkippingKnown;
+      const selected = new Set(current.selected);
+      current.known.forEach((index) => (isSkippingKnown ? selected.delete(index) : selected.add(index)));
+      return { ...current, selected, isSkippingKnown };
+    });
+  }
+
+  function selectOnlyPlaylistEntries(indexes: number[]) {
+    updatePlaylistPicker((current) => ({ ...current, selected: new Set(indexes), isRestSelected: false, isSkippingKnown: false }));
   }
 
   function loadMorePlaylistEntries(): Promise<void> {
@@ -120,11 +148,16 @@ export function usePlaylistPicker(params: {
         // Closed and opened again with another playlist while this page was on its way.
         if (current.info !== info) return current;
         const selected = new Set(current.selected);
-        if (current.isRestSelected) nextPage.entries.forEach((_, offset) => selected.add(info.entries.length + offset));
+        const newlyKnown = knownIndexes(nextPage.entries, info.entries.length);
+        nextPage.entries.forEach((_, offset) => {
+          const index = info.entries.length + offset;
+          if (current.isRestSelected && !(current.isSkippingKnown && newlyKnown.has(index))) selected.add(index);
+        });
         return {
           ...current,
           info: { ...info, entries: [...info.entries, ...nextPage.entries] },
           selected,
+          known: new Set([...current.known, ...newlyKnown]),
           isLoadingMore: false,
           // Guards against endlessly re-fetching empty pages if totalCount is ever missing or the
           // loaded count never quite reaches it (e.g. entries removed from the playlist mid-scroll).
@@ -183,6 +216,8 @@ export function usePlaylistPicker(params: {
     startPlaylistFetch,
     togglePlaylistEntry,
     togglePlaylistSelectAll,
+    toggleSkipKnown,
+    selectOnlyPlaylistEntries,
     loadMorePlaylistEntries,
     confirmPlaylistDownload,
     closePlaylistPicker: () => showPicker(null),
