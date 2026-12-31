@@ -1,32 +1,35 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { FlatList, Text, TextInput, View } from "react-native";
 import { useFocusEffect, useNavigation, type NavigationProp } from "@react-navigation/native";
 import { useTranslation } from "react-i18next";
+import { BackupImportSheet } from "../components/BackupImportSheet";
 import { Button, IconButton } from "../components/Button";
+import { Chip } from "../components/Chip";
 import { EmptyState } from "../components/EmptyState";
 import { Field } from "../components/Field";
+import { HistoryFilterSheet } from "../components/HistoryFilterSheet";
 import { HistoryRow, type HistoryRowActions } from "../components/HistoryRow";
 import { Icon } from "../components/Icon";
+import { MediaActionsSheet } from "../components/MediaActionsSheet";
 import { Notice } from "../components/Notice";
 import { OverlayModal } from "../components/OverlayModal";
+import { SelectionBar } from "../components/SelectionBar";
 import { UndoBar } from "../components/UndoBar";
-import { useHistoryTransfer } from "../hooks/useHistoryTransfer";
+import { useAndroidBack } from "../hooks/useAndroidBack";
+import { useBackup } from "../hooks/useBackup";
 import { useStableActions } from "../hooks/useStableActions";
 import { downloader } from "../downloader";
-import { appendHistoryEntries, loadHistory, removeHistoryEntries, setHistoryEntryPinned, type HistoryEntry } from "../lib/downloadHistory";
+import { appendHistoryEntries, loadHistory, removeHistoryEntries, setHistoryEntriesPinned, type HistoryEntry } from "../lib/downloadHistory";
+import { filterHistory, NO_FILTER, sitesOf } from "../lib/historyFilter";
+import { searchHistory } from "../lib/historySearch";
+import { PLATFORM_HOSTS } from "../lib/platformDetection";
 import { Enter } from "../motion/Enter";
 import { Reveal } from "../motion/Reveal";
 import type { RootTabParamList } from "../navigation/types";
 import { SettingsRow } from "../settings/SettingsList";
 import { useStyles } from "../styles/useStyles";
-import { searchHistory } from "../lib/historySearch";
 import { useTopInset } from "../styles/useTopInset";
 import { useTheme } from "../theme/ThemeContext";
-
-/** Favourites on top, otherwise the given order. */
-function pinnedFirst(entries: HistoryEntry[]): HistoryEntry[] {
-  return [...entries].sort((first, second) => Number(Boolean(second.pinned)) - Number(Boolean(first.pinned)));
-}
 
 export function HistoryScreen() {
   const styles = useStyles();
@@ -41,20 +44,33 @@ export function HistoryScreen() {
   const [query, setQuery] = useState("");
   const [isLoaded, setIsLoaded] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [filter, setFilter] = useState(NO_FILTER);
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [actionsEntry, setActionsEntry] = useState<HistoryEntry | null>(null);
+  // null unless entries are being selected.
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string> | null>(null);
   // Entries that are folding up before they are really removed, and those that fold back in.
   const [leavingIds, setLeavingIds] = useState<ReadonlySet<string>>(new Set());
   const [restoredIds, setRestoredIds] = useState<ReadonlySet<string>>(new Set());
   const topInset = useTopInset();
-  const matches = searchHistory(entries, query);
+  const matches = useMemo(() => filterHistory(searchHistory(entries, query), filter), [entries, query, filter]);
+  const sites = useMemo(() => sitesOf(entries), [entries]);
+  // Only what is on the list counts: nothing may happen to an entry that a filter hides.
+  const selectedEntries = matches.filter((entry) => selectedIds?.has(entry.id));
+  const isSelecting = selectedIds !== null;
 
-  // Reversed once here (newest first) rather than on every render below.
   const reloadEntries = useCallback(async () => {
-    const history = await loadHistory();
-    setEntries([...history].reverse());
+    setEntries(await loadHistory());
     setIsLoaded(true);
   }, []);
 
-  const { message, clearMessage, exportHistory, importHistory } = useHistoryTransfer(entries, reloadEntries);
+  const { message, clearMessage, picked, dismissPicked, exportBackup, pickBackup, importBackup } = useBackup(reloadEntries);
+  const siteName = (site: string) => (site in PLATFORM_HOSTS ? translate(`platforms.${site}`) : site);
+  const activeFilters = [
+    filter.format !== null && { label: translate(`history.formats.${filter.format}`), cleared: { ...filter, format: null } },
+    filter.site !== null && { label: siteName(filter.site), cleared: { ...filter, site: null } },
+    filter.sort !== "newest" && { label: translate(`history.sortBy.${filter.sort}`), cleared: { ...filter, sort: NO_FILTER.sort } },
+  ].filter((active) => active !== false);
   // "Clear history" keeps the favourites.
   const clearable = entries.filter((entry) => !entry.pinned);
 
@@ -65,6 +81,7 @@ export function HistoryScreen() {
     useCallback(() => {
       setLastRemoved(null);
       setRedownloadError(null);
+      setSelectedIds(null);
       clearMessage();
       reloadEntries();
     }, [reloadEntries])
@@ -95,23 +112,45 @@ export function HistoryScreen() {
     await reloadEntries();
   }
 
-  async function handleTogglePin(entry: HistoryEntry) {
-    await setHistoryEntryPinned(entry.id, !entry.pinned);
+  /** Pins all of them, or unpins them if there is nothing left to pin. */
+  async function handleTogglePin(changed: HistoryEntry[]) {
+    setSelectedIds(null);
+    const isPinning = changed.some((entry) => !entry.pinned);
+    await setHistoryEntriesPinned(changed.map((entry) => entry.id), isPinning);
     await reloadEntries();
   }
 
-  async function handleRedownload(entry: HistoryEntry) {
+  async function handleRemoveSelected() {
+    setSelectedIds(null);
+    await handleRemove(selectedEntries);
+  }
+
+  function toggleSelected(entry: HistoryEntry) {
+    setSelectedIds((ids) => {
+      const next = new Set(ids);
+      if (!next.delete(entry.id)) next.add(entry.id);
+      return next;
+    });
+  }
+
+  useAndroidBack(isSelecting, () => setSelectedIds(null));
+
+  /** Stops at the first failure; what has not been started by then stays selected. */
+  async function handleRedownload(wanted: HistoryEntry[]) {
     setRedownloadError(null);
-    setRedownloadingId(entry.id);
     try {
-      await downloader.enqueue({
-        url: entry.url,
-        format: entry.format,
-        quality: entry.quality,
-        title: entry.title,
-        uploader: entry.uploader,
-        thumbnail: entry.thumbnail,
-      });
+      for (const entry of wanted) {
+        setRedownloadingId(entry.id);
+        await downloader.enqueue({
+          url: entry.url,
+          format: entry.format,
+          quality: entry.quality,
+          title: entry.title,
+          uploader: entry.uploader,
+          thumbnail: entry.thumbnail,
+        });
+        setSelectedIds((ids) => ids && new Set([...ids].filter((id) => id !== entry.id)));
+      }
       navigation.navigate("Home");
     } catch (err) {
       setRedownloadError(err instanceof Error ? err.message : translate("home.downloadFailed"));
@@ -120,21 +159,37 @@ export function HistoryScreen() {
     }
   }
 
-  const orderedMatches = pinnedFirst(matches);
   const rowActions = useStableActions<HistoryRowActions>({
-    onRedownload: handleRedownload,
-    onTogglePin: handleTogglePin,
+    onRedownload: (entry) => handleRedownload([entry]),
+    onTogglePin: (entry) => handleTogglePin([entry]),
+    onOpenActions: setActionsEntry,
+    onSelect: toggleSelected,
     onRemove: (entry) => setLeavingIds((ids) => new Set(ids).add(entry.id)),
     onRemoved: finishRemoval,
   });
+  const isAllSelected = selectedEntries.length === matches.length;
   const header = (
     <View style={styles.historyHeader}>
       <View style={styles.historyTitleRow}>
         <Text style={styles.settingsTitle} accessibilityRole="header">
-          {translate("history.title")}
+          {isSelecting ? translate("history.selected", { count: selectedEntries.length }) : translate("history.title")}
         </Text>
-        {entries.length > 0 && (
-          <IconButton icon="ellipsis-horizontal" label={translate("history.moreActions")} onPress={() => setIsMenuOpen(true)} color={colors.accentText} />
+        {isSelecting ? (
+          <View style={styles.historyTitleActions}>
+            <Button
+              kind="plain"
+              label={translate(isAllSelected ? "history.selectNone" : "history.selectAll")}
+              onPress={() => setSelectedIds(new Set(isAllSelected ? [] : matches.map((entry) => entry.id)))}
+            />
+            <IconButton icon="close" label={translate("history.endSelection")} onPress={() => setSelectedIds(null)} />
+          </View>
+        ) : (
+          entries.length > 0 && (
+            <View style={styles.historyTitleActions}>
+              <IconButton icon="options-outline" label={translate("history.filter")} onPress={() => setIsFilterOpen(true)} color={colors.accentText} />
+              <IconButton icon="ellipsis-horizontal" label={translate("history.moreActions")} onPress={() => setIsMenuOpen(true)} color={colors.accentText} />
+            </View>
+          )
         )}
       </View>
       {entries.length > 0 && (
@@ -160,6 +215,13 @@ export function HistoryScreen() {
           )}
         </Field>
       )}
+      {activeFilters.length > 0 && (
+        <View style={styles.chipRow}>
+          {activeFilters.map(({ label, cleared }) => (
+            <Chip key={label} label={label} removeLabel={translate("history.removeFilter", { filter: label })} onRemove={() => setFilter(cleared)} />
+          ))}
+        </View>
+      )}
       <Reveal isOpen={redownloadError !== null}>{redownloadError && <Notice kind="error" text={redownloadError} />}</Reveal>
       <Reveal isOpen={message !== null}>
         {message && <Notice kind={message.isError ? "error" : "info"} text={message.text} />}
@@ -168,7 +230,7 @@ export function HistoryScreen() {
   );
 
   const importButton = (
-    <Button kind="plain" label={translate("history.import")} onPress={importHistory} />
+    <Button kind="plain" label={translate("backup.import")} onPress={() => void pickBackup()} />
   );
 
   return (
@@ -176,14 +238,16 @@ export function HistoryScreen() {
       <FlatList
         testID="history-list"
         style={styles.settingsColumn}
-        contentContainerStyle={[styles.settingsColumnContent, styles.settingsColumnFill, styles.historyList, { paddingTop: 24 + topInset }]}
+        contentContainerStyle={[styles.settingsColumnContent, styles.settingsColumnFill, styles.historyList, { paddingTop: 24 + topInset }, isSelecting && styles.historyListAboveBar]}
         keyboardShouldPersistTaps="handled"
-        data={orderedMatches}
+        data={matches}
         keyExtractor={(entry) => entry.id}
         ListHeaderComponent={header}
         ListEmptyComponent={
           !isLoaded ? null : entries.length > 0 ? (
-            <EmptyState icon="search" title={translate("history.noMatches")} />
+            <EmptyState icon="search" title={translate("history.noMatches")}>
+              {activeFilters.length > 0 && <Button kind="tinted" label={translate("history.clearFilters")} onPress={() => setFilter(NO_FILTER)} />}
+            </EmptyState>
           ) : (
             <View style={styles.panel}>
               <EmptyState icon="time-outline" title={translate("history.empty")} hint={translate("history.emptyHint")}>
@@ -201,16 +265,35 @@ export function HistoryScreen() {
           <HistoryRow
             entry={item}
             isFirst={index === 0}
-            isLast={index === orderedMatches.length - 1}
+            isLast={index === matches.length - 1}
             isLeaving={leavingIds.has(item.id)}
             isRestored={restoredIds.has(item.id)}
             isSubmitting={redownloadingId === item.id}
             isLocked={redownloadingId !== null}
+            selection={selectedIds ? (selectedIds.has(item.id) ? "selected" : "unselected") : undefined}
             actions={rowActions}
           />
         )}
       />
-      {lastRemoved && (
+      {isSelecting && selectedEntries.length > 0 && (
+        <View style={styles.historyUndo}>
+          <Enter fromY={24} style={styles.historyUndoBar}>
+            <SelectionBar
+              isLocked={redownloadingId !== null}
+              actions={[
+                { icon: "refresh", label: translate("history.reDownloadButton"), onPress: () => void handleRedownload(selectedEntries) },
+                {
+                  icon: "star-outline",
+                  label: translate(selectedEntries.every((entry) => entry.pinned) ? "history.unpin" : "history.pin"),
+                  onPress: () => void handleTogglePin(selectedEntries),
+                },
+                { icon: "trash-outline", label: translate("history.remove"), onPress: () => void handleRemoveSelected() },
+              ]}
+            />
+          </Enter>
+        </View>
+      )}
+      {lastRemoved && !isSelecting && (
         <View style={styles.historyUndo}>
           <Enter fromY={24} style={styles.historyUndoBar}>
             <UndoBar count={lastRemoved.length} onUndo={handleUndo} />
@@ -219,14 +302,44 @@ export function HistoryScreen() {
       )}
       <OverlayModal visible={isMenuOpen} onClose={() => setIsMenuOpen(false)} title={translate("history.title")}>
         <View>
-          <SettingsRow label={translate("history.export")} icon="share-outline" iconColor="#1769d2" onPress={() => runFromMenu(exportHistory)} />
-          <SettingsRow label={translate("history.import")} icon="document-outline" iconColor="#1d7f45" onPress={() => runFromMenu(importHistory)} />
+          <SettingsRow
+            label={translate("history.selectEntries")}
+            icon="checkmark-circle-outline"
+            iconColor="#5459e8"
+            onPress={() => {
+              setIsMenuOpen(false);
+              setSelectedIds(new Set());
+            }}
+          />
+          <SettingsRow label={translate("backup.export")} icon="share-outline" iconColor="#1769d2" onPress={() => runFromMenu(exportBackup)} />
+          <SettingsRow label={translate("backup.import")} icon="document-outline" iconColor="#1d7f45" onPress={() => runFromMenu(pickBackup)} />
           {/* "Clear history" empties everything, so it is not offered next to a filtered list. */}
-          {query === "" && clearable.length > 0 && (
+          {query === "" && activeFilters.length === 0 && clearable.length > 0 && (
             <SettingsRow label={translate("history.clearAll")} icon="trash-outline" iconColor="#b3372f" onPress={() => runFromMenu(() => handleRemove(clearable))} />
           )}
         </View>
       </OverlayModal>
+      <HistoryFilterSheet
+        visible={isFilterOpen}
+        onClose={() => setIsFilterOpen(false)}
+        filter={filter}
+        onChange={setFilter}
+        sites={sites}
+        siteName={siteName}
+      />
+      <MediaActionsSheet item={actionsEntry} onClose={() => setActionsEntry(null)} onStarted={() => navigation.navigate("Home")}>
+        <SettingsRow
+          label={translate("history.select")}
+          icon="checkmark-circle-outline"
+          iconColor="#8a5a2b"
+          onPress={() => {
+            // Only reachable from the sheet, which is open for an entry.
+            toggleSelected(actionsEntry!);
+            setActionsEntry(null);
+          }}
+        />
+      </MediaActionsSheet>
+      <BackupImportSheet backup={picked} onClose={dismissPicked} onImport={importBackup} />
     </View>
   );
 }

@@ -18,7 +18,7 @@ const HAS_SCHEME = /^[a-z][a-z\d+.-]*:\/\//i;
  * app/server's NodeNext build and pulling it into RN/Metro-bundled UI code isn't the point of
  * this module.
  */
-function normalizeUrl(input: string): string {
+export function normalizeUrl(input: string): string {
   const trimmed = input.trim();
   return HAS_SCHEME.test(trimmed) ? trimmed : `https://${trimmed}`;
 }

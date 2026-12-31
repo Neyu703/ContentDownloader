@@ -10,6 +10,25 @@ export const PLAYLIST_URL_PATTERN = /[?&]list=/;
 export const AUDIO_QUALITIES = ["128", "192", "320", "m4a", "opus", "flac"] as const;
 export const VIDEO_QUALITIES = ["360", "480", "720", "1080", "best"] as const;
 
+/** The translation key of every quality, in the order in which they are offered. */
+export const QUALITY_LABEL_KEYS: Record<MediaFormat, Record<string, string>> = {
+  audio: {
+    "128": "home.audioQuality128",
+    "192": "home.audioQuality192",
+    "320": "home.audioQuality320",
+    m4a: "home.audioQualityM4a",
+    opus: "home.audioQualityOpus",
+    flac: "home.audioQualityFlac",
+  },
+  video: {
+    "360": "home.videoQuality360",
+    "480": "home.videoQuality480",
+    "720": "home.videoQuality720",
+    "1080": "home.videoQuality1080",
+    best: "home.videoQualityBest",
+  },
+};
+
 /** Splits multi-line pasted input (batch-queue) into individual trimmed, non-empty URL candidates. */
 export function parseUrlLines(input: string): string[] {
   return input

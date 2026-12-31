@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { appendHistoryEntries, loadHistory, setHistoryEntryPinned, type HistoryEntry } from "../../lib/downloadHistory";
+import { appendHistoryEntries, loadHistory, setHistoryEntriesPinned, type HistoryEntry } from "../../lib/downloadHistory";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock")
@@ -24,7 +24,7 @@ beforeEach(() => AsyncStorage.clear());
 
 it("never drops a pinned entry over the cap and counts only what was kept", async () => {
   await appendHistoryEntries(Array.from({ length: 200 }, (_value, index) => entry(index + 1)));
-  await setHistoryEntryPinned("1", true);
+  await setHistoryEntriesPinned(["1"], true);
 
   await expect(appendHistoryEntries([entry(201)])).resolves.toBe(1);
   // Older than everything that stayed, so it is dropped again at once.

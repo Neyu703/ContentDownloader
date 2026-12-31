@@ -637,3 +637,11 @@ describe("JobCard — errors are announced", () => {
     expect((await screen.findByRole("alert")).props.children).toBe("Speichern fehlgeschlagen: full");
   });
 });
+
+it("offers more for a finished download and closes again", async () => {
+  await render(<JobCard job={{ ...BASE_JOB, phase: "done", ext: "mp3" }} now={0} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} onSave={noopAsync} />);
+  await fireEvent.press(screen.getByLabelText("Mehr: My Song"));
+  expect(screen.getByText("Link kopieren")).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText("Schließen"));
+  await waitFor(() => expect(screen.queryByText("Link kopieren")).toBeNull());
+});
