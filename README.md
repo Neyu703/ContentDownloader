@@ -15,7 +15,8 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 
 - Paste a link from any supported platform, choose **audio (MP3 up to 320 kbps, or M4A, Opus and FLAC)** or **video (MP4, up to 1080p / best available)**
 - Video preview (thumbnail, title, duration) before starting a download
-- Playlist links: pick which entries to download, or all of them at once
+- Playlist links: search the entries, pick single ones, a range or all of them, and leave out what was downloaded before
+- Links can be collected one after another and are found in the middle of any text
 - Android: a link shared to the app offers audio or video right away
 - Optionally save every finished file without another tap
 - The download list survives closing the app and reloading the page
@@ -27,8 +28,10 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Web: a finished file can be downloaded again for six hours, until you remove the job
 - YouTube cookie import (paste, upload, or drag-and-drop a `cookies.txt`) for age-restricted or login-only videos
 - Settings: language (de/en), 18 colour themes in light and dark, sizes, and (Android) the Downloads save folder
-- Backgrounds: animated ones on the web, still gradients in the theme's colours on every platform
-- History: search, favourites that stay on top, export and import as JSON
+- Backgrounds: animated ones on the web, still gradients in the theme's colours and a picture of your own on every platform
+- History: search, filters, favourites that stay on top, and any entry again in another format
+- Backup of history and settings as JSON, without cookies and the server key
+- Android: a hint when a new version is out (asks GitHub at most once a day, can be switched off)
 - Save only a video's thumbnail
 - Android: save the finished file straight to the device's public Downloads folder, or share it
 - Android: export a debug log via email when something goes wrong

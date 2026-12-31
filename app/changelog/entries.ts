@@ -9,6 +9,32 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.16.0",
+    date: "2026-12-31",
+    notes: {
+      de: [
+        "Verlauf: nach Format und Seite filtern, nach Datum oder Titel sortieren, mehrere Einträge auf einmal laden, anheften oder entfernen.",
+        "Fertige Downloads und Einträge im Verlauf lassen sich in einem anderen Format laden. Den Link kannst du öffnen, kopieren und teilen.",
+        "Playlists: suchen, einen Bereich wählen und mit einem Tipp auslassen, was du schon geladen hast.",
+        "Links lassen sich nacheinander sammeln und werden auch mitten in einem Text gefunden. Bei einem Video aus einer Playlist fragt die App, was du meinst.",
+        "Ein Hinweis zeigt, wann und in welchem Format du einen Link schon geladen hast.",
+        "Die Sicherung enthält jetzt auch deine Einstellungen.",
+        "Neuer Hintergrund „Eigenes Bild“, mit einstellbarer Unschärfe.",
+        "Android: Die App meldet höchstens einmal am Tag, wenn es eine neue Version gibt. Das lässt sich abschalten.",
+      ],
+      en: [
+        "History: filter by format and site, sort by date or title, download, pin or remove several entries at once.",
+        "Finished downloads and history entries can be downloaded in another format. Their link can be opened, copied and shared.",
+        "Playlists: search, pick a range and leave out with one tap what you have downloaded before.",
+        "Links can be collected one after another and are found in the middle of a text too. For a video inside a playlist the app asks which one you mean.",
+        "A hint shows when and in which format you downloaded a link before.",
+        "The backup now holds your settings too.",
+        "New background “Your own picture”, with adjustable blur.",
+        "Android: the app says at most once a day when a new version is out. This can be switched off.",
+      ],
+    },
+  },
+  {
     version: "1.15.0",
     date: "2026-12-31",
     notes: {
