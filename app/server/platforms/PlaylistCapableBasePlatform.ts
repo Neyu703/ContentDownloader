@@ -13,6 +13,10 @@ export abstract class PlaylistCapableBasePlatform extends BasePlatform implement
     return null;
   }
 
+  defaultTitle(entryId: string, entryUrl: string): string {
+    return entryId;
+  }
+
   /**
    * Lists one page of a playlist's entries (1-indexed, inclusive range), without downloading
    * anything. Paged so the UI can virtualize/infinite-scroll instead of enumerating an entire
@@ -46,10 +50,11 @@ export abstract class PlaylistCapableBasePlatform extends BasePlatform implement
         totalCount = typeof data.playlist_count === "number" ? data.playlist_count : null;
       }
       const thumbnails = Array.isArray(data.thumbnails) ? data.thumbnails : [];
+      const url = data.webpage_url ?? data.url;
       entries.push({
         id: data.id,
-        url: data.webpage_url ?? data.url,
-        title: data.title ?? data.id,
+        url,
+        title: data.title ?? this.defaultTitle(data.id, url ?? ""),
         thumbnail: thumbnails.at(-1)?.url ?? (data.id ? this.defaultThumbnail(data.id) : null),
         duration: data.duration ?? null,
       });

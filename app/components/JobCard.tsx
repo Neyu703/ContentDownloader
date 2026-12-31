@@ -234,8 +234,8 @@ export function JobCard({
             )}
             <View style={styles.jobProgressRow}>
               <View style={styles.jobProgressBar}>
-                {/* Nothing moves for a paused one, not even without a percentage. */}
-                <ProgressBar percent={job.progress ?? (isPaused ? 0 : null)} label={phaseLabel} />
+                {/* The moving piece stands for work, so a paused or waiting one gets an empty bar. */}
+                <ProgressBar percent={job.progress ?? (isPaused || job.phase === "queued" ? 0 : null)} label={phaseLabel} />
                 {/* Always there, so that the first figures do not push anything down. */}
                 <Text style={styles.statusFigures} numberOfLines={1}>
                   {(!isPaused && coreLineText) || " "}

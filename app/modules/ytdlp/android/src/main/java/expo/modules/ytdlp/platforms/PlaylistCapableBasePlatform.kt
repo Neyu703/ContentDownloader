@@ -18,6 +18,8 @@ import java.util.UUID
 abstract class PlaylistCapableBasePlatform(url: String) : BasePlatform(url), PlaylistCapablePlatform {
     override fun defaultThumbnail(id: String): String? = null
 
+    override fun defaultTitle(id: String, url: String): String = id
+
     /**
      * Lists one page of a playlist's entries (1-indexed, inclusive range), without downloading
      * anything. Mirrors fetchPlaylistInfo() in server/platforms/PlaylistCapableBasePlatform.ts
@@ -39,7 +41,7 @@ abstract class PlaylistCapableBasePlatform(url: String) : BasePlatform(url), Pla
 
         val title = parsed.firstOrNull()?.playlistTitle() ?: "Playlist"
         val totalCount = parsed.firstOrNull()?.let { if (it.has("playlist_count")) it.optInt("playlist_count") else null }
-        val entries = parsed.map { toEntryMap(it, ::defaultThumbnail) }
+        val entries = parsed.map { toEntryMap(it, ::defaultTitle, ::defaultThumbnail) }
         mapOf("title" to title, "entries" to entries, "totalCount" to totalCount)
     }
 }

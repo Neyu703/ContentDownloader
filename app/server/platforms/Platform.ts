@@ -73,6 +73,8 @@ export interface PlaylistCapablePlatform extends Platform {
   fetchPlaylistInfo(start?: number, count?: number): Promise<PlaylistInfo>;
   /** Thumbnail to use for a playlist entry that yt-dlp didn't return one for, or null if there is none. */
   defaultThumbnail(entryId: string): string | null;
+  /** Title of a playlist entry that yt-dlp didn't return one for, such as a private video. */
+  defaultTitle(entryId: string, entryUrl: string): string;
 }
 
 export function isPlaylistCapable(platform: Platform): platform is PlaylistCapablePlatform {

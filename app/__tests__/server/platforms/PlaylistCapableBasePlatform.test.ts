@@ -41,6 +41,14 @@ afterEach(() => {
 });
 
 describe("fetchPlaylistInfo", () => {
+  it("names the entries of a set after their addresses, as they come without titles", async () => {
+    const child = createFakeChild();
+    mockNextSpawn(child);
+    const promise = soundcloud().fetchPlaylistInfo();
+    await resolveSpawn(child, [{ id: "290", title: null, url: "https://soundcloud.com/forss/city-ports" }, { id: "291" }].map((entry) => JSON.stringify(entry)).join("\n"));
+    expect((await promise).entries.map((entry) => entry.title)).toEqual(["city ports", "291"]);
+  });
+
   it("parses playlist_title, playlist_count, and full entry fields from multi-line JSON", async () => {
     const child = createFakeChild();
     mockNextSpawn(child);

@@ -4,9 +4,13 @@ import org.json.JSONObject
 
 internal fun nonEmptyTrimmedLines(text: String): List<String> = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
 
+/** The text at [key]; null if it is missing, blank or JSON's null, which optString() would turn into "null". */
+private fun JSONObject.textOrNull(key: String): String? =
+    if (isNull(key)) null else optString(key).takeIf(String::isNotBlank)
+
 /** yt-dlp's key for a flat-playlist entry's playlist title (falls back to the older "playlist" key). */
 internal fun JSONObject.playlistTitle(): String? =
-    optString("playlist_title").takeIf(String::isNotBlank) ?: optString("playlist").takeIf(String::isNotBlank)
+    textOrNull("playlist_title") ?: textOrNull("playlist")
 
 /** Parses this string as a JSON object, or null if it isn't valid JSON. */
 internal fun String.toJsonObjectOrNull(): JSONObject? = runCatching { JSONObject(this) }.getOrNull()
@@ -18,9 +22,14 @@ internal fun parsePlaylistJsonLines(output: String): List<JSONObject> =
 /**
  * Shapes one --flat-playlist JSON entry into the Map the JS bridge expects. [defaultThumbnail] is
  * the platform-specific fallback used when yt-dlp didn't return a thumbnail for this entry (e.g.
- * YouTube's i.ytimg.com convention) — most platforms have none, so they pass `{ null }`.
+ * YouTube's i.ytimg.com convention) — most platforms have none, so they pass `{ null }`. [defaultTitle]
+ * is the same for an entry without a title, such as a private video.
  */
-internal fun toEntryMap(entry: JSONObject, defaultThumbnail: (id: String) -> String?): Map<String, Any?> {
+internal fun toEntryMap(
+    entry: JSONObject,
+    defaultTitle: (id: String, url: String) -> String = { id, _ -> id },
+    defaultThumbnail: (id: String) -> String?
+): Map<String, Any?> {
     val id = entry.optString("id", "")
     val thumbnails = entry.optJSONArray("thumbnails")
     // getJSONObject() throws (never returns null) on a bad index, and optString(String) always
@@ -28,10 +37,11 @@ internal fun toEntryMap(entry: JSONObject, defaultThumbnail: (id: String) -> Str
     // once thumbnails is confirmed non-empty.
     val thumbnail = thumbnails?.takeIf { it.length() > 0 }?.let { it.getJSONObject(it.length() - 1).optString("url")!! }
         ?: id.takeIf(String::isNotEmpty)?.let(defaultThumbnail)
+    val url = entry.textOrNull("webpage_url") ?: entry.optString("url")
     return mapOf(
         "id" to id,
-        "url" to (entry.optString("webpage_url").takeIf(String::isNotBlank) ?: entry.optString("url")),
-        "title" to entry.optString("title", id),
+        "url" to url,
+        "title" to (entry.textOrNull("title") ?: defaultTitle(id, url)),
         "thumbnail" to thumbnail,
         "duration" to if (entry.has("duration") && !entry.isNull("duration")) entry.optDouble("duration") else null
     )

@@ -32,4 +32,9 @@ it("tells a video inside a playlist from a playlist", () => {
   expect(isPlaylistOnly("https://youtube.com/playlist?list=PL1")).toBe(true);
   expect(isPlaylistOnly("https://youtube.com/watch?v=a&list=PL1")).toBe(false);
   expect(isPlaylistOnly("https://youtube.com/watch?v=a")).toBe(false);
+  expect(isPlaylistOnly("https://soundcloud.com/forss/sets/soulhack")).toBe(true);
+  expect(isPlaylistOnly("soundcloud.com/forss/flickermood?in=forss/sets/soulhack")).toBe(false);
+  expect(isPlaylistOnly("https://vimeo.com/showcase/3717822")).toBe(true);
+  expect(isPlaylistOnly("https://vimeo.com/showcase/3717822/video/1")).toBe(false);
+  expect(isPlaylistOnly("https://vimeo.com/79761619")).toBe(false);
 });

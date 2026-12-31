@@ -37,7 +37,7 @@ jest.mock("../../downloader", () => ({
 async function renderModal(onClose = jest.fn()) {
   const utils = await render(<CookieImportModal visible onClose={onClose} />);
   await waitFor(() => expect(mockDownloader.getCookiesStatus).toHaveBeenCalled());
-  await screen.findByText(/Keine Cookies hinterlegt|Cookies importiert am/);
+  await screen.findByText(/Keine Cookies hinterlegt|Cookies importiert am|Cookies sind hinterlegt/);
   return utils;
 }
 
@@ -74,7 +74,7 @@ describe("CookieImportModal", () => {
   it("shows the present status without a date when the platform reports none (native)", async () => {
     mockDownloader.getCookiesStatus.mockResolvedValue({ present: true, updatedAt: null });
     await renderModal();
-    expect(screen.getByText("Cookies importiert am")).toBeTruthy();
+    expect(screen.getByText("Cookies sind hinterlegt")).toBeTruthy();
   });
 
   it("opens the Chrome Web Store link", async () => {

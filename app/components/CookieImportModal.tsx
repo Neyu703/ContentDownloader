@@ -178,9 +178,9 @@ export function CookieImportModal({ visible, onClose }: { visible: boolean; onCl
       </Field>
       <Notice tone={status?.present ? "ok" : "info"}>{
           status?.present
-            ? translate("settings.cookieImportStatusPresent", {
-                date: status.updatedAt ? new Date(status.updatedAt).toLocaleString(i18n.language) : "",
-              })
+            ? status.updatedAt
+              ? translate("settings.cookieImportStatusPresent", { date: new Date(status.updatedAt).toLocaleString(i18n.language) })
+              : translate("settings.cookieImportStatusUndated")
             : translate("settings.cookieImportStatusAbsent")
         }</Notice>
       {successMessage && <Notice tone="ok">{successMessage}</Notice>}
