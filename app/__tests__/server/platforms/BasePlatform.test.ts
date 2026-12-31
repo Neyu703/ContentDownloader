@@ -162,7 +162,6 @@ describe("download / parseProgressLine / buildFormatArgs (via download)", () => 
     const result = await promise;
     expect(result).toEqual({
       id: expect.any(String),
-      filePath: expect.stringContaining(`.mp3`),
       title: "My Song",
       ext: "mp3",
     });

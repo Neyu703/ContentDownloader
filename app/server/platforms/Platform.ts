@@ -15,7 +15,6 @@ export interface VideoInfo {
 
 export interface ConvertResult {
   id: string;
-  filePath: string;
   title: string;
   ext: "mp3" | "m4a" | "opus" | "flac" | "mp4";
 }

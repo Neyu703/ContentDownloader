@@ -82,4 +82,9 @@ describe("AeroShardsParamsPanel", () => {
     expect(screen.getByText("1.5")).toBeTruthy();
     expect(screen.getByText("0.5")).toBeTruthy();
   });
+
+  it("names every dropdown only once", async () => {
+    await renderPanel();
+    expect(screen.getAllByText(i18n.t("background.shardColorLabel"))).toHaveLength(1);
+  });
 });

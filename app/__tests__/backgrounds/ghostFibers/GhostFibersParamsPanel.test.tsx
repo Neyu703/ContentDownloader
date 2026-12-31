@@ -68,4 +68,9 @@ describe("GhostFibersParamsPanel", () => {
     expect(screen.getByText("6.0")).toBeTruthy();
     expect(screen.getByText("0.3")).toBeTruthy();
   });
+
+  it("names every dropdown only once", async () => {
+    await renderPanel();
+    expect(screen.getAllByText(i18n.t("background.lineColorLabel"))).toHaveLength(1);
+  });
 });

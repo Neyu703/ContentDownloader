@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [develop]
+  pull_request:
 
 permissions:
   contents: read

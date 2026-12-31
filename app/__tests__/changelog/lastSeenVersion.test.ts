@@ -36,6 +36,12 @@ describe("checkForVersionUpdate", () => {
     await expect(checkForVersionUpdate("1.5.0")).resolves.toBe(true);
   });
 
+  it("returns false instead of failing when the browser blocks storage", async () => {
+    jest.mocked(AsyncStorage.getItem).mockRejectedValueOnce(new Error("blocked"));
+    jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error("blocked"));
+    await expect(checkForVersionUpdate("1.5.0")).resolves.toBe(false);
+  });
+
   it("always persists currentVersion, even when returning true", async () => {
     await setLastSeenVersion("1.4.0");
     await checkForVersionUpdate("1.5.0");
