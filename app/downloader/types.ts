@@ -77,6 +77,24 @@ export interface DownloadRequest {
   groupTitle?: string | null;
 }
 
+/**
+ * What a browser may do with the server: everything ("local"), everything but opening it for others
+ * ("unmanaged", when it already listens for other computers), downloads only ("paired"), or nothing yet.
+ */
+export type ServerAccess = "local" | "unmanaged" | "paired" | "pairingRequired";
+
+/** The access for other devices in the home network; mirrors server/wifi/access.ts. */
+export interface WifiStatus {
+  isOn: boolean;
+  hasWebApp: boolean;
+  /** Addresses to open on the other device, the likeliest first. */
+  urls: string[];
+  code: string;
+  /** SVG source. */
+  qrCode: string | null;
+  devices: { id: string; name: string; pairedAt: string; lastSeenAt: string }[];
+}
+
 export type ServerKeyResult = "accepted" | "rejected" | "unreachable";
 
 export interface SetupState {
@@ -124,6 +142,14 @@ export interface Downloader {
   getServerKey?(): Promise<string>;
   /** Web only — saves the key ("" removes it) and reports what the server says to it. */
   setServerKey?(key: string): Promise<ServerKeyResult>;
+  /** Web only — null while the server doesn't answer. */
+  getServerAccess?(): Promise<ServerAccess | null>;
+  /** Web only — makes this browser known to a server in the home network; rejects for a wrong code. */
+  pairDevice?(code: string): Promise<void>;
+  /** Web only, like the next two for the computer the server runs on. */
+  getWifiStatus?(): Promise<WifiStatus>;
+  setWifiAccess?(isOn: boolean): Promise<WifiStatus>;
+  removeWifiDevice?(id: string): Promise<WifiStatus>;
   /** GitHub Pages build only — whether the Reaper server on this computer answers. */
   checkServer?(): Promise<boolean>;
   /**

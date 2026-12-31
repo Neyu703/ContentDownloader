@@ -7,7 +7,7 @@ import { displayTitle } from "../lib/title";
 import { autoSaveSetting } from "./autoSavePreference";
 import { notifyEnded, requestFinishedNotifications } from "./finishedNotification";
 import { forgetJob, loadJob, loadJobs, storeJob } from "./jobStore.web";
-import type { Downloader, DownloadRequest, JobPhase, JobState, PlaylistInfo, PreviewPatch, SetupState, VideoInfo } from "./types";
+import type { Downloader, DownloadRequest, JobPhase, JobState, PlaylistInfo, PreviewPatch, ServerAccess, SetupState, VideoInfo, WifiStatus } from "./types";
 
 // In dev (`expo start --web`) the API runs as a separate process on its own port. In a production
 // export, the same Node process that serves this bundle also serves the API, so relative paths
@@ -64,19 +64,25 @@ const listeners = new Set<(jobs: JobState[], setup: SetupState) => void>();
 
 // The web build talks to the local Express server; without a bounded timeout a dropped connection
 // leaves fetch() hanging forever instead of failing (see contentdownloader-dev-server-networking memory).
-async function isServerReachable(): Promise<boolean> {
+async function askForAccess(): Promise<ServerAccess | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PING_TIMEOUT_MS);
   try {
     const res = await fetch(`${SERVER_URL}/api/ping`, { signal: controller.signal });
-    if (!res.ok) return false;
+    if (!res.ok) return null;
     const data = await res.json();
-    return data?.service === "content-downloader-server";
+    if (data?.service !== "content-downloader-server") return null;
+    // Servers before 1.18 don't say, and can't be opened for other devices.
+    return data.access ?? "unmanaged";
   } catch {
-    return false;
+    return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function isServerReachable(): Promise<boolean> {
+  return (await askForAccess()) !== null;
 }
 
 // Read once, so that a request starts without waiting for the storage each time.
@@ -120,6 +126,10 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await serverFetch(path, init);
   if (!res.ok) throw new Error(await parseError(res));
   return res.json() as Promise<T>;
+}
+
+function postJson<T>(path: string, body: unknown): Promise<T> {
+  return fetchJson<T>(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 }
 
 const READY_SETUP: SetupState = { phase: "ready", message: "" };
@@ -275,11 +285,7 @@ export const downloader: Downloader = {
       throw new Error(i18n.t("errors.serverUnreachable", { serverUrl: SERVER_URL }));
     }
 
-    const { jobId } = await fetchJson<{ jobId: string }>("/api/convert", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(request),
-    });
+    const { jobId } = await postJson<{ jobId: string }>("/api/convert", request);
     const now = Date.now();
     const job: JobState = {
       id: jobId,
@@ -317,11 +323,7 @@ export const downloader: Downloader = {
   },
 
   async importCookies(cookiesText: string) {
-    await fetchJson("/api/cookies", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cookies: cookiesText }),
-    });
+    await postJson("/api/cookies", { cookies: cookiesText });
   },
 
   async getCookiesStatus() {
@@ -350,6 +352,24 @@ export const downloader: Downloader = {
     } catch {
       return "unreachable";
     }
+  },
+
+  getServerAccess: askForAccess,
+
+  async pairDevice(code: string) {
+    await postJson("/api/pair", { code });
+  },
+
+  async getWifiStatus() {
+    return fetchJson<WifiStatus>("/api/wifi");
+  },
+
+  async setWifiAccess(isOn: boolean) {
+    return postJson<WifiStatus>("/api/wifi", { isOn });
+  },
+
+  async removeWifiDevice(id: string) {
+    return fetchJson<WifiStatus>(`/api/wifi/devices/${id}`, { method: "DELETE" });
   },
 
   async checkResult(job) {

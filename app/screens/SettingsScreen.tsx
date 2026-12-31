@@ -10,6 +10,8 @@ import { CookieImportModal } from "../components/CookieImportModal";
 import { Icon } from "../components/Icon";
 import { Notice } from "../components/Notice";
 import { ServerKeyModal } from "../components/ServerKeyModal";
+import { WifiAccessModal } from "../components/WifiAccessModal";
+import { useServerAccess } from "../hooks/useServerAccess";
 import { downloader } from "../downloader";
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import { useBackup } from "../hooks/useBackup";
@@ -67,6 +69,10 @@ export function SettingsScreen() {
   const [languageSetting, setLanguageSetting] = useState<LanguageSetting>("system");
   const [isChangelogVisible, setIsChangelogVisible] = useState(false);
   const [isCookieImportVisible, setIsCookieImportVisible] = useState(false);
+  const access = useServerAccess();
+  // Another device in the home network: it downloads, the computer with the server is managed there.
+  const isPairedDevice = access === "paired" || access === "pairingRequired";
+  const [isWifiVisible, setIsWifiVisible] = useState(false);
   const [isServerKeyVisible, setIsServerKeyVisible] = useState(false);
   const [downloadsFolderName, setDownloadsFolderName] = useState<string | null>(null);
   const [isPickingFolder, setIsPickingFolder] = useState(false);
@@ -179,14 +185,19 @@ export function SettingsScreen() {
           />
         )}
         {downloadsFolderName && <SettingsRow label={translate("settings.resetFolderButton")} onPress={handleResetDownloadsFolder} />}
-        <SettingsRow
-          label={translate("settings.cookieImportButton")}
-          icon="key"
-          iconColor={TILE.brown}
-          trailing="page"
-          onPress={() => setIsCookieImportVisible(true)}
-        />
-        {downloader.setServerKey && (
+        {!isPairedDevice && (
+          <SettingsRow
+            label={translate("settings.cookieImportButton")}
+            icon="key"
+            iconColor={TILE.brown}
+            trailing="page"
+            onPress={() => setIsCookieImportVisible(true)}
+          />
+        )}
+        {access === "local" && (
+          <SettingsRow label={translate("wifi.title")} icon="wifi" iconColor={TILE.teal} trailing="page" onPress={() => setIsWifiVisible(true)} />
+        )}
+        {downloader.setServerKey && !isPairedDevice && (
           <SettingsRow
             label={translate("settings.serverKeyButton")}
             icon="lock-closed"
@@ -255,6 +266,7 @@ export function SettingsScreen() {
       <BackupImportSheet backup={backup.picked} onClose={backup.dismissPicked} onImport={backup.importBackup} />
       <ChangelogModal visible={isChangelogVisible} onClose={() => setIsChangelogVisible(false)} />
       <CookieImportModal visible={isCookieImportVisible} onClose={() => setIsCookieImportVisible(false)} />
+      <WifiAccessModal visible={isWifiVisible} onClose={() => setIsWifiVisible(false)} />
       <ServerKeyModal visible={isServerKeyVisible} onClose={() => setIsServerKeyVisible(false)} />
     </View>
   );

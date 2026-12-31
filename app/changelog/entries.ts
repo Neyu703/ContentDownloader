@@ -9,6 +9,20 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.18.0",
+    date: "2026-12-31",
+    notes: {
+      de: [
+        "Web: Öffne Reaper auch am Handy oder Tablet im eigenen WLAN. Du schaltest das in den Einstellungen am Computer ein und scannst dort den QR-Code. Ohne Code kommt kein Gerät hinein, und jedes verbundene kannst du wieder entfernen.",
+        "Web: Von Haus aus ist der Server nur noch auf dem Computer selbst erreichbar.",
+      ],
+      en: [
+        "Web: open Reaper on a phone or tablet in your own Wi-Fi too. You switch it on in the settings on the computer and scan the QR code there. No device gets in without a code, and you can remove every connected one.",
+        "Web: by default the server can now only be reached on the computer itself.",
+      ],
+    },
+  },
+  {
     version: "1.17.0",
     date: "2026-12-31",
     notes: {

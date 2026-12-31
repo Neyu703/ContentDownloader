@@ -11,6 +11,7 @@ import { makeCookieImportStyles } from "./cookieImport";
 import { makeBackgroundStyles } from "./background";
 import { makeSettingsStyles } from "./settings";
 import { makeHistoryStyles } from "./history";
+import { makeWifiStyles } from "./wifi";
 
 export function makeStyles(
   colors: ThemeColors,
@@ -30,5 +31,6 @@ export function makeStyles(
     ...makeBackgroundStyles(colors),
     ...makeSettingsStyles(colors, isBackgroundActive),
     ...makeHistoryStyles(colors),
+    ...makeWifiStyles(colors),
   });
 }

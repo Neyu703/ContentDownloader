@@ -905,3 +905,31 @@ describe("saveThumbnail", () => {
     await expect(freshDownloader().saveThumbnail(video)).rejects.toThrow("Vorschaubild");
   });
 });
+
+describe("access from the home network", () => {
+  it.each([
+    [{ service: "content-downloader-server", access: "paired" }, "paired"],
+    [{ service: "content-downloader-server" }, "unmanaged"],
+    [{ service: "something-else" }, null],
+  ])("reads what this browser may do from %j", async (answer, access) => {
+    jest.mocked(fetch).mockResolvedValueOnce(jsonResponse(answer));
+    await expect(freshDownloader().getServerAccess!()).resolves.toBe(access);
+  });
+
+  it("passes the code, the switch and a removal on to the server", async () => {
+    const status = { isOn: true };
+    jest.mocked(fetch).mockResolvedValue(jsonResponse(status));
+    const downloader = freshDownloader();
+    await expect(downloader.pairDevice!("ABCD")).resolves.toBeUndefined();
+    await expect(downloader.getWifiStatus!()).resolves.toEqual(status);
+    await expect(downloader.setWifiAccess!(true)).resolves.toEqual(status);
+    await expect(downloader.removeWifiDevice!("1")).resolves.toEqual(status);
+    const calls = jest.mocked(fetch).mock.calls.map(([url, init]) => [String(url).replace(/^.*\/api/, ""), init?.method, init?.body]);
+    expect(calls).toEqual([
+      ["/pair", "POST", '{"code":"ABCD"}'],
+      ["/wifi", undefined, undefined],
+      ["/wifi", "POST", '{"isOn":true}'],
+      ["/wifi/devices/1", "DELETE", undefined],
+    ]);
+  });
+});

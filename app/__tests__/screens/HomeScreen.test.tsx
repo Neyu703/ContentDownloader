@@ -1399,6 +1399,12 @@ describe("retry", () => {
 });
 
 describe("setup phase messages", () => {
+  it("asks for the code on a new device in the home network", async () => {
+    mockDownloader = makeDownloader({ getServerAccess: jest.fn().mockResolvedValue("pairingRequired"), pairDevice: jest.fn() });
+    await render(<HomeScreen />);
+    expect(await screen.findByText("Gerät verbinden")).toBeTruthy();
+  });
+
   it("offers another try after a failed setup", async () => {
     const retrySetup = jest.fn().mockResolvedValue(undefined);
     mockDownloader = makeDownloader({ retrySetup });
