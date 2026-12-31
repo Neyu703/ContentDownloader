@@ -6,7 +6,7 @@ execSync("expo export -p web --output-dir dist-pages --clear", {
   stdio: "inherit",
   env: {
     ...process.env,
-    EXPO_BASE_URL: "/ContentDownloader/app",
+    EXPO_BASE_URL: "/Reaper/app",
     EXPO_PUBLIC_SERVER_URL: "http://localhost:3001",
   },
 });

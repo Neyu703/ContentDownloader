@@ -1,6 +1,6 @@
 ---
 name: run-web
-description: Build, run, and drive the ContentDownloader web app (Expo web UI + Express API server). Use when asked to start the web app, launch the server, take a screenshot of the UI, or verify a YouTube-download flow end-to-end.
+description: Build, run, and drive the Reaper web app (Expo web UI + Express API server). Use when asked to start the web app, launch the server, take a screenshot of the UI, or verify a YouTube-download flow end-to-end.
 ---
 
 Two-process pnpm monorepo: `server/` (Express API, port 3001, shells out to

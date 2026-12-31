@@ -6,7 +6,7 @@ const PORT = 4321;
 const ROOT = __dirname;
 
 const services = {
-  server: { label: "content-downloader-server (Port 3001)", args: ["--filter", "app", "run", "server:dev"], child: null, probePort: 3001 },
+  server: { label: "reaper-server (Port 3001)", args: ["--filter", "app", "run", "server:dev"], child: null, probePort: 3001 },
   app: { label: "Expo App (Port 8081)", args: ["--filter", "app", "web"], child: null, probePort: 8081 },
 };
 
@@ -71,7 +71,7 @@ const PAGE = `<!doctype html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>Content Downloader Control Panel</title>
+<title>Reaper Control Panel</title>
 <style>
   :root { color-scheme: light dark; }
   body { font-family: system-ui, sans-serif; background: #f5f5f7; color: #1a1a1a; margin: 0; padding: 2.5rem 1.5rem; }
@@ -90,7 +90,7 @@ const PAGE = `<!doctype html>
 </style>
 </head>
 <body>
-<h1>Content Downloader &mdash; Server Control</h1>
+<h1>Reaper &mdash; Server Control</h1>
 <div id="list"></div>
 <script>
 async function refresh() {

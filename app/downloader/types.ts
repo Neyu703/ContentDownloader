@@ -105,7 +105,7 @@ export interface Downloader {
   getServerKey?(): Promise<string>;
   /** Web only — saves the key ("" removes it) and reports what the server says to it. */
   setServerKey?(key: string): Promise<ServerKeyResult>;
-  /** GitHub Pages build only — whether the ContentDownloader server on this computer answers. */
+  /** GitHub Pages build only — whether the Reaper server on this computer answers. */
   checkServer?(): Promise<boolean>;
   /**
    * Web only — whether a finished job's file can still be downloaded. Resolves to false (and turns

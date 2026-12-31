@@ -1,11 +1,11 @@
 ---
 name: ship-feature
-description: Full release pipeline for ContentDownloader — clean up the changes since the last release, run an agent-based review and fix findings, build a release APK for one last local test, then on explicit confirmation push to `develop` and cut a GitHub release. Works directly on `develop`, no feature branches or PRs. Triggered by "ship it", "feature fertig machen", "release vorbereiten", "ship-feature".
+description: Full release pipeline for Reaper — clean up the changes since the last release, run an agent-based review and fix findings, build a release APK for one last local test, then on explicit confirmation push to `develop` and cut a GitHub release. Works directly on `develop`, no feature branches or PRs. Triggered by "ship it", "feature fertig machen", "release vorbereiten", "ship-feature".
 ---
 
 # Ship Feature
 
-Takes ContentDownloader's current unreleased work on `develop` from "code changed" to "released",
+Takes Reaper's current unreleased work on `develop` from "code changed" to "released",
 through review and one last local test. Claude and the user work together directly on `develop` —
 no feature branches, no PRs. Chains existing skills/tools instead of reimplementing them.
 
@@ -124,6 +124,6 @@ running in CI.
 - Reuse the skills that already exist for each piece ([[simplify]], [[principles]],
   [[standards-spec-review]], [[hide-claude]], [[smart-commit]], [[build-apk]]) instead of
   reimplementing their logic inline here.
-- Follow every existing ContentDownloader-project convention found in memory (version-bump-both-
+- Follow every existing Reaper-project convention found in memory (version-bump-both-
   files, Drive delivery naming, `--author` flag) rather than improvising a new one — this skill is
   glue, not a new source of truth.

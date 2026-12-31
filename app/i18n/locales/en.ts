@@ -40,7 +40,7 @@ export const en: typeof de = {
     logPrepareFailed: "Couldn't prepare the log.",
     debugLogSend: "Send debug log",
     debugLogPreparing: "Preparing log…",
-    debugLogSubject: "Content Downloader – Debug Log",
+    debugLogSubject: "Reaper – Debug Log",
     debugLogBody: "Log attached.",
     clearFinished: "Clear finished",
     groupProgress: "{{title}} — {{done}}/{{total}} done",
@@ -48,7 +48,7 @@ export const en: typeof de = {
   },
   serverNotice: {
     title: "Server not reachable",
-    body: "Downloads run through the ContentDownloader server on this computer. Start it, then check again. If your browser asks whether this site may access apps on your device, allow it. Safari blocks this connection.",
+    body: "Downloads run through the Reaper server on this computer. Start it, then check again. If your browser asks whether this site may access apps on your device, allow it. Safari blocks this connection.",
     checkAgain: "Check again",
     checking: "Checking…",
     howTo: "How to start the server",

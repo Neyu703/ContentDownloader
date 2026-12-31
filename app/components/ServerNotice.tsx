@@ -4,8 +4,8 @@ import { useTranslation } from "react-i18next";
 import { withFeedback } from "../styles/interactive";
 import { useStyles } from "../styles/useStyles";
 
-const SERVER_HELP_URL = "https://github.com/Neyu703/ContentDownloader#use-it-in-the-browser";
-const APK_URL = "https://github.com/Neyu703/ContentDownloader/releases/latest";
+const SERVER_HELP_URL = "https://github.com/Neyu703/Reaper#use-it-in-the-browser";
+const APK_URL = "https://github.com/Neyu703/Reaper/releases/latest";
 
 /** Tells the user to start the local server while it doesn't answer; renders no text otherwise. */
 export function ServerNotice({ checkServer }: { checkServer: () => Promise<boolean> }) {
