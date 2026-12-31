@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { useStoredSetting } from "../lib/restoredSettings";
 import {
   loadBackgroundSetting,
   saveBackgroundSetting,
@@ -27,9 +28,7 @@ const BackgroundContext = createContext<BackgroundContextValue>(defaultBackgroun
 export function BackgroundProvider({ children }: { children: ReactNode }) {
   const [setting, setSettingState] = useState<BackgroundSetting>({ backgroundId: NONE_BACKGROUND_ID, params: {} });
 
-  useEffect(() => {
-    loadBackgroundSetting().then(setSettingState);
-  }, []);
+  useStoredSetting(loadBackgroundSetting, setSettingState);
 
   function setBackground(backgroundId: string, params: Record<string, unknown>): void {
     setSettingState({ backgroundId, params });

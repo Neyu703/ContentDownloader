@@ -3,12 +3,17 @@ import { BackHandler, Platform } from "react-native";
 import { NavigationContext } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import * as DocumentPicker from "expo-document-picker";
+import { saveTextFile } from "../../lib/saveTextFile";
 import { SettingsScreen } from "../../screens/SettingsScreen";
 import i18n, { initI18n } from "../../i18n";
 import { BackgroundProvider } from "../../backgrounds/BackgroundContext";
 import { ThemeProvider } from "../../theme/ThemeContext";
 
 initI18n("de");
+
+jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
+jest.mock("../../lib/saveTextFile", () => ({ saveTextFile: jest.fn() }));
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock")
@@ -333,5 +338,26 @@ describe("SettingsScreen server key", () => {
 
     await fireEvent.press(screen.getByLabelText("Schließen"));
     await waitFor(() => expect(screen.queryByText("Kein Schlüssel gespeichert.")).toBeNull());
+  });
+});
+
+describe("SettingsScreen backup", () => {
+  const pick = jest.mocked(DocumentPicker.getDocumentAsync);
+
+  it("exports and says when that fails", async () => {
+    jest.mocked(saveTextFile).mockRejectedValueOnce(new Error("no share sheet"));
+    await renderSettings();
+    await fireEvent.press(screen.getByText("Exportieren"));
+    expect(await screen.findByText("Export fehlgeschlagen.")).toBeTruthy();
+  });
+
+  it("shows restored settings right away", async () => {
+    pick.mockResolvedValue({ canceled: false, assets: [{ uri: "file:///x.json" }] } as never);
+    const text = JSON.stringify({ app: "reaper", version: 2, entries: [], settings: { palette: "nord", language: "en" } });
+    global.fetch = jest.fn().mockResolvedValue({ text: async () => text }) as never;
+    await renderSettings();
+    await fireEvent.press(screen.getByText("Importieren"));
+    expect(await screen.findByText("Nord")).toBeTruthy();
+    expect(await screen.findByText("English")).toBeTruthy();
   });
 });

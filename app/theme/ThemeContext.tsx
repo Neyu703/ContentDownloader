@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { StatusBar, useColorScheme, type ColorSchemeName } from "react-native";
+import { useStoredSetting } from "../lib/restoredSettings";
 import { darkColors, type ThemeColors } from "./colors";
 import { DEFAULT_PALETTE_ID, findPalette, paletteColors, type Palette } from "./palettes";
 import { loadPaletteId, loadThemeSetting, savePaletteId, saveThemeSetting, type ThemeSetting } from "./themePreference";
@@ -41,10 +42,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [themeSetting, setThemeSettingState] = useState<ThemeSetting>("system");
   const [paletteId, setPaletteIdState] = useState(DEFAULT_PALETTE_ID);
 
-  useEffect(() => {
-    loadThemeSetting().then(setThemeSettingState);
-    loadPaletteId().then(setPaletteIdState);
-  }, []);
+  useStoredSetting(loadThemeSetting, setThemeSettingState);
+  useStoredSetting(loadPaletteId, setPaletteIdState);
 
   const scheme = resolveScheme(themeSetting, systemScheme);
   const value = useMemo(() => {

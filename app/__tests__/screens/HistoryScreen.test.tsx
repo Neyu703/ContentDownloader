@@ -1,13 +1,13 @@
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { NavigationContainer } from "@react-navigation/native";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { Text } from "react-native";
+import { BackHandler, Platform, Text } from "react-native";
 import { downloader } from "../../downloader";
 import { initI18n } from "../../i18n";
 import * as DocumentPicker from "expo-document-picker";
 import { saveTextFile } from "../../lib/saveTextFile";
-import { serialiseHistory } from "../../lib/historyTransfer";
-import { appendHistoryEntries, loadHistory, removeHistoryEntries, setHistoryEntryPinned, type HistoryEntry } from "../../lib/downloadHistory";
+import { serialiseBackup } from "../../lib/backup";
+import { appendHistoryEntries, loadHistory, removeHistoryEntries, setHistoryEntriesPinned, type HistoryEntry } from "../../lib/downloadHistory";
 import type { RootTabParamList } from "../../navigation/types";
 import { HistoryScreen } from "../../screens/HistoryScreen";
 
@@ -21,12 +21,14 @@ jest.mock("../../lib/downloadHistory", () => ({
   loadHistory: jest.fn(),
   removeHistoryEntries: jest.fn().mockResolvedValue(undefined),
   appendHistoryEntries: jest.fn().mockResolvedValue(1),
-  setHistoryEntryPinned: jest.fn().mockResolvedValue(undefined),
+  setHistoryEntriesPinned: jest.fn().mockResolvedValue(undefined),
   isHistoryEntry: jest.fn(() => true),
 }));
 jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
 jest.mock("../../lib/saveTextFile", () => ({ saveTextFile: jest.fn() }));
-jest.mock("../../downloader", () => ({ downloader: { enqueue: jest.fn() } }));
+jest.mock("../../downloader", () => ({
+  downloader: { enqueue: jest.fn(), getAutoSave: jest.fn().mockResolvedValue(false), setAutoSave: jest.fn().mockResolvedValue(undefined) },
+}));
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
 
@@ -216,7 +218,7 @@ describe("HistoryScreen", () => {
 
       await pressInMenu("Verlauf leeren");
 
-      expect(removeHistoryEntries).toHaveBeenCalledWith(["b", "a"]);
+      expect(removeHistoryEntries).toHaveBeenCalledWith(["a", "b"]);
       await waitFor(() => expect(screen.getByText("Noch kein Verlauf")).toBeTruthy());
       expect(screen.getByText("2 Einträge entfernt")).toBeTruthy();
     });
@@ -300,12 +302,156 @@ describe("favourites", () => {
     await renderHistoryScreen();
     await waitFor(() => expect(screen.getByLabelText(button)).toBeTruthy());
     await fireEvent.press(screen.getByLabelText(button));
-    expect(setHistoryEntryPinned).toHaveBeenCalledWith("a", expected);
+    expect(setHistoryEntriesPinned).toHaveBeenCalledWith(["a"], expected);
   });
+});
+
+describe("filters", () => {
+  async function renderEntries() {
+    jest.mocked(loadHistory).mockResolvedValue([
+      makeEntry({ id: "a", title: "Song" }),
+      makeEntry({ id: "b", title: "Clip", format: "video", completedAt: 2000 }),
+      makeEntry({ id: "c", title: "Talk", url: "https://talks.test/1", completedAt: 3000 }),
+    ]);
+    await renderHistoryScreen();
+    await screen.findByText("Song");
+    await fireEvent.press(screen.getByLabelText("Sortieren und filtern"));
+  }
+  const titles = () => screen.getAllByLabelText(/erneut herunterladen/).map((node) => node.props.accessibilityLabel.split("“")[0].slice(1));
+
+  it("narrows by format and site, and each chip takes its filter away", async () => {
+    await renderEntries();
+    await fireEvent.press(screen.getByRole("radio", { name: "Audio" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "talks.test" }));
+    await fireEvent.press(screen.getByLabelText("Schließen"));
+    expect(titles()).toEqual(["Talk"]);
+
+    await fireEvent.press(screen.getByLabelText("Exportieren, importieren, leeren"));
+    expect(screen.queryByText("Verlauf leeren")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Schließen"));
+
+    await fireEvent.press(screen.getByLabelText("Filter „talks.test“ entfernen"));
+    expect(titles()).toEqual(["Talk", "Song"]);
+    await fireEvent.press(screen.getByLabelText("Filter „Audio“ entfernen"));
+    expect(titles()).toEqual(["Talk", "Clip", "Song"]);
+  });
+
+  it("sorts, and resets everything at once", async () => {
+    await renderEntries();
+    await fireEvent.press(screen.getByRole("radio", { name: "Titel" }));
+    expect(titles()).toEqual(["Clip", "Song", "Talk"]);
+    await fireEvent.press(screen.getByRole("radio", { name: "Video" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Alle" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "YouTube" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Alle Seiten" }));
+    await fireEvent.press(screen.getByText("Zurücksetzen"));
+    expect(titles()).toEqual(["Talk", "Clip", "Song"]);
+    expect(screen.queryByLabelText(/^Filter „/)).toBeNull();
+  });
+
+  it("offers to reset the filters when nothing is left", async () => {
+    await renderEntries();
+    await fireEvent.press(screen.getByRole("radio", { name: "Video" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "talks.test" }));
+    await fireEvent.press(screen.getByLabelText("Schließen"));
+    await waitFor(() => expect(screen.getAllByText("Zurücksetzen")).toHaveLength(1));
+    await fireEvent.press(screen.getByText("Zurücksetzen"));
+    expect(titles()).toHaveLength(3);
+  });
+});
+
+describe("selecting entries", () => {
+  const first = makeEntry({ id: "a", title: "First", completedAt: 2000 });
+  const second = makeEntry({ id: "b", title: "Second", completedAt: 1000, pinned: false });
+
+  async function select(entries = [first, second]) {
+    jest.mocked(loadHistory).mockResolvedValue(entries);
+    await renderHistoryScreen();
+    await fireEvent(await screen.findByLabelText("Mehr zu „First“"), "longPress");
+    expect(screen.getByText("1 ausgewählt")).toBeTruthy();
+  }
+
+  it("removes the selected ones and offers to undo it", async () => {
+    await select();
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Second" }));
+    expect(screen.getByText("2 ausgewählt")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("checkbox", { name: "First" }));
+    await fireEvent.press(screen.getByLabelText("Entfernen"));
+    expect(removeHistoryEntries).toHaveBeenCalledWith(["b"]);
+    expect(await screen.findByText("Rückgängig")).toBeTruthy();
+    expect(screen.getByText("Verlauf")).toBeTruthy();
+  });
+
+  it("pins all of them, or unpins them if all are pinned", async () => {
+    await select();
+    await fireEvent.press(screen.getByText("Alle"));
+    await fireEvent.press(screen.getByLabelText("Anheften"));
+    expect(setHistoryEntriesPinned).toHaveBeenLastCalledWith(["a", "b"], true);
+
+    jest.mocked(loadHistory).mockResolvedValue([{ ...first, pinned: true }]);
+    await fireEvent.press(screen.getByText("Home"));
+    await fireEvent.press(screen.getByText("History"));
+    await fireEvent(await screen.findByLabelText("„First“ nicht mehr anheften"), "press");
+    expect(setHistoryEntriesPinned).toHaveBeenLastCalledWith(["a"], false);
+    await fireEvent(screen.getByLabelText("Mehr zu „First“"), "longPress");
+    expect(screen.getByLabelText("Lösen")).toBeTruthy();
+  });
+
+  it("downloads all of them again, keeping those selected that did not start", async () => {
+    jest.mocked(downloader.enqueue).mockResolvedValueOnce("job").mockRejectedValueOnce(new Error("Server weg"));
+    await select();
+    await fireEvent.press(screen.getByText("Alle"));
+    await fireEvent.press(screen.getByLabelText("Erneut laden"));
+    expect(await screen.findByText("Server weg")).toBeTruthy();
+    expect(screen.getByText("1 ausgewählt")).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Second" })).toBeChecked();
+  });
+
+  it("starts from the menu or the sheet of an entry and ends without a change", async () => {
+    jest.mocked(loadHistory).mockResolvedValue([first, second]);
+    await renderHistoryScreen();
+    await screen.findByText("First");
+    await pressInMenu("Einträge auswählen");
+    expect(screen.getByText("0 ausgewählt")).toBeTruthy();
+    expect(screen.queryByLabelText("Entfernen")).toBeNull();
+    await fireEvent.press(screen.getByText("Alle"));
+    await fireEvent.press(screen.getByText("Keine"));
+    await fireEvent.press(screen.getByLabelText("Auswahl beenden"));
+    await waitFor(() => expect(screen.queryByText("Einträge auswählen")).toBeNull());
+
+    await fireEvent.press(screen.getByLabelText("Mehr zu „Second“"));
+    await fireEvent.press(screen.getByText("Auswählen"));
+    expect(screen.getByRole("checkbox", { name: "Second" })).toBeChecked();
+  });
+
+  it("ends with Android's back button", async () => {
+    Platform.OS = "android";
+    const listen = jest.spyOn(BackHandler, "addEventListener");
+    await select();
+    const onBack = listen.mock.calls.filter(([event]) => event === "hardwareBackPress").at(-1)![1];
+    await act(async () => void expect(onBack({} as never)).toBe(true));
+    expect(screen.queryByText("1 ausgewählt")).toBeNull();
+    Platform.OS = "ios";
+  });
+});
+
+it("goes to Home once another format of an entry is on its way", async () => {
+  jest.mocked(loadHistory).mockResolvedValue([makeEntry()]);
+  await renderHistoryScreen();
+  await fireEvent.press(await screen.findByLabelText("Mehr zu „First“"));
+  await fireEvent.press(screen.getByText("In anderem Format laden"));
+  await fireEvent.press(screen.getByText("Opus"));
+  expect(await screen.findByText("Home Screen Placeholder")).toBeTruthy();
+  await fireEvent.press(screen.getByText("History"));
+  await fireEvent.press(await screen.findByLabelText("Mehr zu „First“"));
+  await fireEvent.press(screen.getAllByLabelText("Schließen").at(-1)!);
 });
 
 describe("export and import", () => {
   const pick = jest.mocked(DocumentPicker.getDocumentAsync);
+  // Restoring settings also reads the language again, which is the device's if none is stored.
+  beforeEach(() => void initI18n("de"));
+  const historyOnly = JSON.stringify({ app: "reaper", version: 1, entries: [makeEntry()] });
   function pickText(read: () => Promise<string>) {
     pick.mockResolvedValue({ canceled: false, assets: [{ uri: "file:///x.json" }] } as never);
     global.fetch = jest.fn().mockResolvedValue({ text: read }) as never;
@@ -317,10 +463,12 @@ describe("export and import", () => {
     await screen.findByText(entries.length > 0 ? "First" : "Importieren");
   }
 
-  it("exports the history without the local result paths", async () => {
+  it("exports history and settings", async () => {
     await renderWithEntries([makeEntry()]);
     await pressInMenu("Exportieren");
-    expect(saveTextFile).toHaveBeenCalledWith("reaper-history.json", serialiseHistory([makeEntry()]));
+    await waitFor(() =>
+      expect(saveTextFile).toHaveBeenCalledWith("reaper-backup.json", serialiseBackup({ entries: [makeEntry()], settings: {}, autoSave: false }))
+    );
   });
 
   it("says when the export fails", async () => {
@@ -333,8 +481,8 @@ describe("export and import", () => {
   it.each([
     [2, "2 Einträge importiert."],
     [0, "Die Datei enthält keine neuen Einträge."],
-  ])("imports into an empty history (%s new)", async (added, message) => {
-    pickText(async () => serialiseHistory([makeEntry()]));
+  ])("imports an older export into an empty history (%s new)", async (added, message) => {
+    pickText(async () => historyOnly);
     jest.mocked(appendHistoryEntries).mockResolvedValueOnce(added);
     await renderWithEntries([]);
     expect(screen.queryByText("Exportieren")).toBeNull();
@@ -344,22 +492,45 @@ describe("export and import", () => {
   });
 
   it.each([
+    ["Verlauf und Einstellungen", "1 Eintrag importiert. Einstellungen übernommen.", true],
+    ["Nur den Verlauf", "1 Eintrag importiert.", false],
+    ["Nur die Einstellungen", "Einstellungen übernommen.", true],
+  ])("asks what to take from a full backup: %s", async (choice, message, takesSettings) => {
+    pickText(async () => serialiseBackup({ entries: [makeEntry()], settings: { palette: "nord" }, autoSave: true }));
+    await renderWithEntries([makeEntry()]);
+    await pressInMenu("Importieren");
+    await fireEvent.press(await screen.findByText(choice));
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(jest.mocked(downloader.setAutoSave).mock.calls).toEqual(takesSettings ? [[true]] : []);
+  });
+
+  it("takes a backup without history right away", async () => {
+    pickText(async () => serialiseBackup({ entries: [], settings: { palette: "nord" }, autoSave: null }));
+    await renderWithEntries([]);
+    await fireEvent.press(screen.getByText("Importieren"));
+    expect(await screen.findByText("Einstellungen übernommen.")).toBeTruthy();
+    expect(downloader.setAutoSave).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing when the question is closed", async () => {
+    pickText(async () => serialiseBackup({ entries: [makeEntry()], settings: {}, autoSave: true }));
+    await renderWithEntries([]);
+    await fireEvent.press(screen.getByText("Importieren"));
+    await screen.findByText("Nur den Verlauf");
+    await fireEvent.press(screen.getByLabelText("Schließen"));
+    await waitFor(() => expect(screen.queryByText("Nur den Verlauf")).toBeNull());
+    expect(appendHistoryEntries).not.toHaveBeenCalled();
+  });
+
+  it.each([
     ["a foreign file", async () => "{}"],
     ["an unreadable file", () => Promise.reject(new Error("gone"))],
   ])("rejects %s", async (_name, read) => {
     pickText(read);
     await renderWithEntries([]);
     await fireEvent.press(screen.getByText("Importieren"));
-    await waitFor(() => expect(screen.getByText("Das ist kein Verlauf-Export von Reaper.")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Das ist keine Sicherung von Reaper.")).toBeTruthy());
     expect(appendHistoryEntries).not.toHaveBeenCalled();
-  });
-
-  it("imports from the menu of a history that already has entries", async () => {
-    pickText(async () => serialiseHistory([makeEntry()]));
-    jest.mocked(appendHistoryEntries).mockResolvedValueOnce(1);
-    await renderWithEntries([makeEntry()]);
-    await pressInMenu("Importieren");
-    expect(await screen.findByText("1 Eintrag importiert.")).toBeTruthy();
   });
 
   it("does nothing when no file is picked", async () => {

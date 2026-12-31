@@ -8,6 +8,8 @@ import { HistoryEntryCard } from "./HistoryEntryCard";
 export type HistoryRowActions = {
   onRedownload: (entry: HistoryEntry) => void;
   onTogglePin: (entry: HistoryEntry) => void;
+  onOpenActions: (entry: HistoryEntry) => void;
+  onSelect: (entry: HistoryEntry) => void;
   /** The user wants it gone: the row starts folding up. */
   onRemove: (entry: HistoryEntry) => void;
   /** The row has folded up. */
@@ -23,6 +25,7 @@ export const HistoryRow = memo(function HistoryRow({
   isRestored,
   isSubmitting,
   isLocked,
+  selection,
   actions,
 }: {
   entry: HistoryEntry;
@@ -33,6 +36,7 @@ export const HistoryRow = memo(function HistoryRow({
   isRestored: boolean;
   isSubmitting: boolean;
   isLocked: boolean;
+  selection?: "selected" | "unselected";
   /** Has to stay the same object between renders. */
   actions: HistoryRowActions;
 }) {
@@ -45,9 +49,12 @@ export const HistoryRow = memo(function HistoryRow({
           entry={entry}
           isSubmitting={isSubmitting}
           isLocked={isLocked}
+          selection={selection}
           onRedownload={() => actions.onRedownload(entry)}
           onTogglePin={() => actions.onTogglePin(entry)}
           onRemove={() => actions.onRemove(entry)}
+          onOpenActions={() => actions.onOpenActions(entry)}
+          onSelect={() => actions.onSelect(entry)}
         />
       </View>
     </Reveal>

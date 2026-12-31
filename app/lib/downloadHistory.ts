@@ -102,11 +102,12 @@ function capped(entries: HistoryEntry[]): HistoryEntry[] {
   return entries.filter((entry) => entry.pinned || excess-- <= 0);
 }
 
-/** Pins or unpins one entry; unknown ids are left alone. */
-export function setHistoryEntryPinned(id: string, pinned: boolean): Promise<void> {
+/** Pins or unpins entries; unknown ids are left alone. */
+export function setHistoryEntriesPinned(ids: string[], pinned: boolean): Promise<void> {
+  const idsToChange = new Set(ids);
   return serialised(async () => {
     const current = await historySetting.load();
-    await historySetting.save(current.map((entry) => (entry.id === id ? { ...entry, pinned } : entry)));
+    await historySetting.save(current.map((entry) => (idsToChange.has(entry.id) ? { ...entry, pinned } : entry)));
   });
 }
 

@@ -1,17 +1,21 @@
-import { useContext, useEffect, useRef, useState, type ReactElement } from "react";
-import { BackHandler, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
-import { NavigationContext } from "@react-navigation/native";
+import { useEffect, useRef, useState, type ReactElement } from "react";
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Constants from "expo-constants";
 import { useTranslation } from "react-i18next";
 import { useBackground } from "../backgrounds/BackgroundContext";
 import { backgroundRegistry } from "../backgrounds/registry";
+import { BackupImportSheet } from "../components/BackupImportSheet";
 import { ChangelogModal } from "../components/ChangelogModal";
 import { CookieImportModal } from "../components/CookieImportModal";
 import { Icon } from "../components/Icon";
+import { Notice } from "../components/Notice";
 import { ServerKeyModal } from "../components/ServerKeyModal";
 import { downloader } from "../downloader";
+import { useAndroidBack } from "../hooks/useAndroidBack";
+import { useBackup } from "../hooks/useBackup";
 import i18n from "../i18n";
 import { loadLanguageSetting, resolveLanguage, saveLanguageSetting, type LanguageSetting } from "../i18n/languagePreference";
+import { useStoredSetting } from "../lib/restoredSettings";
 import { Enter } from "../motion/Enter";
 import { BackgroundPage } from "../settings/BackgroundPage";
 import { DisplayPage } from "../settings/DisplayPage";
@@ -58,7 +62,6 @@ export function SettingsScreen() {
   const { t: translate } = useTranslation();
   const languageNames = useLanguageNames();
   const isTwoPane = useWindowDimensions().width >= TWO_PANE_MIN_WIDTH;
-  const navigation = useContext(NavigationContext);
   const [openPage, setOpenPage] = useState<PageId | null>(null);
   const [languageSetting, setLanguageSetting] = useState<LanguageSetting>("system");
   const [isChangelogVisible, setIsChangelogVisible] = useState(false);
@@ -77,25 +80,15 @@ export function SettingsScreen() {
   if (isPageOnly) hasLeftList.current = true;
   const hasWindow = page === "background" && isBackgroundActive;
 
-  useEffect(() => {
-    loadLanguageSetting().then(setLanguageSetting);
-  }, []);
+  useStoredSetting(loadLanguageSetting, setLanguageSetting);
+  useStoredSetting(downloader.getAutoSave, setIsAutoSaveOn);
 
   useEffect(() => {
     downloader.getDownloadsFolderName?.().then(setDownloadsFolderName);
-    downloader.getAutoSave().then(setIsAutoSaveOn);
   }, []);
 
-  // Android's back button leaves the open page first, but only while this tab is the visible one.
-  useEffect(() => {
-    if (!isPageOnly || Platform.OS !== "android") return;
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (navigation && !navigation.isFocused()) return false;
-      setOpenPage(null);
-      return true;
-    });
-    return () => subscription.remove();
-  }, [isPageOnly, navigation]);
+  // Android's back button leaves the open page first.
+  useAndroidBack(isPageOnly, () => setOpenPage(null));
 
   async function handlePickDownloadsFolder() {
     setIsPickingFolder(true);
@@ -124,6 +117,8 @@ export function SettingsScreen() {
     await saveLanguageSetting(next);
     i18n.changeLanguage(resolveLanguage(next));
   }
+
+  const backup = useBackup();
 
   const chosenBackground = backgroundRegistry.find((entry) => entry.id === backgroundId);
 
@@ -200,6 +195,12 @@ export function SettingsScreen() {
         )}
       </SettingsGroup>
 
+      <SettingsGroup title={translate("backup.title")} footer={translate("backup.footer")}>
+        <SettingsRow label={translate("backup.export")} icon="share-outline" iconColor={TILE.blue} onPress={() => void backup.exportBackup()} />
+        <SettingsRow label={translate("backup.import")} icon="document-outline" iconColor={TILE.green} onPress={() => void backup.pickBackup()} />
+      </SettingsGroup>
+      {backup.message && <Notice kind={backup.message.isError ? "error" : "info"} text={backup.message.text} />}
+
       <SettingsGroup title={translate("settings.sectionAbout")} footer={translate("settings.legalNotice")}>
         <SettingsRow
           label={translate("settings.showChangelog")}
@@ -248,6 +249,7 @@ export function SettingsScreen() {
           </ScrollView>
         </Enter>
       )}
+      <BackupImportSheet backup={backup.picked} onClose={backup.dismissPicked} onImport={backup.importBackup} />
       <ChangelogModal visible={isChangelogVisible} onClose={() => setIsChangelogVisible(false)} />
       <CookieImportModal visible={isCookieImportVisible} onClose={() => setIsCookieImportVisible(false)} />
       <ServerKeyModal visible={isServerKeyVisible} onClose={() => setIsServerKeyVisible(false)} />

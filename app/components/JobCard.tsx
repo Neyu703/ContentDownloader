@@ -24,6 +24,7 @@ import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
 import { Button, IconButton } from "./Button";
 import { Icon } from "./Icon";
+import { MediaActionsSheet } from "./MediaActionsSheet";
 import { Notice } from "./Notice";
 import { ProgressBar } from "./ProgressBar";
 import { ThumbnailSaveButton } from "./ThumbnailSaveButton";
@@ -63,6 +64,7 @@ export function JobCard({
   // Collapsed by default — the always-visible core line below (speed/ETA, or the phase label as a
   // fallback) already gives a glance-worthy summary without the full metadata box.
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
   const chevronTurn = useRef(new Animated.Value(0)).current;
   // Only a download that finishes while it is on screen celebrates; the first state is just shown.
   const startPhase = useRef(job.phase).current;
@@ -178,11 +180,13 @@ export function JobCard({
           )}
           {hasPositiveDuration(job.duration) && <Text style={styles.jobMeta}>{formatDuration(job.duration)}</Text>}
         </View>
-        {!isFinished && (
-          <View style={styles.jobHeaderAction}>
+        <View style={styles.jobHeaderAction}>
+          {isFinished ? (
+            <IconButton icon="ellipsis-horizontal" label={actionLabel(translate("jobCard.more"))} onPress={() => setIsMoreOpen(true)} />
+          ) : (
             <IconButton icon="close" label={actionLabel(translate("jobCard.cancel"))} onPress={onCancel} />
-          </View>
-        )}
+          )}
+        </View>
       </View>
 
       {/* Both halves fold, so that the cards below glide along when a download ends. */}
@@ -296,6 +300,7 @@ export function JobCard({
           </View>
         </Reveal>
       </View>
+      <MediaActionsSheet item={isMoreOpen ? job : null} onClose={() => setIsMoreOpen(false)} />
     </View>
   );
 }

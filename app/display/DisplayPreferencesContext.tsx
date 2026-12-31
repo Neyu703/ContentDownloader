@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { useStoredSetting } from "../lib/restoredSettings";
 import {
   DEBUG_FIELD_IDS,
   DEFAULT_DISPLAY_PREFERENCES,
@@ -34,9 +35,7 @@ const DisplayPreferencesContext = createContext<DisplayPreferencesContextValue>(
 export function DisplayPreferencesProvider({ children }: { children: ReactNode }) {
   const [preferences, setPreferencesState] = useState<DisplayPreferences>(DEFAULT_DISPLAY_PREFERENCES);
 
-  useEffect(() => {
-    loadDisplayPreferences().then(setPreferencesState);
-  }, []);
+  useStoredSetting(loadDisplayPreferences, setPreferencesState);
 
   function persist(next: DisplayPreferences): void {
     setPreferencesState(next);
