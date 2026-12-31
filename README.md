@@ -15,8 +15,9 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Video preview (thumbnail, title, duration) before starting a download
 - Playlist links: pick which entries to download instead of just the first video
 - Paste multiple links at once (one per line) to queue them as separate jobs
+- In the web app, paste (Ctrl+V) or drop a link anywhere in the window
 - Live progress: percentage, downloaded/total size, speed, ETA; automatic retry on transient errors
-- Cancel a running job (yt-dlp is stopped and its partial files are removed), clear finished jobs; edit a finished download's title before saving or sharing
+- Cancel a running job (yt-dlp is stopped and its partial files are removed), clear finished jobs (with undo); edit a finished download's title before saving or sharing
 - At most two downloads run at once; the others wait in a queue
 - Web: a finished file can be downloaded again for six hours, until you remove the job
 - YouTube cookie import (paste, upload, or drag-and-drop a `cookies.txt`) for age-restricted or login-only videos

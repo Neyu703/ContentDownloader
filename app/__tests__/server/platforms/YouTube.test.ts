@@ -1,3 +1,4 @@
+import { YtDlpTimeoutError } from "../../../server/ytdlpProcess.js";
 import { EventEmitter } from "node:events";
 
 const mockLogWrite = jest.fn();
@@ -38,7 +39,8 @@ function mockNextSpawn(child: ReturnType<typeof createFakeChild>) {
 async function resolveSpawn(child: ReturnType<typeof createFakeChild>, stdout: string, code = 0) {
   if (stdout) child.stdout.emit("data", Buffer.from(stdout));
   child.emit("close", code);
-  await Promise.resolve();
+  // Enough turns for the caller to get past the lookup's time limit wrapper and start the next step.
+  for (let turn = 0; turn < 5; turn++) await Promise.resolve();
 }
 
 afterEach(() => {
@@ -117,5 +119,11 @@ describe("download", () => {
     expect(spawn).toHaveBeenCalledTimes(2); // info fetch + exactly one download attempt, no retry
     expect(fs.createWriteStream).toHaveBeenCalled(); // the log file is created up front
     expect(allLoggedContent()).toContain("Sign in to confirm you're not a bot");
+  });
+});
+
+describe("lookup time limit", () => {
+  it("has its own message instead of yt-dlp's raw output", () => {
+    expect(youtube().describeError(new YtDlpTimeoutError(1000))).toEqual({ key: "errors.lookupTimedOut" });
   });
 });

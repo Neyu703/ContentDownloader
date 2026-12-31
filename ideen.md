@@ -104,7 +104,7 @@ nach Aufwand sortiert, klein → groß.
   visuellen Statusänderung. **Aufwand: klein**.
 - [ ] **[3-4] Swipe-to-dismiss für einzelne Jobs** — statt nur "Fertige entfernen" für alle auf einmal, einen
   einzelnen fertigen Job per Swipe entfernen. **Aufwand: klein**.
-- [ ] **[3-5] Undo für "Fertige entfernen"** — kurzes Zeitfenster (z.B. 5s Snackbar), um versehentliches
+- [x] **[3-5] Undo für "Fertige entfernen"** — kurzes Zeitfenster (z.B. 5s Snackbar), um versehentliches
   Entfernen rückgängig zu machen. **Aufwand: klein**.
 - [x] **[3-6] Settings-Screen** — Standard-Format/-Qualität merken (aktuell immer "Audio/320" beim
   Neustart), Downloads-Ordner-Wahl (nativ), Theme. **Aufwand: klein–mittel**.
@@ -120,7 +120,7 @@ nach Aufwand sortiert, klein → groß.
 - [ ] **[3-8] Benachrichtigung bei Fertigstellung** — besonders relevant, wenn die App im Hintergrund
   läuft (Playlist-/lange Downloads). `expo-notifications` als neue Dependency.
   **Aufwand: mittel**.
-- [ ] **[3-9] Mehrsprachigkeit (i18n)** — UI-Texte sind aktuell hart auf Deutsch codiert
+- [x] **[3-9] Mehrsprachigkeit (i18n)** — UI-Texte sind aktuell hart auf Deutsch codiert
   (`"Herunterladen"`, `"Abgebrochen"` etc. direkt in `App.tsx`). Englisch als zweite Sprache
   wäre für eine App mit potenziell nicht-deutschsprachigen Nutzern sinnvoll.
   **Aufwand: mittel** (Text-Extraktion + Sprachumschalter).
@@ -213,7 +213,7 @@ Ideen, die gezielt diese drei Formfaktoren bedienen, statt generisch "responsive
   dimensioniert; auf einem 10"+-Tablet wirkt das oft klein. Relevant erst, falls beim Testen auf
   dem Tab S10 FE tatsächlich Probleme auffallen — nicht blind vergrößern.
   **Aufwand: klein, aber abhängig vom Test-Feedback**.
-- [ ] **[7-5] Globaler Tastatur-Shortcut (Desktop)** — z.B. `Strg+V` irgendwo im Fenster fügt automatisch in
+- [x] **[7-5] Globaler Tastatur-Shortcut (Desktop)** — z.B. `Strg+V` irgendwo im Fenster fügt automatisch in
   das URL-Feld ein, ohne erst hineinklicken zu müssen. **Aufwand: klein**.
 - [x] **[7-6] Breakpoint-Layout ab Tablet-Breite** — `useWindowDimensions()` (Expo/RN-Bordmittel) statt
   fixer `maxWidth: 480`: ab einer bestimmten Fensterbreite (z.B. >700px) URL-Eingabe/Format-Wahl
@@ -221,7 +221,7 @@ Ideen, die gezielt diese drei Formfaktoren bedienen, statt generisch "responsive
   Karte. Nutzt den Platz auf Tab S10 FE (Querformat) und Desktop sinnvoll, ohne das
   Handy-Layout anzufassen. **Aufwand: klein–mittel** (ein Breakpoint, bestehende Komponenten nur
   umsortiert).
-- [ ] **[7-7] Desktop: Drag & Drop eines Links** — einen Link (z.B. aus der Adressleiste) direkt auf das
+- [x] **[7-7] Desktop: Drag & Drop eines Links** — einen Link (z.B. aus der Adressleiste) direkt auf das
   Fenster ziehen können, statt zwingend copy-paste. Nur für den Web-Build relevant.
   **Aufwand: klein–mittel** (`onDrop`-Handler nur im Web-Zweig, ähnlich wie
   `downloader/index.web.ts` bereits plattformspezifisch ist).

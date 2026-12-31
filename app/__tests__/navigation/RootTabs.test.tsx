@@ -20,7 +20,6 @@ jest.mock("../../downloader", () => ({
     }),
     enqueue: jest.fn(),
     cancel: jest.fn(),
-    clearFinished: jest.fn(),
     getPlaylistInfo: jest.fn(),
   },
 }));

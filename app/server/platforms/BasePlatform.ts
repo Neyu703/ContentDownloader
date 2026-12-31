@@ -7,7 +7,7 @@ import { deleteDownloadFiles } from "../downloadFiles.js";
 import { DownloadLogger } from "../downloadLog.js";
 import { cachedInfo, hasCachedInfo } from "../infoCache.js";
 import { DOWNLOADS_DIR, getYtDlpVersion, isFfmpegAvailable } from "../environment.js";
-import { runYtDlp } from "../ytdlpProcess.js";
+import { runYtDlp, runYtDlpQuery, YtDlpTimeoutError } from "../ytdlpProcess.js";
 import { parseProgressLine, type ProgressUpdate } from "../progress.js";
 import { pickTitle } from "./titleQuality.js";
 import type { ConvertResult, MediaFormat, Platform, UserFacingError, VideoInfo } from "./Platform.js";
@@ -44,7 +44,7 @@ export abstract class BasePlatform implements Platform {
   async fetchInfo(): Promise<VideoInfo> {
     // Metadata only (no format URLs needed here), so skip the PO-token provider plugin — it checks
     // Node/Deno availability on every yt-dlp invocation, which alone costs ~7-10s.
-    const stdout = await runYtDlp(this.infoArgs());
+    const stdout = await runYtDlpQuery(this.infoArgs());
     const data = JSON.parse(stdout);
     return {
       title: pickTitle({
@@ -91,6 +91,7 @@ export abstract class BasePlatform implements Platform {
   }
 
   describeError(err: unknown, fallbackRaw?: string): UserFacingError {
+    if (err instanceof YtDlpTimeoutError) return { key: "errors.lookupTimedOut" };
     return { key: "errors.raw", params: { raw: errorMessage(err, fallbackRaw) } };
   }
 

@@ -51,7 +51,7 @@ describe("subscribe / notify", () => {
     const unsubscribe = downloader.subscribe(listener);
     listener.mockClear();
     unsubscribe();
-    downloader.clearFinished();
+    downloader.cancel("first");
     expect(listener).not.toHaveBeenCalled();
   });
 });
@@ -658,16 +658,6 @@ describe("telling the server to drop a job", () => {
     expect(deletedPaths()).toEqual(["/api/job/job-1"]);
   });
 
-  it("on clearFinished, for every finished job but no running one", async () => {
-    const downloader = freshDownloader();
-    await finishJob(downloader, "done-1");
-    await enqueueJob(downloader, "active");
-
-    downloader.clearFinished();
-
-    expect(deletedPaths()).toEqual(["/api/job/done-1"]);
-  });
-
   it("sends nothing for an id it doesn't know", () => {
     const downloader = freshDownloader();
 
@@ -782,38 +772,6 @@ describe("removeJob", () => {
     jest.mocked(fetch).mockClear();
     await jest.advanceTimersByTimeAsync(1200);
     expect(fetch).not.toHaveBeenCalled();
-  });
-});
-
-describe("clearFinished", () => {
-  it("removes only done/error/cancelled jobs, keeps active ones, notifies once", async () => {
-    const downloader = freshDownloader();
-    jest
-      .mocked(fetch)
-      .mockResolvedValueOnce(jsonResponse({ service: "content-downloader-server" }))
-      .mockResolvedValueOnce(jsonResponse({ jobId: "active" }))
-      .mockResolvedValueOnce(jsonResponse({ service: "content-downloader-server" }))
-      .mockResolvedValueOnce(jsonResponse({ jobId: "finished" }));
-    await downloader.enqueue({ url: "u1", format: "audio", quality: "320" });
-    await downloader.enqueue({ url: "u2", format: "audio", quality: "320" });
-
-    // Two pollers tick on the same 600ms interval; respond per job id rather than by call order.
-    jest.mocked(fetch).mockImplementation(async (input) => {
-      const url = String(input);
-      if (url.endsWith("/api/job/finished")) return jsonResponse({ stage: "error", error: "x" });
-      if (url.endsWith("/api/job/active")) return jsonResponse({ stage: "downloading", message: "…", progress: 1 });
-      throw new Error(`unexpected fetch: ${url}`);
-    });
-    await jest.advanceTimersByTimeAsync(600);
-
-    const listener = jest.fn();
-    downloader.subscribe(listener);
-    listener.mockClear();
-    downloader.clearFinished();
-
-    expect(listener).toHaveBeenCalledTimes(1);
-    const [jobsArg] = listener.mock.calls[0];
-    expect(jobsArg.map((j: { id: string }) => j.id)).toEqual(["active"]);
   });
 });
 

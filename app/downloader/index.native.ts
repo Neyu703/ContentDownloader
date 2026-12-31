@@ -113,11 +113,6 @@ export const downloader: Downloader = {
     Ytdlp.removeIfFinished(id).catch(() => {});
   },
 
-  clearFinished() {
-    // Same fire-and-forget reasoning as cancel() above.
-    Ytdlp.clearFinished().catch(() => {});
-  },
-
   async getDebugLogFileUri() {
     const path = await Ytdlp.getDebugLogFile();
     return toFileUri(path);

@@ -267,21 +267,6 @@ describe("removeJob", () => {
   });
 });
 
-describe("clearFinished", () => {
-  it("fires Ytdlp.clearFinished and returns immediately without throwing", () => {
-    const downloader = freshDownloader();
-    expect(() => downloader.clearFinished()).not.toThrow();
-    expect(mockYtdlp.clearFinished).toHaveBeenCalled();
-  });
-
-  it("swallows a rejection from Ytdlp.clearFinished", async () => {
-    mockYtdlp.clearFinished.mockRejectedValueOnce(new Error("nope"));
-    const downloader = freshDownloader();
-    expect(() => downloader.clearFinished()).not.toThrow();
-    await flushPromises();
-  });
-});
-
 describe("getDebugLogFileUri", () => {
   it("prefixes a bare path with file://", async () => {
     mockYtdlp.getDebugLogFile.mockResolvedValueOnce("/cache/log.txt");

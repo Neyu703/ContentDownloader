@@ -17,7 +17,7 @@ const DROP_ZONE_TEST_ID = "cookie-drop-zone";
 
 export function CookieImportModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const styles = useStyles();
-  const { t: translate } = useTranslation();
+  const { t: translate, i18n } = useTranslation();
   const [cookiesText, setCookiesText] = useState("");
   const [status, setStatus] = useState<CookiesStatus | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -189,7 +189,7 @@ export function CookieImportModal({ visible, onClose }: { visible: boolean; onCl
         <Text style={styles.searchMessage}>
           {status?.present
             ? translate("settings.cookieImportStatusPresent", {
-                date: status.updatedAt ? new Date(status.updatedAt).toLocaleString() : "",
+                date: status.updatedAt ? new Date(status.updatedAt).toLocaleString(i18n.language) : "",
               })
             : translate("settings.cookieImportStatusAbsent")}
         </Text>

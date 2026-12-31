@@ -74,7 +74,6 @@ export interface Downloader {
   cancel(id: string): void;
   /** Dismisses a single finished (done/error/cancelled) job, e.g. right before retrying it. No-op for an active job. */
   removeJob(id: string): void;
-  clearFinished(): void;
   /**
    * Native only — writes a rolling log of phase transitions and full stack traces to a cache
    * file for bug reports and returns its file:// URI.

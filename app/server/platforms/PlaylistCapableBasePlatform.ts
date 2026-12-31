@@ -1,4 +1,4 @@
-import { runYtDlp } from "../ytdlpProcess.js";
+import { runYtDlpQuery } from "../ytdlpProcess.js";
 import { cookiesArgs } from "../cookies.js";
 import { PLAYLIST_PAGE_SIZE } from "../environment.js";
 import { BasePlatform } from "./BasePlatform.js";
@@ -22,7 +22,7 @@ export abstract class PlaylistCapableBasePlatform extends BasePlatform implement
     // --flat-playlist skips per-video metadata fetches, so listing a page stays fast. Deliberately
     // no --no-playlist here — this is the one call that must resolve a playlist link into its
     // entries instead of rejecting it.
-    const stdout = await runYtDlp([
+    const stdout = await runYtDlpQuery([
       "--flat-playlist",
       "--dump-json",
       "--no-warnings",

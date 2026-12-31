@@ -14,6 +14,7 @@ import {
 import * as Clipboard from "expo-clipboard";
 import { useShareIntent } from "expo-share-intent";
 import * as Sharing from "expo-sharing";
+import { useIsFocused } from "@react-navigation/native";
 import { useTranslation } from "react-i18next";
 import { downloader } from "../downloader";
 import { loadFormatPreference, saveFormatPreference } from "../downloader/formatPreference";
@@ -27,9 +28,11 @@ import { Dropdown } from "../components/Dropdown";
 import { JobCard } from "../components/JobCard";
 import { PlaylistPickerModal } from "../components/PlaylistPickerModal";
 import { ServerNotice } from "../components/ServerNotice";
+import { UndoBar } from "../components/UndoBar";
 import { useDebugLog } from "../hooks/useDebugLog";
 import { usePreview } from "../hooks/usePreview";
 import { usePlaylistPicker, type SubmitFn } from "../hooks/usePlaylistPicker";
+import { useWebLinkIntake } from "../hooks/useWebLinkIntake";
 import { detectPlatformId, type PlatformId } from "../lib/platformDetection";
 import { SIZE_SCALE_FACTORS } from "../display/displayPreferences";
 import { useDisplayPreferences } from "../display/DisplayPreferencesContext";
@@ -123,6 +126,9 @@ export function HomeScreen() {
   const [format, setFormat] = useState<MediaFormat>("audio");
   const [quality, setQuality] = useState(DEFAULT_QUALITY.audio);
   const [jobs, setJobs] = useState<JobState[]>([]);
+  // Cleared jobs are only hidden, so that this can be undone; they are removed with the next download.
+  const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(new Set());
+  const urlInputRef = useRef<TextInput>(null);
   const [setup, setSetup] = useState<SetupState>({ phase: "ready", message: "" });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -180,8 +186,10 @@ export function HomeScreen() {
     translate,
   });
 
-  const hasActiveJob = jobs.some((j) => !isFinishedPhase(j.phase));
-  const hasFinishedJob = jobs.some((j) => isFinishedPhase(j.phase));
+  const visibleJobs = jobs.filter((j) => !dismissedIds.has(j.id));
+  const dismissedCount = jobs.length - visibleJobs.length;
+  const hasActiveJob = visibleJobs.some((j) => !isFinishedPhase(j.phase));
+  const hasFinishedJob = visibleJobs.some((j) => isFinishedPhase(j.phase));
   const now = useNow(hasActiveJob);
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const isLowWindow = Platform.OS === "web" && windowHeight < LOW_WINDOW_HEIGHT;
@@ -227,6 +235,22 @@ export function HomeScreen() {
     saveFormatPreference({ format, quality: next });
   }
 
+  const isFocused = useIsFocused();
+  const isDraggingLink = useWebLinkIntake(isFocused, (links) => {
+    setUrl(links);
+    // So that Enter starts the download right away.
+    urlInputRef.current?.focus();
+  });
+
+  function handleClearFinished() {
+    setDismissedIds(new Set(jobs.filter((j) => isFinishedPhase(j.phase)).map((j) => j.id)));
+  }
+
+  function removeDismissedJobs() {
+    dismissedIds.forEach((id) => downloader.removeJob(id));
+    setDismissedIds(new Set());
+  }
+
   async function handlePaste() {
     const text = await Clipboard.getStringAsync();
     if (text) setUrl(text.trim());
@@ -240,7 +264,7 @@ export function HomeScreen() {
   ): Promise<string | null> {
     setIsSubmitting(true);
     try {
-      return await downloader.enqueue({
+      const jobId = await downloader.enqueue({
         url: targetUrl,
         format: targetFormat,
         quality: targetQuality,
@@ -250,6 +274,8 @@ export function HomeScreen() {
         groupId: info?.groupId,
         groupTitle: info?.groupTitle,
       });
+      removeDismissedJobs();
+      return jobId;
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : translate("home.downloadFailed"));
       return null;
@@ -386,6 +412,7 @@ export function HomeScreen() {
       {downloader.checkServer && <ServerNotice checkServer={downloader.checkServer} />}
       <View style={styles.urlRow}>
         <TextInput
+          ref={urlInputRef}
           style={[styles.urlInput, isUrlFocused && styles.urlInputFocused]}
           placeholder={translate("home.urlPlaceholder")}
           placeholderTextColor={colors.textFaint}
@@ -470,11 +497,11 @@ export function HomeScreen() {
     </>
   );
 
-  const groupStats = computeGroupStats(jobs);
+  const groupStats = computeGroupStats(visibleJobs);
 
   const renderedJobs: ReactNode[] = [];
   const seenGroupIds = new Set<string>();
-  for (const job of jobs) {
+  for (const job of visibleJobs) {
     if (job.groupId && !seenGroupIds.has(job.groupId)) {
       seenGroupIds.add(job.groupId);
       const stats = groupStats.get(job.groupId)!;
@@ -511,7 +538,7 @@ export function HomeScreen() {
       {hasFinishedJob && (
         <Pressable
           style={withFeedback(styles, [styles.linkButton, useTwoColumnLayout && styles.linkFlushTop])}
-          onPress={() => downloader.clearFinished()}
+          onPress={handleClearFinished}
           accessibilityRole="button"
         >
           <Text style={styles.linkText}>{translate("home.clearFinished")}</Text>
@@ -527,6 +554,7 @@ export function HomeScreen() {
       >
         {renderedJobs}
       </ScrollView>
+      {dismissedCount > 0 && <UndoBar count={dismissedCount} onUndo={() => setDismissedIds(new Set())} />}
     </>
   );
 
@@ -569,6 +597,11 @@ export function HomeScreen() {
           </>
         )}
       </View>
+      {isDraggingLink && (
+        <View style={styles.dropOverlay}>
+          <Text style={styles.dropOverlayText}>{translate("home.dropLink")}</Text>
+        </View>
+      )}
       <PlaylistPickerModal
         picker={playlistPicker}
         format={format}

@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import type { JobPhase, MediaFormat, PlaylistInfo, SetupPhase } from "../downloader/types";
+import { detectPlatformId } from "./platformDetection";
 
 // A playlist link always carries a "list=" query param, whether it's a standalone playlist URL or
 // a single video that happens to be playing within one.
@@ -14,6 +15,16 @@ export function parseUrlLines(input: string): string[] {
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
+}
+
+/**
+ * The links in pasted or dropped text, one per line, or "" if there is none. Lines starting with
+ * "#" are comments of the `text/uri-list` format.
+ */
+export function extractLinks(text: string): string {
+  return parseUrlLines(text)
+    .filter((line) => !line.startsWith("#") && (/^https?:\/\//i.test(line) || detectPlatformId(line) !== null))
+    .join("\n");
 }
 
 export function formatMB(mb: number): string {

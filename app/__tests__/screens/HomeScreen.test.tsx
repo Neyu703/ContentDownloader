@@ -23,6 +23,26 @@ jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock")
 );
 
+let mockIsFocused = true;
+jest.mock("@react-navigation/native", () => ({ useIsFocused: () => mockIsFocused }));
+
+// The tests run without a DOM; this is the little of it that pasting and dropping need.
+const listeners = new Map<string, (event: unknown) => void>();
+let mockDialog: object | null = null;
+beforeEach(() => {
+  mockIsFocused = true;
+  mockDialog = null;
+  listeners.clear();
+  (globalThis as { document?: unknown }).document = {
+    addEventListener: (type: string, listener: (event: unknown) => void) => listeners.set(type, listener),
+    removeEventListener: (type: string) => listeners.delete(type),
+    querySelector: () => mockDialog,
+  };
+});
+afterAll(() => {
+  delete (globalThis as { document?: unknown }).document;
+});
+
 let mockDownloader: ReturnType<typeof makeDownloader>;
 jest.mock("../../downloader", () => ({
   get downloader() {
@@ -53,7 +73,6 @@ function makeDownloader(overrides: Record<string, unknown> = {}) {
     enqueue: jest.fn().mockResolvedValue("job-1"),
     cancel: jest.fn(),
     removeJob: jest.fn(),
-    clearFinished: jest.fn(),
     getPlaylistInfo: jest.fn(),
     ...overrides,
   };
@@ -1131,14 +1150,47 @@ describe("job list rendering", () => {
     expect(screen.getByText("My Song")).toBeTruthy();
   });
 
-  it("shows 'Fertige entfernen' only when a finished job exists, and wires it to clearFinished", async () => {
+  it("shows 'Fertige entfernen' only when a finished job exists, and only hides the jobs at first", async () => {
     await render(<HomeScreen />);
     await mockDownloader.push([makeJob({ id: "a", phase: "downloading" })]);
     expect(screen.queryByText("Fertige entfernen")).toBeNull();
 
-    await mockDownloader.push([makeJob({ id: "a", phase: "done" })]);
+    await mockDownloader.push([makeJob({ id: "a", phase: "cancelled" })]);
     await fireEvent.press(screen.getByText("Fertige entfernen"));
-    expect(mockDownloader.clearFinished).toHaveBeenCalled();
+    expect(screen.queryByText("My Song")).toBeNull();
+    expect(screen.getByText("1 Eintrag entfernt")).toBeTruthy();
+    expect(mockDownloader.removeJob).not.toHaveBeenCalled();
+  });
+
+  it("brings back everything from several removals in a row with one undo", async () => {
+    await render(<HomeScreen />);
+    const first = makeJob({ id: "a", phase: "cancelled", title: "First" });
+    await mockDownloader.push([first, makeJob({ id: "b", title: "Second" })]);
+    await fireEvent.press(screen.getByText("Fertige entfernen"));
+    await mockDownloader.push([first, makeJob({ id: "b", title: "Second", phase: "cancelled" })]);
+    await fireEvent.press(screen.getByText("Fertige entfernen"));
+    expect(screen.getByText("2 Einträge entfernt")).toBeTruthy();
+
+    await fireEvent.press(screen.getByText("Rückgängig"));
+    expect(screen.getByText("First")).toBeTruthy();
+    expect(screen.getByText("Second")).toBeTruthy();
+    expect(screen.queryByText("2 Einträge entfernt")).toBeNull();
+  });
+
+  it("removes cleared jobs for good once the next download has started, not when it fails", async () => {
+    await render(<HomeScreen />);
+    await mockDownloader.push([makeJob({ id: "a", phase: "cancelled" })]);
+    await fireEvent.press(screen.getByText("Fertige entfernen"));
+
+    mockDownloader.enqueue.mockRejectedValueOnce(new Error("nope"));
+    await fireEvent.changeText(screen.getByPlaceholderText(URL_PLACEHOLDER), "https://youtube.com/watch?v=y");
+    await fireEvent.press(screen.getByText("Herunterladen"));
+    expect(screen.getByText("1 Eintrag entfernt")).toBeTruthy();
+    expect(mockDownloader.removeJob).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByText("Herunterladen"));
+    await waitFor(() => expect(mockDownloader.removeJob).toHaveBeenCalledWith("a"));
+    expect(screen.queryByText("1 Eintrag entfernt")).toBeNull();
   });
 
   it("wires onCancel and onRetry to the downloader", async () => {
@@ -1441,5 +1493,92 @@ describe("useNow ticking", () => {
       await jest.advanceTimersByTimeAsync(1000);
     });
     expect(screen.getByText(/Läuft seit: 1s/)).toBeTruthy();
+  });
+});
+
+describe("links pasted or dropped anywhere (web)", () => {
+  beforeEach(() => {
+    Platform.OS = "web";
+  });
+
+  async function fire(type: string, event: Record<string, unknown> = {}) {
+    const preventDefault = jest.fn();
+    await act(() => listeners.get(type)?.({ preventDefault, target: null, relatedTarget: null, ...event }));
+    return preventDefault;
+  }
+
+  function data(values: Record<string, string>, types = Object.keys(values)) {
+    return { types, getData: (type: string) => values[type] ?? "" };
+  }
+
+  const field = () => screen.getByPlaceholderText(URL_PLACEHOLDER);
+  const link = "https://youtube.com/watch?v=x";
+
+  it("fills the field with a pasted link", async () => {
+    await render(<HomeScreen />);
+    const preventDefault = await fire("paste", { clipboardData: data({ "text/plain": ` ${link} ` }) });
+    expect(field().props.value).toBe(link);
+    expect(preventDefault).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["plain text", { clipboardData: data({ "text/plain": "just words" }) }],
+    ["no clipboard", { clipboardData: null }],
+    ["a text field", { clipboardData: data({ "text/plain": link }), target: { tagName: "INPUT" } }],
+    ["a text area", { clipboardData: data({ "text/plain": link }), target: { tagName: "TEXTAREA" } }],
+    ["editable content", { clipboardData: data({ "text/plain": link }), target: { isContentEditable: true } }],
+  ])("leaves pasting alone for %s", async (_name, event) => {
+    await render(<HomeScreen />);
+    const preventDefault = await fire("paste", event);
+    expect(field().props.value).toBe("");
+    expect(preventDefault).not.toHaveBeenCalled();
+  });
+
+  it("does nothing while a dialog is open", async () => {
+    await render(<HomeScreen />);
+    mockDialog = {};
+    await fire("paste", { clipboardData: data({ "text/plain": link }) });
+    await fire("dragover", { dataTransfer: data({ "text/plain": link }) });
+    expect(field().props.value).toBe("");
+    expect(screen.queryByText("Link hier ablegen")).toBeNull();
+  });
+
+  it("is not listening on another tab", async () => {
+    mockIsFocused = false;
+    await render(<HomeScreen />);
+    expect(listeners.size).toBe(0);
+  });
+
+  it("shows a drop hint and takes the dropped links without comment lines", async () => {
+    await render(<HomeScreen />);
+    const transfer = data({ "text/uri-list": `# a comment\r\n${link}\r\nhttps://vimeo.com/1` });
+    expect(await fire("dragover", { dataTransfer: transfer })).toHaveBeenCalled();
+    expect(screen.getByText("Link hier ablegen")).toBeTruthy();
+
+    // Moving between elements inside the window keeps the hint.
+    await fire("dragleave", { relatedTarget: {} });
+    expect(screen.getByText("Link hier ablegen")).toBeTruthy();
+    await fire("dragleave");
+    expect(screen.queryByText("Link hier ablegen")).toBeNull();
+
+    await fire("dragover", { dataTransfer: transfer });
+    await fire("drop", { dataTransfer: transfer });
+    expect(field().props.value).toBe(`${link}\nhttps://vimeo.com/1`);
+    expect(screen.queryByText("Link hier ablegen")).toBeNull();
+  });
+
+  it("ignores files, unrelated data and drags that started on the page", async () => {
+    await render(<HomeScreen />);
+    await fire("dragover", { dataTransfer: data({ "text/plain": link }, ["Files", "text/plain"]) });
+    await fire("dragover", { dataTransfer: data({}, ["text/html"]) });
+    await fire("dragover", { dataTransfer: null });
+    await fire("dragstart");
+    await fire("drop", { dataTransfer: data({ "text/plain": link }) });
+    expect(screen.queryByText("Link hier ablegen")).toBeNull();
+    expect(field().props.value).toBe("");
+
+    await fire("dragend");
+    await fire("drop", { dataTransfer: data({ "text/plain": link }) });
+    expect(field().props.value).toBe(link);
   });
 });

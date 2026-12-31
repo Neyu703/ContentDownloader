@@ -26,11 +26,26 @@ function makeChunkHandler(accumulate: (text: string) => void, onLine?: (line: st
   return { onData, flush };
 }
 
+/** Upper limit for a lookup that only reads metadata. Downloads have none: they may run for hours. */
+export const QUERY_TIMEOUT_MS = 60_000;
+/** How long an interrupted yt-dlp gets to exit on its own before it is killed. */
+const KILL_GRACE_MS = 5_000;
+
+export class YtDlpTimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super(`yt-dlp did not answer within ${timeoutMs / 1000} s`);
+    this.name = "YtDlpTimeoutError";
+  }
+}
+
 /** Stops a running yt-dlp together with whatever it started (ffmpeg). */
 function stopProcess(child: ChildProcess): void {
   if (process.platform !== "win32") {
     // yt-dlp shuts down its ffmpeg child itself on an interrupt.
     child.kill("SIGINT");
+    // A hung process may ignore the interrupt.
+    const killTimer = setTimeout(() => child.kill("SIGKILL"), KILL_GRACE_MS);
+    child.once("close", () => clearTimeout(killTimer));
     return;
   }
   // pip's yt-dlp.exe is only a launcher for the real process, so the whole tree has to go.
@@ -66,4 +81,26 @@ export function runYtDlp(args: string[], onLine?: (line: string) => void, signal
       else reject(new Error(stderr.trim() || `yt-dlp exited with code ${code}`));
     });
   });
+}
+
+/**
+ * Runs a metadata-only yt-dlp call with an overall time limit. It rejects with a YtDlpTimeoutError
+ * as soon as the limit is reached, without waiting for the process: a helper it started could keep
+ * the pipes open, and with them the request.
+ */
+export async function runYtDlpQuery(args: string[], timeoutMs: number = QUERY_TIMEOUT_MS): Promise<string> {
+  const controller = new AbortController();
+  let timer: NodeJS.Timeout | undefined;
+  const timedOut = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      const error = new YtDlpTimeoutError(timeoutMs);
+      reject(error);
+      controller.abort(error);
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([runYtDlp(args, undefined, controller.signal), timedOut]);
+  } finally {
+    clearTimeout(timer);
+  }
 }

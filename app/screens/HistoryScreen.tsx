@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Image, Pressable, ScrollView, Text, View } from "react-native";
 import { useFocusEffect, useNavigation, type NavigationProp } from "@react-navigation/native";
 import { useTranslation } from "react-i18next";
+import { UndoBar } from "../components/UndoBar";
 import { downloader } from "../downloader";
 import { appendHistoryEntries, loadHistory, removeHistoryEntries, type HistoryEntry } from "../lib/downloadHistory";
 import type { RootTabParamList } from "../navigation/types";
@@ -10,7 +11,7 @@ import { withFeedback } from "../styles/interactive";
 
 export function HistoryScreen() {
   const styles = useStyles();
-  const { t: translate } = useTranslation();
+  const { t: translate, i18n } = useTranslation();
   const navigation = useNavigation<NavigationProp<RootTabParamList>>();
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   // The last removal (single entry or "clear all"), offered for undo instead of a confirm dialog.
@@ -109,7 +110,7 @@ export function HistoryScreen() {
                         {entry.title ?? entry.url}
                       </Text>
                       <Text style={styles.jobDuration}>
-                        {new Date(entry.completedAt).toLocaleDateString()} · {(entry.ext ?? "").toUpperCase()}
+                        {new Date(entry.completedAt).toLocaleDateString(i18n.language)} · {(entry.ext ?? "").toUpperCase()}
                       </Text>
                     </View>
                   </View>
@@ -140,14 +141,7 @@ export function HistoryScreen() {
             </ScrollView>
           </>
         )}
-        {lastRemoved && (
-          <View style={styles.undoBar}>
-            <Text style={styles.undoBarText}>{translate("history.removed", { count: lastRemoved.length })}</Text>
-            <Pressable style={withFeedback(styles, styles.undoBarButton)} onPress={handleUndo} accessibilityRole="button">
-              <Text style={styles.undoBarButtonText}>{translate("history.undo")}</Text>
-            </Pressable>
-          </View>
-        )}
+        {lastRemoved && <UndoBar count={lastRemoved.length} onUndo={handleUndo} />}
       </View>
     </View>
   );

@@ -3,7 +3,7 @@ import { EventEmitter } from "node:events";
 jest.mock("node:child_process", () => ({ spawn: jest.fn() }));
 
 import { spawn } from "node:child_process";
-import { runYtDlp } from "../../server/ytdlpProcess.js";
+import { QUERY_TIMEOUT_MS, runYtDlp, runYtDlpQuery, YtDlpTimeoutError } from "../../server/ytdlpProcess.js";
 
 const PID = 4242;
 
@@ -90,5 +90,49 @@ describe("runYtDlp with an abort signal", () => {
     controller.abort();
 
     expect(child.kill).not.toHaveBeenCalled();
+  });
+});
+
+describe("runYtDlpQuery", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it("resolves with the output when yt-dlp answers in time", async () => {
+    const child = createFakeChild();
+    mockNextSpawn(child);
+    const promise = runYtDlpQuery(["x"]);
+
+    child.stdout.emit("data", Buffer.from("{}"));
+    child.emit("close", 0);
+
+    await expect(promise).resolves.toBe("{}");
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it("gives up after the limit, even if the process never closes, and kills it if it has to", async () => {
+    onPlatform("linux");
+    const child = createFakeChild();
+    mockNextSpawn(child);
+    const expectation = expect(runYtDlpQuery(["x"])).rejects.toThrow(YtDlpTimeoutError);
+
+    await jest.advanceTimersByTimeAsync(QUERY_TIMEOUT_MS);
+    await expectation;
+    expect(child.kill).toHaveBeenLastCalledWith("SIGINT");
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(child.kill).toHaveBeenLastCalledWith("SIGKILL");
+  });
+
+  it("does not kill a process that exits after the interrupt", async () => {
+    onPlatform("linux");
+    const child = createFakeChild();
+    mockNextSpawn(child);
+    const expectation = expect(runYtDlpQuery(["x"], 10)).rejects.toThrow("0.01 s");
+
+    await jest.advanceTimersByTimeAsync(10);
+    child.emit("close", null);
+    await jest.advanceTimersByTimeAsync(5000);
+
+    await expectation;
+    expect(child.kill).toHaveBeenCalledTimes(1);
   });
 });

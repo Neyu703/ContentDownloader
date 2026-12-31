@@ -10,6 +10,31 @@ import type { ThemeColors } from "../theme/colors";
  */
 export function makeFormStyles(colors: ThemeColors, scale = 1) {
   return {
+    // Covers the page while a link is dragged over the window; lets the drop through.
+    dropOverlay: {
+      position: "absolute",
+      top: 8,
+      right: 8,
+      bottom: 8,
+      left: 8,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 16,
+      borderWidth: 2,
+      borderStyle: "dashed",
+      borderColor: colors.accent,
+      borderRadius: RADIUS_MD + 2,
+      backgroundColor: colors.surfaceVariant,
+      opacity: 0.94,
+      pointerEvents: "none",
+    },
+    dropOverlayText: {
+      color: colors.textPrimary,
+      fontSize: 18,
+      fontWeight: "600",
+      textAlign: "center",
+      ...noSelect,
+    },
     urlRow: {
       flexDirection: "row",
       alignItems: "flex-start",

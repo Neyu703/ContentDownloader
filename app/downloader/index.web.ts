@@ -314,13 +314,4 @@ export const downloader: Downloader = {
     void deleteServerJob(id);
     notify();
   },
-
-  clearFinished() {
-    for (const [id, job] of jobs) {
-      if (!isFinishedPhase(job.phase)) continue;
-      jobs.delete(id);
-      void deleteServerJob(id);
-    }
-    notify();
-  },
 };

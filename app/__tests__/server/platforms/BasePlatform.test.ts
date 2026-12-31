@@ -49,7 +49,8 @@ function mockNextSpawn(child: ReturnType<typeof createFakeChild>) {
 async function resolveSpawn(child: ReturnType<typeof createFakeChild>, stdout: string, code = 0) {
   if (stdout) child.stdout.emit("data", Buffer.from(stdout));
   child.emit("close", code);
-  await Promise.resolve();
+  // Enough turns for the caller to get past the lookup's time limit wrapper and start the next step.
+  for (let turn = 0; turn < 5; turn++) await Promise.resolve();
 }
 
 /** Joins every line appended to the download log across all DownloadLogger calls made in a test. */
