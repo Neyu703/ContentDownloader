@@ -1,7 +1,6 @@
 package expo.modules.ytdlp
 
 import android.content.Context
-import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import com.yausername.youtubedl_android.YoutubeDLResponse
@@ -38,13 +37,4 @@ class RealYtdlpEngine : YtdlpEngine {
     override fun destroyProcessById(id: String) {
         YoutubeDL.getInstance().destroyProcessById(id)
     }
-}
-
-/** Same seam as [YtdlpEngine], for [FFmpeg]'s singleton. */
-interface FfmpegEngine {
-    fun init(context: Context)
-}
-
-class RealFfmpegEngine : FfmpegEngine {
-    override fun init(context: Context) = FFmpeg.getInstance().init(context)
 }

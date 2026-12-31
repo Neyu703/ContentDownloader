@@ -1,0 +1,166 @@
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry
+import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
+import org.apache.commons.compress.archivers.zip.ZipFile
+import org.tukaani.xz.ARM64Options
+import org.tukaani.xz.FilterOptions
+import org.tukaani.xz.LZMA2Options
+import org.tukaani.xz.XZOutputStream
+
+buildscript {
+    repositories {
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'org.apache.commons:commons-compress:1.28.0'
+        classpath 'org.tukaani:xz:1.12'
+    }
+}
+
+/**
+ * Packs Python and yt-dlp of the youtubedl-android library and our own ffmpeg into the assets that
+ * ToolInstaller.kt unpacks at the first start. XZ over all files of a kind needs a third less space than
+ * the ZIP archives of the library, which app/build.gradle leaves out.
+ */
+@CacheableTask
+abstract class PackToolsTask extends DefaultTask {
+    // Parts of a Python installation for developers and terminals, and a C++ runtime nothing links to.
+    // sqlite3 only reads the cookies of desktop browsers, yt-dlp treats it as optional.
+    protected static final List<String> UNUSED = [
+        /usr\/lib\/quickjs\/.*/,
+        /.*\.(a|orig|rst)/,
+        /usr\/lib\/lib(n?cursesw?|formw?|menuw?|panelw?|tic|tinfo|termcap|readline|history|gdbm|gdbm_compat|sqlite3|c\+\+_shared)\.so.*/,
+        /usr\/lib\/python3\.\d+\/(lib2to3|idlelib|ensurepip|venv|tkinter|turtledemo|curses|dbm|pydoc_data|sqlite3|test)\/.*/,
+        /usr\/lib\/python3\.\d+\/(pydoc|doctest|turtle)\.py/,
+        /usr\/lib\/python3\.\d+\/lib-dynload\/(_test\w*|_ctypes_test|_xxtestfuzz|xxlimited\w*|xxsubtype|_curses\w*|readline|_gdbm|_dbm|_sqlite3|_tkinter|ossaudiodev)\..*/,
+    ]
+
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getNativeLibraries()
+
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getResources()
+
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getFfmpegLibraries()
+
+    @Input
+    abstract Property<String> getArchitecture()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDirectory()
+
+    @TaskAction
+    void pack() {
+        def output = new File(outputDirectory.get().asFile, 'tools')
+        output.deleteDir()
+        output.mkdirs()
+
+        def python = single(nativeLibraries, "**/${architecture.get()}/libpython.zip.so")
+        new ZipFile.Builder().setFile(python).get().withCloseable { archive ->
+            def entries = archive.entries.toList()
+                .findAll { entry -> !entry.directory && !UNUSED.any { entry.name ==~ it } }
+                .sort { it.name }
+            // A symbolic link holds its target as content and carries on as a link in the tar archive.
+            def files = entries.collect { entry ->
+                [path: "python/$entry.name", link: entry.unixSymlink, content: archive.getInputStream(entry).bytes]
+            } + ffmpegLibraries.get().asFile.listFiles().toList().sort { it.name }.collect { library ->
+                [path: "ffmpeg/usr/lib/$library.name", link: false, content: library.bytes]
+            }
+            def (programs, texts) = files.split { !it.link && isElf(it.content) }
+            writeTar(new File(output, 'libraries.tar.xz'), programs, codeFilters())
+            writeTar(new File(output, 'scripts.tar.xz'), texts, [new LZMA2Options(9)])
+        }
+        packYtdlp(single(resources, '**/raw/ytdlp'), new File(output, 'yt-dlp.xz'))
+
+        def digest = MessageDigest.getInstance('SHA-256')
+        output.listFiles().toList().sort { it.name }.each { digest.update(it.bytes) }
+        new File(output, 'version').text = digest.digest().encodeHex().toString()
+    }
+
+    protected static File single(ConfigurableFileCollection files, String pattern) {
+        def matches = files.asFileTree.matching { include pattern }.files
+        if (matches.size() != 1) throw new GradleException("Expected one $pattern, found $matches")
+        return matches.first()
+    }
+
+    protected static boolean isElf(byte[] content) {
+        return content.length > 4 && content[0] == 0x7f && content[1] == 0x45
+    }
+
+    /** Machine code packs better aligned to its four byte instructions and with absolute jump targets. */
+    protected List<FilterOptions> codeFilters() {
+        def lzma = new LZMA2Options(9)
+        lzma.dictSize = 16 << 20
+        lzma.setLcLp(2, 2)
+        return architecture.get() == 'arm64-v8a' ? [new ARM64Options(), lzma] : [lzma]
+    }
+
+    protected static void writeTar(File target, List<Map> files, List<FilterOptions> filters) {
+        new TarArchiveOutputStream(new XZOutputStream(target.newOutputStream(), filters as FilterOptions[])).withCloseable { tar ->
+            tar.longFileMode = TarArchiveOutputStream.LONGFILE_POSIX
+            files.each { file ->
+                def entry = file.link
+                    ? new TarArchiveEntry(file.path as String, TarArchiveEntry.LF_SYMLINK)
+                    : new TarArchiveEntry(file.path as String)
+                entry.modTime = 0
+                if (file.link) entry.linkName = new String(file.content as byte[], 'UTF-8') else entry.size = file.content.length
+                tar.putArchiveEntry(entry)
+                if (!file.link) tar.write(file.content as byte[])
+                tar.closeArchiveEntry()
+            }
+        }
+    }
+
+    /** yt-dlp is a zipapp. Python runs it uncompressed just as well, and XZ then packs it far tighter. */
+    protected static void packYtdlp(File zipapp, File target) {
+        def stored = new ByteArrayOutputStream()
+        stored.write('#!/usr/bin/env python3\n'.bytes)
+        new ZipInputStream(zipapp.newInputStream().tap { skipShebang(it) }).withCloseable { source ->
+            new ZipOutputStream(stored).withCloseable { result ->
+                result.method = ZipOutputStream.STORED
+                for (def entry = source.nextEntry; entry != null; entry = source.nextEntry) {
+                    def content = source.readAllBytes()
+                    def copy = new ZipEntry(entry.name)
+                    copy.time = 0
+                    copy.size = content.length
+                    copy.crc = new java.util.zip.CRC32().tap { update(content) }.value
+                    result.putNextEntry(copy)
+                    result.write(content)
+                    result.closeEntry()
+                }
+            }
+        }
+        new XZOutputStream(target.newOutputStream(), new LZMA2Options(9)).withCloseable { it.write(stored.toByteArray()) }
+    }
+
+    protected static void skipShebang(InputStream input) {
+        while (input.read() != ('\n' as char) as int) { }
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def libraryFiles = { String type ->
+            variant.runtimeConfiguration.incoming.artifactView {
+                attributes.attribute(Attribute.of('artifactType', String), type)
+                componentFilter { it instanceof ModuleComponentIdentifier && it.group == 'io.github.junkfood02.youtubedl-android' }
+            }.files
+        }
+        // Every build covers one architecture: arm64-v8a for phones, x86_64 for the emulator.
+        def abi = providers.gradleProperty('reactNativeArchitectures')
+        def packTools = tasks.register("pack${variant.name.capitalize()}Tools", PackToolsTask) {
+            nativeLibraries.from(libraryFiles('android-jni'))
+            resources.from(libraryFiles('android-res'))
+            architecture.set(abi)
+            ffmpegLibraries.set(rootProject.layout.projectDirectory.dir(abi.map { "ffmpeg/$it" }))
+        }
+        variant.sources.assets.addGeneratedSourceDirectory(packTools) { it.outputDirectory }
+    }
+}

@@ -48,10 +48,13 @@ dependencies {
   // DocumentFile wraps the Storage Access Framework tree the user picks for a custom Downloads folder.
   implementation "androidx.documentfile:documentfile:1.1.0"
 
-  // Bundles yt-dlp, Python 3.11, QuickJS and ffmpeg as native libraries.
+  // Brings yt-dlp, Python and QuickJS and runs them. ffmpeg is our own build, see app/android/ffmpeg.
+  // app/android/app/tools.gradle packs all of them, ToolInstaller.kt unpacks them on the phone.
   // The yt-dlp binary itself is replaced at runtime, see DownloadQueue.prepare().
   implementation "io.github.junkfood02.youtubedl-android:library:0.18.1"
-  implementation "io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1"
+  // The version the library already brings.
+  implementation "org.apache.commons:commons-compress:1.21"
+  implementation "org.tukaani:xz:1.12"
 
   testImplementation "junit:junit:4.13.2"
   testImplementation "io.mockk:mockk:1.14.3"
@@ -62,10 +65,9 @@ dependencies {
 
 def jacocoExcludes = [
   // Thin 1:1 delegation to the real SDK singletons — the point of the DI seam is that
-  // DownloadQueue's logic is tested against the YtdlpEngine/FfmpegEngine interfaces, never
-  // against these adapters directly.
+  // DownloadQueue's logic is tested against the YtdlpEngine interface, never against this
+  // adapter directly.
   'expo/modules/ytdlp/RealYtdlpEngine.class',
-  'expo/modules/ytdlp/RealFfmpegEngine.class',
   // Thin bridge to expo-modules-core's AppContext, which has no JVM unit-test hook in this
   // Expo SDK version — see the module's own testability note in the test-coverage plan.
   // The trailing '*' also covers the file-level YtdlpModuleKt class for its top-level const.

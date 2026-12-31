@@ -1,7 +1,7 @@
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
-apply from: "slim-python.gradle"
+apply from: "tools.gradle"
 
 import java.util.Properties
 
@@ -145,6 +145,8 @@ android {
         jniLibs {
             def enableLegacyPackaging = findProperty('expo.useLegacyPackaging') ?: 'false'
             useLegacyPackaging enableLegacyPackaging.toBoolean()
+            // tools.gradle packs its content tighter.
+            excludes += '**/libpython.zip.so'
         }
         resources {
             // Phonetic name matching tables, commons-compress only needs the checksums of commons-codec.
@@ -155,6 +157,8 @@ android {
         ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~'
         // The languages of the app. Without the filter every library brings its texts in about 80.
         localeFilters += ['de', 'en']
+        // Already packed, and reading it directly unpacks the tools faster.
+        noCompress += 'xz'
     }
 }
 
