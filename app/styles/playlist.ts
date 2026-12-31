@@ -1,13 +1,10 @@
-import { modalCard } from "./layout";
 import type { ThemeColors } from "../theme/colors";
 
 export function makePlaylistStyles(colors: ThemeColors) {
   return {
-    playlistModal: { ...modalCard(colors) },
-    playlistModalTitle: {
-      color: colors.textPrimary,
-      fontWeight: "700",
-      fontSize: 16,
+    playlistToggleAll: {
+      alignSelf: "flex-start",
+      marginLeft: -8,
     },
     playlistEntryList: {
       flex: 1,
@@ -15,14 +12,15 @@ export function makePlaylistStyles(colors: ThemeColors) {
     playlistEntryRow: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 10,
-      paddingVertical: 8,
+      gap: 12,
+      minHeight: 60,
+      paddingVertical: 6,
     },
     playlistEntryThumbnail: {
-      width: 64,
-      height: 36,
-      borderRadius: 4,
-      backgroundColor: colors.background,
+      width: 72,
+      height: 41,
+      borderRadius: 6,
+      backgroundColor: colors.border,
     },
     playlistEntryInfo: {
       flex: 1,
@@ -30,7 +28,11 @@ export function makePlaylistStyles(colors: ThemeColors) {
     },
     playlistEntryTitle: {
       color: colors.textPrimary,
-      fontSize: 13,
+      fontSize: 14,
+      lineHeight: 19,
+    },
+    playlistLoadingMore: {
+      paddingVertical: 16,
     },
   } as const;
 }

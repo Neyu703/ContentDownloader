@@ -235,8 +235,8 @@ describe("SettingsScreen", () => {
     expect(screen.queryByTestId("changelog-entry-list")).toBeNull();
     await fireEvent.press(screen.getByText("Änderungsprotokoll"));
     expect(screen.getByTestId("changelog-entry-list")).toBeTruthy();
-    await fireEvent.press(screen.getByText("Schließen"));
-    expect(screen.queryByTestId("changelog-entry-list")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Schließen"));
+    await waitFor(() => expect(screen.queryByTestId("changelog-entry-list")).toBeNull());
   });
 
   it("opens and closes the cookie import modal", async () => {
@@ -248,9 +248,9 @@ describe("SettingsScreen", () => {
 
     await waitFor(() => expect(screen.getByText("Keine Cookies hinterlegt")).toBeTruthy());
 
-    await fireEvent.press(screen.getByText("Schließen"));
+    await fireEvent.press(screen.getByLabelText("Schließen"));
 
-    expect(screen.queryByText("Keine Cookies hinterlegt")).toBeNull();
+    await waitFor(() => expect(screen.queryByText("Keine Cookies hinterlegt")).toBeNull());
   });
 });
 
@@ -312,7 +312,7 @@ describe("SettingsScreen server key", () => {
     await fireEvent.press(screen.getByText("Server-Schlüssel"));
     await waitFor(() => expect(screen.getByText("Kein Schlüssel gespeichert.")).toBeTruthy());
 
-    await fireEvent.press(screen.getByText("Schließen"));
-    expect(screen.queryByText("Kein Schlüssel gespeichert.")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Schließen"));
+    await waitFor(() => expect(screen.queryByText("Kein Schlüssel gespeichert.")).toBeNull());
   });
 });

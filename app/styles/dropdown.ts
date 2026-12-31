@@ -1,67 +1,57 @@
-import { noSelect, RADIUS_MD } from "./layout";
+import { noSelect, RADIUS_FIELD } from "./layout";
 import type { ThemeColors } from "../theme/colors";
 
-// Scale-parameterized shape factories (mirroring layout.ts's primaryButtonShape/etc.) — exported
-// so Dropdown.tsx can build its own optional `scale` prop (used by HomeScreen's Format/Quality
-// dropdowns) by calling the same factory the static stylesheet below uses, instead of hand-
-// multiplying duplicated magic numbers. Default scale=1 keeps every other Dropdown instance
-// (e.g. Settings' language/theme pickers) exactly as before.
-export function dropdownButtonShape(colors: ThemeColors, scale = 1) {
+// Factories rather than fixed styles, so that Dropdown can apply its own `scale`.
+export function dropdownButtonShape(colors: ThemeColors, scale: number) {
   return {
     borderWidth: 1,
     borderColor: colors.borderStrong,
     backgroundColor: colors.inputBackground,
-    borderRadius: RADIUS_MD,
-    padding: 12 * scale,
+    borderRadius: RADIUS_FIELD,
+    minHeight: 48 * scale,
+    paddingHorizontal: 14 * scale,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 8,
   } as const;
 }
 
-export function dropdownButtonTextShape(colors: ThemeColors, scale = 1) {
+export function dropdownButtonTextShape(colors: ThemeColors, scale: number) {
   return {
     color: colors.textPrimary,
-    fontSize: 14 * scale,
+    fontSize: 15 * scale,
     ...noSelect,
   } as const;
 }
 
 export function makeDropdownStyles(colors: ThemeColors) {
   return {
-    dropdownButton: dropdownButtonShape(colors),
-    dropdownButtonText: dropdownButtonTextShape(colors),
-    dropdownButtonLabel: {
-      flexShrink: 1,
+    dropdownLabel: {
+      color: colors.textSecondary,
     },
-    dropdownOverlay: {
+    dropdownValue: {
       flex: 1,
-      backgroundColor: colors.overlay,
-      alignItems: "center",
-      justifyContent: "center",
-      padding: 24,
-    },
-    dropdownMenu: {
-      width: "100%",
-      maxWidth: 320,
-      backgroundColor: colors.surface,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: colors.borderStrong,
-      overflow: "hidden",
+      textAlign: "right",
     },
     dropdownOption: {
-      padding: 14,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.border,
-    },
-    dropdownOptionSelected: {
-      backgroundColor: colors.accentSelected,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      minHeight: 48,
+      paddingHorizontal: 12,
+      // Lets the tint reach beyond the text, which stays in line with the title.
+      marginHorizontal: -12,
+      borderRadius: RADIUS_FIELD,
     },
     dropdownOptionText: {
+      flex: 1,
       color: colors.textPrimary,
-      fontSize: 14,
+      fontSize: 16,
       ...noSelect,
+    },
+    dropdownOptionChosen: {
+      color: colors.accentText,
+      fontWeight: "600",
     },
   } as const;
 }

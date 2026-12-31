@@ -69,7 +69,7 @@ describe("ServerKeyModal", () => {
     await render(<ServerKeyModal visible onClose={onClose} />);
     await fireEvent.press(screen.getByText("Server-Schlüssel"));
     expect(onClose).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByText("Schließen"));
+    await fireEvent.press(screen.getByLabelText("Schließen"));
     expect(onClose).toHaveBeenCalled();
   });
 });

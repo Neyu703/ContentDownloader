@@ -2,6 +2,8 @@ import { createBottomTabNavigator, type BottomTabBarButtonProps } from "@react-n
 import { PlatformPressable } from "@react-navigation/elements";
 import { useTranslation } from "react-i18next";
 import { Icon, type IconName } from "../components/Icon";
+import { Pop } from "../motion/Pop";
+import { useReducedMotion } from "../motion/reducedMotion";
 import { HistoryScreen } from "../screens/HistoryScreen";
 import { HomeScreen } from "../screens/HomeScreen";
 import { SettingsScreen } from "../screens/SettingsScreen";
@@ -21,7 +23,9 @@ const TAB_ICON_SIZE = 24;
 /** Filled for the open tab, outlined for the others, so the state shows without colour too. */
 function tabIcon(name: "home" | "time" | "settings") {
   return ({ focused, color }: { focused: boolean; color: string }) => (
-    <Icon name={focused ? name : (`${name}-outline` satisfies IconName)} size={TAB_ICON_SIZE} color={color} />
+    <Pop isActive={focused} startsStill>
+      <Icon name={focused ? name : (`${name}-outline` satisfies IconName)} size={TAB_ICON_SIZE} color={color} />
+    </Pop>
   );
 }
 
@@ -29,6 +33,7 @@ function tabIcon(name: "home" | "time" | "settings") {
 export function RootTabs() {
   const { t: translate } = useTranslation();
   const { colors } = useTheme();
+  const isReduced = useReducedMotion();
   const { isActive: isBackgroundActive } = useBackground();
   const navigationStyles = makeNavigationStyles(colors, isBackgroundActive);
 
@@ -47,7 +52,8 @@ export function RootTabs() {
         // behind the active one (just z-index'd below) instead of hiding it — with the scene
         // background made transparent above for BackgroundLayer, that left the previous screen's
         // content visibly bleeding through wherever the new screen's content didn't fully cover it.
-        animation: "fade",
+        // "shift" also says where the tab lies: later ones come from the right.
+        animation: isReduced ? "fade" : "shift",
         tabBarStyle: navigationStyles.tabBar,
         tabBarActiveTintColor: colors.accentText,
         tabBarInactiveTintColor: colors.textMuted,

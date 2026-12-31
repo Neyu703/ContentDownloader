@@ -45,6 +45,11 @@ function renderHistoryScreen() {
   );
 }
 
+async function pressInMenu(action: string) {
+  await fireEvent.press(await screen.findByLabelText("Exportieren, importieren, leeren"));
+  await fireEvent.press(screen.getByText(action));
+}
+
 function makeEntry(overrides: Partial<HistoryEntry> = {}): HistoryEntry {
   return {
     id: "a",
@@ -69,7 +74,7 @@ describe("HistoryScreen", () => {
   it("shows the empty state when there is no history", async () => {
     (loadHistory as jest.Mock).mockResolvedValue([]);
     await renderHistoryScreen();
-    await waitFor(() => expect(screen.getByText("Noch keine abgeschlossenen Downloads.")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Noch kein Verlauf")).toBeTruthy());
   });
 
   it("offers a way to start a first download from the empty state, switching to Home", async () => {
@@ -108,7 +113,7 @@ describe("HistoryScreen", () => {
     await renderHistoryScreen();
     await waitFor(() => expect(screen.getByText("Foo")).toBeTruthy());
 
-    await fireEvent.press(screen.getByText("Erneut herunterladen"));
+    await fireEvent.press(screen.getByText("Erneut laden"));
 
     expect(downloader.enqueue).toHaveBeenCalledWith({
       url: "https://youtube.com/watch?v=foo",
@@ -131,18 +136,18 @@ describe("HistoryScreen", () => {
       (downloader.enqueue as jest.Mock).mockRejectedValueOnce(new Error("Server weg"));
       await renderWithEntry();
 
-      await fireEvent.press(screen.getByText("Erneut herunterladen"));
+      await fireEvent.press(screen.getByText("Erneut laden"));
 
       await waitFor(() => expect(screen.getByRole("alert").props.children).toBe("Server weg"));
       expect(screen.queryByText("Home Screen Placeholder")).toBeNull();
-      expect(screen.getByText("Erneut herunterladen")).toBeTruthy();
+      expect(screen.getByText("Erneut laden")).toBeTruthy();
     });
 
     it("falls back to a generic message for a non-Error rejection", async () => {
       (downloader.enqueue as jest.Mock).mockRejectedValueOnce("boom");
       await renderWithEntry();
 
-      await fireEvent.press(screen.getByText("Erneut herunterladen"));
+      await fireEvent.press(screen.getByText("Erneut laden"));
 
       await waitFor(() => expect(screen.getByText("Herunterladen fehlgeschlagen.")).toBeTruthy());
     });
@@ -153,7 +158,7 @@ describe("HistoryScreen", () => {
       await renderWithEntry();
 
       // Not awaited: the press only settles once the pending request below does.
-      fireEvent.press(screen.getByText("Erneut herunterladen"));
+      fireEvent.press(screen.getByText("Erneut laden"));
       await fireEvent.press(await screen.findByText("Wird gestartet…"));
 
       expect(downloader.enqueue).toHaveBeenCalledTimes(1);
@@ -165,7 +170,7 @@ describe("HistoryScreen", () => {
     it("forgets the error once the tab is left and revisited", async () => {
       (downloader.enqueue as jest.Mock).mockRejectedValueOnce(new Error("Server weg"));
       await renderWithEntry();
-      await fireEvent.press(screen.getByText("Erneut herunterladen"));
+      await fireEvent.press(screen.getByText("Erneut laden"));
       await waitFor(() => expect(screen.getByText("Server weg")).toBeTruthy());
 
       await fireEvent.press(screen.getByText("Home"));
@@ -186,7 +191,7 @@ describe("HistoryScreen", () => {
 
       await fireEvent.press(screen.getByLabelText("„First“ aus dem Verlauf entfernen"));
 
-      expect(removeHistoryEntries).toHaveBeenCalledWith(["a"]);
+      await waitFor(() => expect(removeHistoryEntries).toHaveBeenCalledWith(["a"]));
       await waitFor(() => expect(screen.queryByText("First")).toBeNull());
       expect(screen.getByText("1 Eintrag entfernt")).toBeTruthy();
     });
@@ -208,12 +213,11 @@ describe("HistoryScreen", () => {
     it("clears the whole history by id, landing on the empty state with an undo offer", async () => {
       (loadHistory as jest.Mock).mockResolvedValueOnce([first, second]).mockResolvedValue([]);
       await renderHistoryScreen();
-      await waitFor(() => expect(screen.getByText("Verlauf leeren")).toBeTruthy());
 
-      await fireEvent.press(screen.getByText("Verlauf leeren"));
+      await pressInMenu("Verlauf leeren");
 
       expect(removeHistoryEntries).toHaveBeenCalledWith(["b", "a"]);
-      await waitFor(() => expect(screen.getByText("Noch keine abgeschlossenen Downloads.")).toBeTruthy());
+      await waitFor(() => expect(screen.getByText("Noch kein Verlauf")).toBeTruthy());
       expect(screen.getByText("2 Einträge entfernt")).toBeTruthy();
     });
 
@@ -224,7 +228,7 @@ describe("HistoryScreen", () => {
       await fireEvent.press(screen.getByLabelText("„First“ aus dem Verlauf entfernen"));
       await waitFor(() => expect(screen.getByText("Rückgängig")).toBeTruthy());
 
-      await fireEvent.press(screen.getByText("Erneut herunterladen"));
+      await fireEvent.press(screen.getByText("Erneut laden"));
       await waitFor(() => expect(screen.getByText("Home Screen Placeholder")).toBeTruthy());
       await fireEvent.press(screen.getByText("History"));
 
@@ -248,12 +252,14 @@ describe("HistoryScreen search", () => {
     await fireEvent.changeText(field, "beyonce");
     expect(screen.queryByText("Other")).toBeNull();
     expect(screen.getByText("Halo")).toBeTruthy();
-    expect(screen.queryByText("Verlauf löschen")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Exportieren, importieren, leeren"));
+    expect(screen.queryByText("Verlauf leeren")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Schließen"));
 
     await fireEvent.changeText(field, "nothing at all");
-    expect(screen.getByText("Keine Treffer.")).toBeTruthy();
+    expect(screen.getByText("Keine Treffer")).toBeTruthy();
 
-    await fireEvent.press(screen.getByText("Suche zurücksetzen"));
+    await fireEvent.press(screen.getByLabelText("Suche zurücksetzen"));
     expect(screen.getByText("Other")).toBeTruthy();
     expect(removeHistoryEntries).not.toHaveBeenCalled();
   });
@@ -271,7 +277,7 @@ describe("favourites", () => {
     const labels = screen.getAllByLabelText(/erneut herunterladen/).map((node) => node.props.accessibilityLabel);
     expect(labels[0]).toContain("Old favourite");
 
-    await fireEvent.press(screen.getByText("Verlauf leeren"));
+    await pressInMenu("Verlauf leeren");
     expect(removeHistoryEntries).toHaveBeenCalledWith(["new"]);
   });
 
@@ -279,17 +285,21 @@ describe("favourites", () => {
     jest.mocked(loadHistory).mockResolvedValue([makeEntry({ pinned: true })]);
     await renderHistoryScreen();
     await waitFor(() => expect(screen.getByText("First")).toBeTruthy());
+    await fireEvent.press(screen.getByLabelText("Exportieren, importieren, leeren"));
+    expect(screen.getByText("Exportieren")).toBeTruthy();
     expect(screen.queryByText("Verlauf leeren")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Schließen"));
+    await waitFor(() => expect(screen.queryByText("Exportieren")).toBeNull());
   });
 
   it.each([
-    [false, "Anheften", true],
-    [true, "Lösen", false],
+    [false, "„First“ anheften", true],
+    [true, "„First“ nicht mehr anheften", false],
   ])("toggles the pin of an entry (pinned: %s)", async (pinned, button, expected) => {
     jest.mocked(loadHistory).mockResolvedValue([makeEntry({ pinned })]);
     await renderHistoryScreen();
-    await waitFor(() => expect(screen.getByText(button)).toBeTruthy());
-    await fireEvent.press(screen.getByText(button));
+    await waitFor(() => expect(screen.getByLabelText(button)).toBeTruthy());
+    await fireEvent.press(screen.getByLabelText(button));
     expect(setHistoryEntryPinned).toHaveBeenCalledWith("a", expected);
   });
 });
@@ -304,21 +314,19 @@ describe("export and import", () => {
   async function renderWithEntries(entries: HistoryEntry[]) {
     jest.mocked(loadHistory).mockResolvedValue(entries);
     await renderHistoryScreen();
-    await waitFor(() => expect(screen.getByText("Importieren")).toBeTruthy());
+    await screen.findByText(entries.length > 0 ? "First" : "Importieren");
   }
 
   it("exports the history without the local result paths", async () => {
     await renderWithEntries([makeEntry()]);
-    await waitFor(() => expect(screen.getByText("Exportieren")).toBeTruthy());
-    await fireEvent.press(screen.getByText("Exportieren"));
+    await pressInMenu("Exportieren");
     expect(saveTextFile).toHaveBeenCalledWith("reaper-history.json", serialiseHistory([makeEntry()]));
   });
 
   it("says when the export fails", async () => {
     jest.mocked(saveTextFile).mockRejectedValueOnce(new Error("no share sheet"));
     await renderWithEntries([makeEntry()]);
-    await waitFor(() => expect(screen.getByText("Exportieren")).toBeTruthy());
-    await fireEvent.press(screen.getByText("Exportieren"));
+    await pressInMenu("Exportieren");
     await waitFor(() => expect(screen.getByText("Export fehlgeschlagen.")).toBeTruthy());
   });
 
@@ -344,6 +352,14 @@ describe("export and import", () => {
     await fireEvent.press(screen.getByText("Importieren"));
     await waitFor(() => expect(screen.getByText("Das ist kein Verlauf-Export von Reaper.")).toBeTruthy());
     expect(appendHistoryEntries).not.toHaveBeenCalled();
+  });
+
+  it("imports from the menu of a history that already has entries", async () => {
+    pickText(async () => serialiseHistory([makeEntry()]));
+    jest.mocked(appendHistoryEntries).mockResolvedValueOnce(1);
+    await renderWithEntries([makeEntry()]);
+    await pressInMenu("Importieren");
+    expect(await screen.findByText("1 Eintrag importiert.")).toBeTruthy();
   });
 
   it("does nothing when no file is picked", async () => {

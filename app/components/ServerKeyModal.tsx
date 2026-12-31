@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { downloader } from "../downloader";
 import type { ServerKeyResult } from "../downloader/types";
-import { withFeedback } from "../styles/interactive";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
+import { Reveal } from "../motion/Reveal";
+import { Button } from "./Button";
+import { Field } from "./Field";
+import { Notice } from "./Notice";
 import { OverlayModal } from "./OverlayModal";
 
 /** Web only: where the key for a server with SERVER_KEY is entered. It stays in this browser. */
@@ -39,13 +42,13 @@ export function ServerKeyModal({ visible, onClose }: { visible: boolean; onClose
   const isSaveDisabled = isSaving || key.trim() === "";
 
   return (
-    <OverlayModal visible={visible} onClose={onClose}>
-      <Pressable style={styles.cookieImportModal} onPress={() => {}} accessibilityRole="none">
-        <Text style={styles.cookieImportTitle}>{translate("serverKey.title")}</Text>
-        <Text style={styles.cookieImportStep}>{translate("serverKey.body")}</Text>
-        <View style={styles.urlRow}>
+    <OverlayModal visible={visible} onClose={onClose} title={translate("serverKey.title")}>
+      <Text style={styles.cookieImportStep}>{translate("serverKey.body")}</Text>
+      <Field>
+        {(focusProps) => (
           <TextInput
-            style={styles.urlInput}
+            {...focusProps}
+            style={styles.fieldInput}
             value={key}
             onChangeText={setKey}
             onSubmitEditing={() => {
@@ -58,37 +61,16 @@ export function ServerKeyModal({ visible, onClose }: { visible: boolean; onClose
             autoCapitalize="none"
             autoCorrect={false}
           />
-        </View>
-        <Text style={styles.searchMessage}>{translate(hasSavedKey ? "serverKey.saved" : "serverKey.none")}</Text>
-        <View aria-live="polite">
-          {result && (
-            <Text style={result === "accepted" ? styles.cookieImportSuccessText : styles.errorText}>
-              {translate(`serverKey.${result}`)}
-            </Text>
-          )}
-        </View>
-        <Pressable
-          style={withFeedback(styles, [styles.button, isSaveDisabled && styles.buttonDisabled])}
-          onPress={() => void save(key.trim())}
-          disabled={isSaveDisabled}
-          accessibilityRole="button"
-        >
-          <Text style={styles.buttonText}>{translate("serverKey.save")}</Text>
-        </Pressable>
-        {hasSavedKey && (
-          <Pressable
-            style={withFeedback(styles, [styles.linkButton, styles.linkFlushTop])}
-            onPress={() => void save("")}
-            disabled={isSaving}
-            accessibilityRole="button"
-          >
-            <Text style={styles.linkText}>{translate("serverKey.remove")}</Text>
-          </Pressable>
         )}
-        <Pressable style={withFeedback(styles, [styles.linkButton, styles.linkFlushTop])} onPress={onClose} accessibilityRole="button">
-          <Text style={styles.linkText}>{translate("serverKey.close")}</Text>
-        </Pressable>
-      </Pressable>
+      </Field>
+      <Notice kind="info" text={translate(hasSavedKey ? "serverKey.saved" : "serverKey.none")} />
+      <View aria-live="polite">
+        <Reveal isOpen={result !== null}>
+          {result && <Notice kind={result === "accepted" ? "success" : "error"} text={translate(`serverKey.${result}`)} />}
+        </Reveal>
+      </View>
+      <Button label={translate("serverKey.save")} onPress={() => void save(key.trim())} disabled={isSaveDisabled} isBusy={isSaving} />
+      {hasSavedKey && <Button kind="plain" label={translate("serverKey.remove")} onPress={() => void save("")} disabled={isSaving} />}
     </OverlayModal>
   );
 }

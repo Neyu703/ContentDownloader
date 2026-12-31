@@ -1,9 +1,13 @@
-import { Image, Pressable, Text, View } from "react-native";
+import { Image, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { SIZE_SCALE_FACTORS } from "../display/displayPreferences";
+import { useDisplayPreferences } from "../display/DisplayPreferencesContext";
 import type { HistoryEntry } from "../lib/downloadHistory";
 import { displayTitle } from "../lib/title";
-import { withFeedback } from "../styles/interactive";
+import { Pop } from "../motion/Pop";
 import { useStyles } from "../styles/useStyles";
+import { useTheme } from "../theme/ThemeContext";
+import { Button, IconButton } from "./Button";
 
 export function HistoryEntryCard({
   entry,
@@ -23,10 +27,13 @@ export function HistoryEntryCard({
   onRemove: () => void;
 }) {
   const styles = useStyles();
+  const { colors } = useTheme();
+  const { preferences } = useDisplayPreferences();
   const { t: translate, i18n } = useTranslation();
+  const isPinned = Boolean(entry.pinned);
   const title = displayTitle(entry.title) ?? entry.url;
   const details = [
-    entry.pinned ? translate("history.pinned") : null,
+    isPinned ? translate("history.pinned") : null,
     entry.uploader,
     new Date(entry.completedAt).toLocaleDateString(i18n.language),
     (entry.ext ?? "").toUpperCase(),
@@ -39,42 +46,34 @@ export function HistoryEntryCard({
           <Image testID="history-thumbnail" source={{ uri: entry.thumbnail }} style={styles.jobThumbnail} />
         )}
         <View style={styles.jobHeaderInfo}>
-          <Text style={styles.jobTitle} numberOfLines={1}>
+          <Text style={styles.jobTitle} numberOfLines={2}>
             {title}
           </Text>
-          <Text style={styles.jobDuration}>{details.filter(Boolean).join(" · ")}</Text>
+          <Text style={styles.jobMeta}>{details.filter(Boolean).join(" · ")}</Text>
         </View>
       </View>
       <View style={styles.jobActions}>
-        <Pressable
-          style={withFeedback(styles, [styles.downloadButton, isLocked && styles.buttonDisabled])}
-          onPress={onRedownload}
-          disabled={isLocked}
-          accessibilityRole="button"
+        <Button
+          kind="tinted"
+          icon="refresh"
+          label={translate(isSubmitting ? "home.downloadButtonSubmitting" : "history.reDownloadButton")}
           accessibilityLabel={translate("history.reDownloadAccessibilityLabel", { title })}
-        >
-          <Text style={styles.downloadButtonText}>
-            {isSubmitting ? translate("home.downloadButtonSubmitting") : translate("history.reDownloadButton")}
-          </Text>
-        </Pressable>
-        <Pressable
-          style={withFeedback(styles, styles.jobSecondaryButton)}
-          onPress={onTogglePin}
-          accessibilityRole="button"
-          accessibilityLabel={translate(entry.pinned ? "history.unpinAccessibilityLabel" : "history.pinAccessibilityLabel", { title })}
-        >
-          <Text style={styles.jobSecondaryButtonText}>
-            {translate(entry.pinned ? "history.unpinButton" : "history.pinButton")}
-          </Text>
-        </Pressable>
-        <Pressable
-          style={withFeedback(styles, styles.jobSecondaryButton)}
-          onPress={onRemove}
-          accessibilityRole="button"
-          accessibilityLabel={translate("history.removeAccessibilityLabel", { title })}
-        >
-          <Text style={styles.jobSecondaryButtonText}>{translate("history.removeButton")}</Text>
-        </Pressable>
+          onPress={onRedownload}
+          disabled={isLocked && !isSubmitting}
+          isBusy={isSubmitting}
+          scale={SIZE_SCALE_FACTORS[preferences.jobCardSize]}
+        />
+        <View style={styles.jobIconActions}>
+          <Pop isActive={isPinned} startsStill>
+            <IconButton
+              icon={isPinned ? "star" : "star-outline"}
+              color={isPinned ? colors.accentText : undefined}
+              label={translate(isPinned ? "history.unpinAccessibilityLabel" : "history.pinAccessibilityLabel", { title })}
+              onPress={onTogglePin}
+            />
+          </Pop>
+          <IconButton icon="trash-outline" label={translate("history.removeAccessibilityLabel", { title })} onPress={onRemove} />
+        </View>
       </View>
     </View>
   );

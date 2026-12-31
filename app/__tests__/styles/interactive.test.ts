@@ -32,11 +32,12 @@ describe("isActiveState", () => {
 
 describe("withFeedback", () => {
   it("returns just the base style when idle", () => {
-    expect(withFeedback(feedbackStyles, baseStyle)(idle)).toEqual([baseStyle, false, false]);
+    expect(withFeedback(feedbackStyles, baseStyle)(idle)).toEqual([undefined, baseStyle, false, false]);
   });
 
   it("layers interactiveHovered on top of the base style while hovered", () => {
     expect(withFeedback(feedbackStyles, baseStyle)(hovered)).toEqual([
+      undefined,
       baseStyle,
       feedbackStyles.interactiveHovered,
       false,
@@ -45,6 +46,7 @@ describe("withFeedback", () => {
 
   it("layers interactivePressed on top of the base style while pressed", () => {
     expect(withFeedback(feedbackStyles, baseStyle)(pressed)).toEqual([
+      undefined,
       baseStyle,
       false,
       feedbackStyles.interactivePressed,

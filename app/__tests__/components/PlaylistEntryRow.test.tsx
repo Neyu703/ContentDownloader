@@ -29,7 +29,9 @@ describe("PlaylistEntryRow", () => {
 
   it("shows the check mark when checked, none when not", async () => {
     await render(<PlaylistEntryRow entry={ENTRY} checked={true} onToggle={jest.fn()} />);
-    expect(screen.getByText("✓")).toBeTruthy();
+    expect(JSON.stringify(screen.toJSON())).toContain("ionicons");
+    await screen.rerender(<PlaylistEntryRow entry={ENTRY} checked={false} onToggle={jest.fn()} />);
+    expect(JSON.stringify(screen.toJSON())).not.toContain("ionicons");
   });
 
   it("shows no check mark when unchecked", async () => {

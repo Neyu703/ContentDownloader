@@ -1,57 +1,66 @@
-import { noSelect, RADIUS_MD } from "./layout";
+import { RADIUS_FIELD, RADIUS_PANEL } from "./layout";
 import type { ThemeColors } from "../theme/colors";
 
 export function makeHistoryStyles(colors: ThemeColors) {
   return {
-    historyTransferRow: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      justifyContent: "center",
+    historyHeader: {
       gap: 16,
+      paddingBottom: 16,
     },
-    historySearch: {
-      borderWidth: 1,
-      borderColor: colors.borderStrong,
-      backgroundColor: colors.inputBackground,
-      color: colors.textPrimary,
-      borderRadius: RADIUS_MD,
-      paddingHorizontal: 14,
+    historyTitleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
       minHeight: 44,
-      // 16px keeps iOS Safari from zooming into the field.
-      fontSize: 16,
-      marginBottom: 4,
+      marginRight: -8,
     },
-    // "N entries removed · Undo" bar shown after a removal — stays until undone, replaced by the
-    // next removal, or the tab is left (no timed auto-dismiss that could vanish before it's read).
+    historyList: {
+      gap: 0,
+    },
+    // Entries share one panel, so only the outer ones are round.
+    historyEntry: {
+      backgroundColor: colors.surface,
+      overflow: "hidden",
+    },
+    historyEntryFirst: {
+      borderTopLeftRadius: RADIUS_PANEL,
+      borderTopRightRadius: RADIUS_PANEL,
+    },
+    historyEntryLast: {
+      borderBottomLeftRadius: RADIUS_PANEL,
+      borderBottomRightRadius: RADIUS_PANEL,
+    },
+    historyUndo: {
+      position: "absolute",
+      left: 16,
+      right: 16,
+      bottom: 16,
+      alignItems: "center",
+      pointerEvents: "box-none",
+    },
+    historyUndoBar: {
+      width: "100%",
+      maxWidth: 608,
+    },
+    // Stays until undone, replaced by the next removal, or the tab is left: no timer that could
+    // take it away before it is read.
     undoBar: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
       gap: 12,
-      marginTop: 12,
-      paddingVertical: 8,
-      paddingLeft: 14,
+      paddingVertical: 4,
+      paddingLeft: 16,
       paddingRight: 8,
       backgroundColor: colors.surfaceVariant,
       borderWidth: 1,
       borderColor: colors.borderStrong,
-      borderRadius: RADIUS_MD,
+      borderRadius: RADIUS_FIELD,
     },
     undoBarText: {
       flex: 1,
       color: colors.textPrimary,
-      fontSize: 13,
-    },
-    undoBarButton: {
-      paddingVertical: 8,
-      paddingHorizontal: 12,
-      borderRadius: RADIUS_MD,
-    },
-    undoBarButtonText: {
-      color: colors.accentText,
-      fontWeight: "600",
       fontSize: 14,
-      ...noSelect,
     },
   } as const;
 }
