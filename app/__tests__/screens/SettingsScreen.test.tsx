@@ -139,7 +139,7 @@ describe("SettingsScreen", () => {
     mockDownloader = makeDownloaderWithFolderPicker();
     await renderSettings();
     expect(screen.getByText("Downloads-Ordner")).toBeTruthy();
-    await waitFor(() => expect(screen.getByText("Standard (öffentlicher Downloads-Ordner)")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Standard")).toBeTruthy());
   });
 
   it("shows a previously picked folder's name on mount", async () => {
@@ -155,7 +155,7 @@ describe("SettingsScreen", () => {
       pickDownloadsFolder: jest.fn().mockResolvedValue("NewFolder"),
     });
     await renderSettings();
-    await waitFor(() => expect(screen.getByText("Standard (öffentlicher Downloads-Ordner)")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Standard")).toBeTruthy());
 
     await fireEvent.press(screen.getByText("Downloads-Ordner"));
 
@@ -169,7 +169,7 @@ describe("SettingsScreen", () => {
       pickDownloadsFolder: jest.fn(() => new Promise((resolve) => { resolvePick = resolve; })),
     });
     await renderSettings();
-    await waitFor(() => expect(screen.getByText("Standard (öffentlicher Downloads-Ordner)")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Standard")).toBeTruthy());
 
     fireEvent.press(screen.getByText("Downloads-Ordner"));
 
@@ -194,7 +194,7 @@ describe("SettingsScreen", () => {
   it("only shows the reset button once a custom folder is picked", async () => {
     mockDownloader = makeDownloaderWithFolderPicker();
     await renderSettings();
-    await waitFor(() => expect(screen.getByText("Standard (öffentlicher Downloads-Ordner)")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Standard")).toBeTruthy());
     expect(screen.queryByText("Standardordner verwenden")).toBeNull();
 
     mockDownloader.pickDownloadsFolder!.mockResolvedValueOnce("MyDownloads");
@@ -212,7 +212,7 @@ describe("SettingsScreen", () => {
     await fireEvent.press(screen.getByText("Standardordner verwenden"));
 
     expect(mockDownloader.resetDownloadsFolder).toHaveBeenCalled();
-    await waitFor(() => expect(screen.getByText("Standard (öffentlicher Downloads-Ordner)")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Standard")).toBeTruthy());
     expect(screen.queryByText("Standardordner verwenden")).toBeNull();
   });
 
