@@ -49,6 +49,11 @@ class YouTubeTest {
     }
 
     @Test
+    fun `an entry without a title goes by its id`() {
+        assertEquals("abc", YouTube("https://youtube.com/playlist?list=PL1").defaultTitle("abc", "https://www.youtube.com/watch?v=abc"))
+    }
+
+    @Test
     fun `defaultThumbnail is used by fetchPlaylistInfo when an entry has no thumbnails`() = runTest {
         every { engine.execute(any(), any(), any(), null) } returns response("""{"id":"def","title":"Video B"}""")
 
