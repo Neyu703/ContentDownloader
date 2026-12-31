@@ -12,6 +12,7 @@ import { JobList } from "../components/JobList";
 import type { JobRowActions } from "../components/JobRow";
 import { Notice } from "../components/Notice";
 import { PlaylistPickerModal } from "../components/PlaylistPickerModal";
+import { PlaylistQuestion } from "../components/PlaylistQuestion";
 import { ShareSheet, type SharedLink } from "../components/ShareSheet";
 import { UpdateNotice } from "../components/UpdateNotice";
 import { useDebugLog } from "../hooks/useDebugLog";
@@ -22,6 +23,7 @@ import { useStableActions } from "../hooks/useStableActions";
 import { useWebLinkIntake } from "../hooks/useWebLinkIntake";
 import { isSetupMessagePhase } from "../lib/format";
 import { detectPlatformId } from "../lib/platformDetection";
+import { displayTitle } from "../lib/title";
 import type { RootTabParamList } from "../navigation/types";
 import { useTopInset } from "../styles/useTopInset";
 import { useStyles } from "../styles/useStyles";
@@ -51,15 +53,15 @@ export function HomeScreen() {
   useEffect(() => {
     const { webUrl } = shareIntent;
     if (!webUrl) return;
-    form.setUrl(webUrl);
+    form.addLink(webUrl);
     navigation.navigate("Home");
     if (detectPlatformId(webUrl) !== null) setSharedLink({ url: webUrl, title: shareIntent.meta?.title ?? null });
     resetShareIntent();
   }, [shareIntent]);
 
-  async function handleShareChoice(url: string, format: MediaFormat) {
+  async function handleShareChoice(format: MediaFormat) {
     setSharedLink(null);
-    await form.startWithFormat(url, format);
+    await form.startWithFormat(format);
   }
 
   const isFocused = useIsFocused();
@@ -125,10 +127,17 @@ export function HomeScreen() {
       )}
       <ShareSheet
         link={sharedLink}
+        linkCount={form.linkCount}
         lastFormat={form.format}
         qualityLabels={{ audio: labelOf("audio"), video: labelOf("video") }}
         onChoose={handleShareChoice}
         onClose={() => setSharedLink(null)}
+      />
+      <PlaylistQuestion
+        isOpen={form.ambiguousLink !== null}
+        videoTitle={form.preview ? displayTitle(form.preview.info.title) : null}
+        onChoose={(choice) => void form.resolveAmbiguousLink(choice)}
+        onClose={form.dismissAmbiguousLink}
       />
       <PlaylistPickerModal
         picker={form.playlist.playlistPicker}

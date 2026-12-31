@@ -5,15 +5,18 @@ import { useTranslation } from "react-i18next";
 import { downloader } from "../downloader";
 import { DEFAULT_FORMAT_PREFERENCE, loadFormatPreference, saveFormatPreference, type FormatPreference } from "../downloader/formatPreference";
 import type { JobState, MediaFormat } from "../downloader/types";
-import { parseUrlLines, PLAYLIST_URL_PATTERN } from "../lib/format";
+import { addLink, findLinks, isPlaylistOnly, parseLinkField, removeLink, videoOfPlaylistLink } from "../lib/links";
 import { detectPlatformId, type PlatformId } from "../lib/platformDetection";
 import { useStoredSetting } from "../lib/restoredSettings";
 import { usePlaylistPicker, type SubmitFn } from "./usePlaylistPicker";
+import { useKnownMedia } from "./useKnownMedia";
 import { usePreview } from "./usePreview";
 
 interface UrlValidation {
   platformId: PlatformId | null;
   isPlaylist: boolean;
+  /** Points to a video and to the playlist around it. */
+  isVideoInPlaylist: boolean;
 }
 
 /**
@@ -23,7 +26,11 @@ interface UrlValidation {
 function classifySingleLineUrl(lines: string[]): UrlValidation | null {
   if (lines.length !== 1) return null;
   const targetUrl = lines[0];
-  return { platformId: detectPlatformId(targetUrl), isPlaylist: PLAYLIST_URL_PATTERN.test(targetUrl) };
+  return {
+    platformId: detectPlatformId(targetUrl),
+    isPlaylist: isPlaylistOnly(targetUrl),
+    isVideoInPlaylist: videoOfPlaylistLink(targetUrl) !== null,
+  };
 }
 
 /** The link field with its preview, the chosen format, and everything that starts a download from them. */
@@ -43,8 +50,14 @@ export function useDownloadForm({
   const quality = qualities[format];
   const [isSubmitting, setIsSubmitting] = useState(false);
   const retryingIds = useRef(new Set<string>());
-  const { preview, isPreviewLoading, getPendingInfo } = usePreview(url);
-  const urlLines = useMemo(() => parseUrlLines(url), [url]);
+  // Playlists that wait for the picker, after a start with several links.
+  const waitingPlaylists = useRef<string[]>([]);
+  // A link to a video inside a playlist, while the user is asked which of the two is meant.
+  const [ambiguousLink, setAmbiguousLink] = useState<string | null>(null);
+  const urlLines = useMemo(() => parseLinkField(url), [url]);
+  const singleLink = urlLines.length === 1 ? (videoOfPlaylistLink(urlLines[0]) ?? urlLines[0]) : null;
+  const { preview, isPreviewLoading, getPendingInfo } = usePreview(singleLink);
+  const knownEntry = useKnownMedia(singleLink);
   const urlValidation = useMemo(() => classifySingleLineUrl(urlLines), [urlLines]);
   const isUrlInvalid = urlValidation !== null && urlValidation.platformId === null;
 
@@ -53,7 +66,8 @@ export function useDownloadForm({
     quality,
     submit,
     setSubmitError: setError,
-    onUrlConsumed: () => setUrl(""),
+    onUrlConsumed: (playlistUrl) => setUrl((current) => removeLink(current, playlistUrl)),
+    onClosed: () => void openNextPlaylist(),
     translate,
   });
 
@@ -77,8 +91,9 @@ export function useDownloadForm({
   }
 
   async function pasteUrl() {
-    const text = await Clipboard.getStringAsync();
-    if (text) setUrl(text.trim());
+    const links = findLinks(await Clipboard.getStringAsync());
+    setError(links.length === 0 ? translate("home.noLinkFound") : null);
+    if (links.length > 0) setUrl(links.join("\n"));
   }
 
   async function submit(...[targetUrl, targetFormat, targetQuality, info]: Parameters<SubmitFn>): Promise<string | null> {
@@ -106,21 +121,30 @@ export function useDownloadForm({
   }
 
   // Only reachable while isDownloadDisabled is false (button + Enter handler both gate on it).
-  async function start() {
+  async function start(targetFormat = format) {
     // Cleared once per run, so a failure inside a batch stays visible.
     setError(null);
-    if (urlLines.length === 1) {
-      await startSingle(urlLines[0]);
-      return;
-    }
-    await startBatch(urlLines);
+    if (urlLines.length > 1) await startBatch(urlLines, targetFormat);
+    else if (videoOfPlaylistLink(urlLines[0])) setAmbiguousLink(urlLines[0]);
+    else if (isPlaylistOnly(urlLines[0])) await playlist.startPlaylistFetch(urlLines[0]);
+    else await startSingle(urlLines[0], targetFormat);
   }
 
-  async function startSingle(targetUrl: string, targetFormat = format) {
-    if (PLAYLIST_URL_PATTERN.test(targetUrl)) {
-      await playlist.startPlaylistFetch(targetUrl);
-      return;
-    }
+  async function resolveAmbiguousLink(choice: "video" | "playlist") {
+    // Only reachable from the question, which is asked about a link.
+    const link = ambiguousLink!;
+    setAmbiguousLink(null);
+    if (choice === "playlist") await playlist.startPlaylistFetch(link);
+    else await startSingle(videoOfPlaylistLink(link)!, format);
+  }
+
+  /** One picker after the other; a playlist that cannot be loaded says so and stays in the field. */
+  async function openNextPlaylist() {
+    const next = waitingPlaylists.current.shift();
+    if (next && !(await playlist.startPlaylistFetch(next))) await openNextPlaylist();
+  }
+
+  async function startSingle(targetUrl: string, targetFormat: MediaFormat) {
 
     setUrl("");
 
@@ -143,18 +167,18 @@ export function useDownloadForm({
   }
 
   /**
-   * Multiple lines pasted at once — one job per supported non-playlist line, no per-job preview
-   * lookup. Whatever didn't start goes back into the field.
+   * Several links at once — one job per link to a video, no per-job preview lookup, then the picker for
+   * one playlist after the other. Whatever didn't start goes back into the field.
    */
-  async function startBatch(lines: string[]) {
+  async function startBatch(lines: string[], targetFormat: MediaFormat) {
     const isUnsupported = (line: string) => detectPlatformId(line) === null;
-    const isPlaylist = (line: string) => !isUnsupported(line) && PLAYLIST_URL_PATTERN.test(line);
+    const isPlaylist = (line: string) => !isUnsupported(line) && isPlaylistOnly(line);
     const unsupportedCount = lines.filter(isUnsupported).length;
-    const playlistCount = lines.filter(isPlaylist).length;
+    const playlists = lines.filter(isPlaylist);
 
     let hadSubmitError = false;
     // With nothing to start the field is left exactly as it is.
-    if (unsupportedCount + playlistCount < lines.length) {
+    if (unsupportedCount + playlists.length < lines.length) {
       setUrl("");
       const notStarted: string[] = [];
       // Sequential, not Promise.all: keeps job cards appearing in input order (same reasoning as
@@ -162,7 +186,7 @@ export function useDownloadForm({
       for (const line of lines) {
         if (isUnsupported(line) || isPlaylist(line)) {
           notStarted.push(line);
-        } else if (!(await submit(line, format, quality, null))) {
+        } else if (!(await submit(videoOfPlaylistLink(line) ?? line, targetFormat, qualities[targetFormat], null))) {
           hadSubmitError = true;
           notStarted.push(line);
         }
@@ -172,19 +196,15 @@ export function useDownloadForm({
     }
 
     // A real submit failure has already left its own message — that's the more important one.
-    if (hadSubmitError) return;
-    if (unsupportedCount > 0) {
-      setError(translate("home.unsupportedLinksKept", { count: unsupportedCount }));
-    } else if (playlistCount > 0) {
-      setError(translate("home.playlistLinksSkipped", { count: playlistCount }));
-    }
+    if (!hadSubmitError && unsupportedCount > 0) setError(translate("home.unsupportedLinksKept", { count: unsupportedCount }));
+    waitingPlaylists.current = playlists;
+    await openNextPlaylist();
   }
 
-  /** Starts `targetUrl` in a format chosen elsewhere, which then becomes the chosen one here too. */
-  async function startWithFormat(targetUrl: string, targetFormat: MediaFormat) {
-    setError(null);
+  /** Starts what is in the field in a format chosen elsewhere, which then becomes the chosen one here too. */
+  async function startWithFormat(targetFormat: MediaFormat) {
     changeFormat(targetFormat);
-    await startSingle(targetUrl, targetFormat);
+    await start(targetFormat);
   }
 
   async function retry(job: JobState) {
@@ -199,11 +219,17 @@ export function useDownloadForm({
   return {
     url,
     setUrl,
+    linkCount: urlLines.length,
+    addLink: (link: string) => setUrl((current) => addLink(current, link)),
     clearUrl,
     pasteUrl,
     inputRef,
     urlValidation,
     isUrlInvalid,
+    knownEntry,
+    ambiguousLink,
+    resolveAmbiguousLink,
+    dismissAmbiguousLink: () => setAmbiguousLink(null),
     preview,
     isPreviewLoading,
     format,

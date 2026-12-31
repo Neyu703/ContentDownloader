@@ -33,10 +33,10 @@ function isSubmitKeyPress(event: NativeSyntheticEvent<TextInputKeyPressEventData
 export function DownloadForm({ form, error }: { form: DownloadFormState; error: string | null }) {
   const styles = useStyles();
   const { colors } = useTheme();
-  const { t: translate } = useTranslation();
+  const { t: translate, i18n } = useTranslation();
   const { preferences } = useDisplayPreferences();
   const formScale = SIZE_SCALE_FACTORS[preferences.formSize];
-  const { urlValidation, preview } = form;
+  const { urlValidation, preview, knownEntry } = form;
   const translated = <T extends string>(options: MediaOption<T>[]) =>
     options.map(({ value, labelKey }) => ({ value, label: translate(labelKey) }));
 
@@ -83,11 +83,28 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
               kind={urlValidation.platformId ? "success" : "error"}
               text={
                 urlValidation.platformId
-                  ? translate(urlValidation.isPlaylist ? "home.urlPlaylistDetected" : "home.urlRecognizedPlatform", {
+                  ? translate(urlValidation.isPlaylist
+                      ? "home.urlPlaylistDetected"
+                      : urlValidation.isVideoInPlaylist
+                        ? "home.urlVideoInPlaylist"
+                        : "home.urlRecognizedPlatform", {
                       platform: translate(`platforms.${urlValidation.platformId}`),
                     })
                   : translate("home.urlNotSupported")
               }
+            />
+          </View>
+        )}
+      </Reveal>
+      <Reveal isOpen={knownEntry !== null}>
+        {knownEntry && (
+          <View style={styles.foldedBelow}>
+            <Notice
+              kind="info"
+              text={translate("home.knownLink", {
+                date: new Date(knownEntry.completedAt).toLocaleDateString(i18n.language),
+                format: (knownEntry.ext ?? (knownEntry.format === "audio" ? "mp3" : "mp4")).toUpperCase(),
+              })}
             />
           </View>
         )}
@@ -149,7 +166,7 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
                 ? "home.downloadButtonSubmitting"
                 : "home.downloadButton"
           )}
-          onPress={form.start}
+          onPress={() => form.start()}
           disabled={form.isDownloadDisabled}
           isBusy={form.isBusy}
           scale={formScale}

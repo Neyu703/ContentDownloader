@@ -19,7 +19,7 @@ async function open() {
   jest.mocked(loadHistory).mockResolvedValue([{ url: "https://youtube.com/watch?v=1" }, { url: "https://youtube.com/watch?v=2" }] as never);
   jest.mocked(downloader.getPlaylistInfo).mockResolvedValueOnce(page(0)).mockResolvedValueOnce(page(2));
   const { result } = await renderHook(() =>
-    usePlaylistPicker({ format: "audio", quality: "320", submit: jest.fn(), setSubmitError: jest.fn(), onUrlConsumed: jest.fn(), translate: ((key: string) => key) as never })
+    usePlaylistPicker({ format: "audio", quality: "320", submit: jest.fn(), setSubmitError: jest.fn(), onUrlConsumed: jest.fn(), onClosed: jest.fn(), translate: ((key: string) => key) as never })
   );
   await act(() => result.current.startPlaylistFetch("list"));
   return result;

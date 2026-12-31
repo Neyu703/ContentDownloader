@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
-import { extractLinks } from "../lib/format";
+import { findLinks } from "../lib/links";
 
 const LINK_TYPES = ["text/uri-list", "text/plain"];
 
@@ -30,7 +30,7 @@ export function useWebLinkIntake(enabled: boolean, onLinks: (links: string) => v
     let isOwnDrag = false;
 
     function takeLinks(event: Event, data: DataTransfer | null) {
-      const links = extractLinks(data?.getData("text/uri-list") || data?.getData("text/plain") || "");
+      const links = findLinks(data?.getData("text/uri-list") || data?.getData("text/plain") || "").join("\n");
       if (!links) return;
       event.preventDefault();
       onLinksRef.current(links);
