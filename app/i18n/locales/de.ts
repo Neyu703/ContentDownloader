@@ -167,6 +167,16 @@ export const de = {
     },
   },
   background: {
+    dailyName: "Täglich wechselnd",
+    scene: {
+      horizon: "Horizont",
+      aurora: "Polarlicht",
+      starfield: "Sternenfeld",
+      contour: "Höhenlinien",
+      silk: "Seide",
+      shards: "Glassplitter",
+      fibres: "Geisterfasern",
+    },
     title: "Hintergrund",
     none: "Kein Hintergrund",
     aeroShardsName: "Aero Shards",

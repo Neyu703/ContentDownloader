@@ -3,9 +3,11 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@neyu703/react-lib": "github:Neyu703/react-lib#e97c6655c3a83cde326248ff2ea230259471111c",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-navigation/bottom-tabs": "^7.24.0",
     "@react-navigation/native": "^7.5.5",
+    "@vgpu/wgsl": "0.7.1",
     "expo": "~57.0.34",
     "expo-build-properties": "~57.0.24",
     "expo-clipboard": "57.0.2",
@@ -26,7 +28,6 @@
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.2",
     "react-native-web": "^0.21.4",
-    "@vgpu/wgsl": "0.7.1",
     "vgpu": "0.7.1"
   },
   "devDependencies": {
@@ -60,10 +61,11 @@
     "preset": "jest-expo",
     "moduleNameMapper": {
       "\\.css$": "<rootDir>/jest.cssMock.js",
-      "^(\\.{1,2}/.*)\\.js$": "$1"
+      "^(\\.{1,2}/.*)\\.js$": "$1",
+      "^@neyu703/react-lib/backgrounds$": "<rootDir>/../node_modules/@neyu703/react-lib/dist/backgrounds/index.js"
     },
     "transformIgnorePatterns": [
-      "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|vgpu|@vgpu|webgpu|@webgpu|wgpu-matrix))",
+      "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|@neyu703|vgpu|@vgpu|webgpu|@webgpu|wgpu-matrix))",
       "/node_modules/react-native-reanimated/plugin/",
       "/node_modules/@react-native/babel-preset/"
     ],
