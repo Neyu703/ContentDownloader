@@ -1,5 +1,6 @@
 import { NavigationContainer } from "@react-navigation/native";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { AccessibilityInfo } from "react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { RootTabs } from "../../navigation/RootTabs";
 import { initI18n } from "../../i18n";
 
@@ -42,7 +43,7 @@ describe("RootTabs", () => {
         <RootTabs />
       </NavigationContainer>
     );
-    expect(screen.getByPlaceholderText("Link einfügen (YouTube, TikTok, Instagram, ...)")).toBeTruthy();
+    expect(screen.getByPlaceholderText("Link hier einfügen")).toBeTruthy();
   });
 
   it("labels the three tabs via i18n", async () => {
@@ -63,7 +64,7 @@ describe("RootTabs", () => {
       </NavigationContainer>
     );
     await fireEvent.press(screen.getByText("Verlauf"));
-    expect(await screen.findByText("Noch keine abgeschlossenen Downloads.")).toBeTruthy();
+    expect(await screen.findByText("Noch kein Verlauf")).toBeTruthy();
   });
 
   it("switches to the Settings tab's content when pressed", async () => {
@@ -74,5 +75,20 @@ describe("RootTabs", () => {
     );
     await fireEvent.press(screen.getByText("Einstellungen"));
     expect(await screen.findByText("Sprache")).toBeTruthy();
+  });
+
+  it("still switches tabs with reduced motion", async () => {
+    const [, sendReducedMotion] = jest
+      .mocked(AccessibilityInfo.addEventListener)
+      .mock.calls.find(([type]) => String(type) === "reduceMotionChanged") as unknown as [string, (isReduced: boolean) => void];
+    sendReducedMotion(true);
+    await render(
+      <NavigationContainer>
+        <RootTabs />
+      </NavigationContainer>
+    );
+    await fireEvent.press(screen.getByText("Einstellungen"));
+    expect(await screen.findByText("Sprache")).toBeTruthy();
+    await act(async () => sendReducedMotion(false));
   });
 });

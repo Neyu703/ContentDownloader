@@ -2,6 +2,9 @@ import type { de } from "./de";
 
 /** English translation catalog, typed against `de` so a missing/extra key fails `tsc`. */
 export const en: typeof de = {
+  common: {
+    close: "Close",
+  },
   navigation: {
     home: "Home",
     history: "History",
@@ -9,9 +12,12 @@ export const en: typeof de = {
   },
   home: {
     urlAccessibilityLabel: "Link to download",
-    urlPlaceholder: "Paste a link (YouTube, TikTok, Instagram, ...)",
+    urlPlaceholder: "Paste a link here",
     pasteAccessibilityLabel: "Paste",
-    loadingPlaylist: "Loading playlist…",
+    clearUrl: "Clear link",
+    downloadsTitle: "Downloads",
+    empty: "No downloads yet",
+    emptyHint: "Paste a link. YouTube, TikTok, Instagram, Twitter/X, SoundCloud, Vimeo and Twitch work.",
     searchingVideo: "Looking up video…",
     urlRecognizedPlatform: "{{platform}} recognized",
     urlPlaylistDetected: "{{platform}} · playlist recognized",
@@ -21,9 +27,9 @@ export const en: typeof de = {
     qualityLabel: "Quality",
     formatAudio: "Audio only",
     formatVideo: "Video (MP4)",
-    audioQuality128: "MP3 · Standard (128 kbps)",
-    audioQuality192: "MP3 · Good (192 kbps)",
-    audioQuality320: "MP3 · Best (320 kbps)",
+    audioQuality128: "MP3 128 kbps · Standard",
+    audioQuality192: "MP3 192 kbps · Good",
+    audioQuality320: "MP3 320 kbps · Best",
     audioQualityM4a: "M4A (AAC)",
     audioQualityOpus: "Opus",
     audioQualityFlac: "FLAC (large files)",
@@ -103,8 +109,6 @@ export const en: typeof de = {
     twitch: "Twitch",
   },
   history: {
-    pinButton: "Pin",
-    unpinButton: "Unpin",
     pinAccessibilityLabel: "Pin “{{title}}”",
     unpinAccessibilityLabel: "Unpin “{{title}}”",
     pinned: "Pinned",
@@ -118,12 +122,13 @@ export const en: typeof de = {
     reDownloadAccessibilityLabel: "Download “{{title}}” again",
     searchPlaceholder: "Search title or channel",
     clearSearch: "Clear search",
-    noMatches: "No matches.",
+    noMatches: "No matches",
     title: "History",
-    empty: "No finished downloads yet.",
+    empty: "No history yet",
+    emptyHint: "Finished downloads are kept here, ready to be downloaded again.",
+    moreActions: "Export, import, clear",
     emptyAction: "Start your first download",
     clearAll: "Clear history",
-    removeButton: "Remove",
     removeAccessibilityLabel: "Remove “{{title}}” from history",
     removed_one: "{{count}} entry removed",
     removed_other: "{{count}} entries removed",
@@ -134,7 +139,6 @@ export const en: typeof de = {
     selectAll: "Select all",
     deselectAll: "Deselect all",
     loadingMore: "Loading more videos…",
-    cancel: "Cancel",
     confirmAudio_one: "Download {{count}} audio",
     confirmAudio_other: "Download {{count}} audios",
     confirmVideo_one: "Download {{count}} video",
@@ -258,7 +262,6 @@ export const en: typeof de = {
   },
   changelog: {
     title: "Changelog",
-    close: "Close",
   },
   cookieImport: {
     title: "Import YouTube cookies",
@@ -276,7 +279,6 @@ export const en: typeof de = {
     manualPasteLabel: "Or paste content manually:",
     pasteHint: "Paste cookie content here",
     saveButton: "Save",
-    closeButton: "Close",
   },
   phase: {
     queued: "Queued…",
@@ -284,7 +286,7 @@ export const en: typeof de = {
     downloading: "Downloading…",
     converting: "Converting…",
     merging: "Merging video and audio…",
-    done: "Done!",
+    done: "Done",
     error: "Failed",
     cancelled: "Cancelled",
   },
@@ -295,7 +297,7 @@ export const en: typeof de = {
   },
   job: {
     starting: "Starting…",
-    done: "Done!",
+    done: "Done",
     fetchingInfo: "Loading video info…",
     downloading: "Downloading…",
     downloadingTitled: "Downloading “{{title}}”…",
@@ -316,7 +318,6 @@ export const en: typeof de = {
     unreachable: "Saved, but the server isn't answering.",
     save: "Save",
     remove: "Remove",
-    close: "Close",
   },
   notification: {
     downloadFinished: "Download finished",

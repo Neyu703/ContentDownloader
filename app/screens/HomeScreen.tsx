@@ -5,7 +5,6 @@ import {
   View,
   Text,
   TextInput,
-  Pressable,
   Platform,
   useWindowDimensions,
   type NativeSyntheticEvent,
@@ -24,9 +23,12 @@ import {
   type PreviewPatch,
   type SetupState,
 } from "../downloader/types";
+import { Button, IconButton } from "../components/Button";
 import { Dropdown } from "../components/Dropdown";
-import { Icon } from "../components/Icon";
+import { EmptyState } from "../components/EmptyState";
+import { Field } from "../components/Field";
 import { JobCard } from "../components/JobCard";
+import { Notice } from "../components/Notice";
 import { PlaylistPickerModal } from "../components/PlaylistPickerModal";
 import { ServerNotice } from "../components/ServerNotice";
 import { ThumbnailSaveButton } from "../components/ThumbnailSaveButton";
@@ -50,14 +52,16 @@ import {
   toFileUri,
 } from "../lib/format";
 import { displayTitle } from "../lib/title";
+import { Reveal } from "../motion/Reveal";
+import { Segmented } from "../settings/Segmented";
+import { useTopInset } from "../styles/useTopInset";
 import { useStyles } from "../styles/useStyles";
-import { withFeedback } from "../styles/interactive";
 import { useTheme } from "../theme/ThemeContext";
 
-// Above this window width (tablet landscape / desktop), form and job list switch from stacked to side-by-side.
-const WIDE_LAYOUT_BREAKPOINT = 700;
-// Web only: below this window height the form and the job list no longer both fit into the card.
-const LOW_WINDOW_HEIGHT = 600;
+/** From this width on the form and the downloads stand side by side. */
+const WIDE_LAYOUT_BREAKPOINT = 840;
+/** The link field shows this many lines before it scrolls. */
+const MAX_LINK_LINES = 5;
 
 interface QualityOption {
   value: string;
@@ -131,13 +135,14 @@ export function HomeScreen() {
   const [jobs, setJobs] = useState<JobState[]>([]);
   // Cleared jobs are only hidden, so that this can be undone; they are removed with the next download.
   const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(new Set());
+  // Downloads that were already there when this screen opened are just shown, later ones fold in.
+  const initialJobIds = useRef<ReadonlySet<string> | null>(null);
   const urlInputRef = useRef<TextInput>(null);
   const [setup, setSetup] = useState<SetupState>({ phase: "ready", message: "" });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [sharingId, setSharingId] = useState<string | null>(null);
   const retryingIds = useRef(new Set<string>());
-  const [isUrlFocused, setIsUrlFocused] = useState(false);
   const { isSendingLog, sendLog } = useDebugLog(setSubmitError);
   const { preview, isPreviewLoading, getPendingInfo } = usePreview(url);
   const urlLines = useMemo(() => parseUrlLines(url), [url]);
@@ -197,13 +202,13 @@ export function HomeScreen() {
   const hasActiveJob = visibleJobs.some((j) => !isFinishedPhase(j.phase));
   const hasFinishedJob = visibleJobs.some((j) => isFinishedPhase(j.phase));
   const now = useNow(hasActiveJob);
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const isLowWindow = Platform.OS === "web" && windowHeight < LOW_WINDOW_HEIGHT;
-  // Two-column layout only pays off once there's actually a job list to put next to the form.
-  const useTwoColumnLayout = windowWidth >= WIDE_LAYOUT_BREAKPOINT && jobs.length > 0;
+  // Decided by the width alone: if it depended on the downloads too, the form would jump with the first one.
+  const isWide = useWindowDimensions().width >= WIDE_LAYOUT_BREAKPOINT;
+  const topInset = useTopInset();
 
   useEffect(() => {
     return downloader.subscribe((nextJobs, nextSetup) => {
+      initialJobIds.current ??= new Set(nextJobs.map((job) => job.id));
       setJobs(nextJobs);
       setSetup(nextSetup);
     });
@@ -255,6 +260,11 @@ export function HomeScreen() {
   function removeDismissedJobs() {
     dismissedIds.forEach((id) => downloader.removeJob(id));
     setDismissedIds(new Set());
+  }
+
+  function handleClearUrl() {
+    setUrl("");
+    urlInputRef.current?.focus();
   }
 
   async function handlePaste() {
@@ -415,110 +425,131 @@ export function HomeScreen() {
   }
 
   const formSection = (
-    <>
+    <View style={[styles.panel, styles.form]}>
       {downloader.checkServer && <ServerNotice checkServer={downloader.checkServer} />}
-      <View style={styles.urlRow}>
-        <TextInput
-          ref={urlInputRef}
-          style={[styles.urlInput, isUrlFocused && styles.urlInputFocused]}
-          placeholder={translate("home.urlPlaceholder")}
-          placeholderTextColor={colors.textFaint}
-          value={url}
-          onChangeText={setUrl}
-          onKeyPress={handleUrlKeyPress}
-          onFocus={() => setIsUrlFocused(true)}
-          onBlur={() => setIsUrlFocused(false)}
-          autoCapitalize="none"
-          autoCorrect={false}
-          multiline
-          accessibilityLabel={translate("home.urlAccessibilityLabel")}
-        />
-        <Pressable
-          style={withFeedback(styles, styles.pasteButton)}
-          onPress={handlePaste}
-          accessibilityLabel={translate("home.pasteAccessibilityLabel")}
-          accessibilityRole="button"
-        >
-          <Icon name="clipboard-outline" size={22} color={colors.onSecondary} />
-        </Pressable>
-      </View>
+      <Field>
+        {(focusProps) => (
+          <>
+            <TextInput
+              {...focusProps}
+              ref={urlInputRef}
+              style={[styles.fieldInput, styles.linkInput]}
+              placeholder={translate("home.urlPlaceholder")}
+              placeholderTextColor={colors.textFaint}
+              value={url}
+              onChangeText={setUrl}
+              onKeyPress={handleUrlKeyPress}
+              autoCapitalize="none"
+              autoCorrect={false}
+              multiline
+              numberOfLines={Platform.OS === "web" ? Math.min(url.split("\n").length, MAX_LINK_LINES) : undefined}
+              accessibilityLabel={translate("home.urlAccessibilityLabel")}
+            />
+            {url === "" ? (
+              <IconButton icon="clipboard-outline" label={translate("home.pasteAccessibilityLabel")} onPress={handlePaste} isTinted />
+            ) : (
+              <IconButton icon="close-circle" label={translate("home.clearUrl")} onPress={handleClearUrl} />
+            )}
+          </>
+        )}
+      </Field>
 
-      {urlValidation && (
-        <Text style={[styles.searchMessage, urlValidation.platformId ? styles.successText : styles.errorText]}>
-          {urlValidation.platformId
-            ? translate(urlValidation.isPlaylist ? "home.urlPlaylistDetected" : "home.urlRecognizedPlatform", {
-                platform: translate(`platforms.${urlValidation.platformId}`),
-              })
-            : translate("home.urlNotSupported")}
-        </Text>
-      )}
-      {isPlaylistLoading && <Text style={styles.searchMessage}>{translate("home.loadingPlaylist")}</Text>}
-      {isPreviewLoading && !preview && !isUrlInvalid && (
-        <Text style={styles.searchMessage}>{translate("home.searchingVideo")}</Text>
-      )}
-      {preview && (
-        <View style={styles.previewCard}>
-          {preview.info.thumbnail && (
+      <Reveal isOpen={urlValidation !== null}>
+        {urlValidation && (
+          <View style={styles.foldedBelow}>
+            <Notice
+              kind={urlValidation.platformId ? "success" : "error"}
+              text={
+                urlValidation.platformId
+                  ? translate(urlValidation.isPlaylist ? "home.urlPlaylistDetected" : "home.urlRecognizedPlatform", {
+                      platform: translate(`platforms.${urlValidation.platformId}`),
+                    })
+                  : translate("home.urlNotSupported")
+              }
+            />
+          </View>
+        )}
+      </Reveal>
+      {/* The placeholder has the size of the result, so only the first opening moves anything. */}
+      <Reveal isOpen={preview !== null || (isPreviewLoading && !isUrlInvalid)}>
+        <View style={[styles.previewCard, styles.foldedBelow]}>
+          {preview?.info.thumbnail ? (
             <Image testID="preview-thumbnail" source={{ uri: preview.info.thumbnail }} style={styles.previewThumbnail} />
+          ) : (
+            <View style={styles.previewThumbnail} />
           )}
           <View style={styles.previewInfo}>
-            <Text style={styles.previewTitle} numberOfLines={2}>
-              {displayTitle(preview.info.title)}
-            </Text>
-            {hasPositiveDuration(preview.info.duration) && (
-              <Text style={styles.previewMeta}>{formatDuration(preview.info.duration)}</Text>
+            {preview ? (
+              <>
+                <Text style={styles.previewTitle} numberOfLines={2}>
+                  {displayTitle(preview.info.title)}
+                </Text>
+                {hasPositiveDuration(preview.info.duration) && (
+                  <Text style={styles.previewMeta}>{formatDuration(preview.info.duration)}</Text>
+                )}
+              </>
+            ) : (
+              <Text style={styles.previewMeta}>{translate("home.searchingVideo")}</Text>
             )}
           </View>
         </View>
-      )}
-      {preview?.info.thumbnail && (
-        <ThumbnailSaveButton
-          key={preview.url}
-          video={{ url: preview.url, thumbnail: preview.info.thumbnail, title: preview.info.title }}
+      </Reveal>
+      <Reveal isOpen={Boolean(preview?.info.thumbnail)}>
+        {preview?.info.thumbnail && (
+          <ThumbnailSaveButton
+            key={preview.url}
+            video={{ url: preview.url, thumbnail: preview.info.thumbnail, title: preview.info.title }}
+          />
+        )}
+      </Reveal>
+
+      <View style={styles.formControls}>
+        <Segmented
+          label={translate("home.formatLabel")}
+          options={formatOptions}
+          value={format}
+          onChange={handleFormatChange}
+          scale={formScale}
         />
-      )}
-
-      <View style={styles.optionsRow}>
-        <View style={styles.optionsCol}>
-          <Text style={styles.label}>{translate("home.formatLabel")}</Text>
-          <Dropdown label={translate("home.formatLabel")} options={formatOptions} value={format} onChange={handleFormatChange} scale={formScale} />
-        </View>
-        <View style={styles.optionsCol}>
-          <Text style={styles.label}>{translate("home.qualityLabel")}</Text>
-          <Dropdown label={translate("home.qualityLabel")} options={qualityOptions[format]} value={quality} onChange={handleQualityChange} scale={formScale} />
-        </View>
+        <Dropdown
+          label={translate("home.qualityLabel")}
+          options={qualityOptions[format]}
+          value={quality}
+          onChange={handleQualityChange}
+          scale={formScale}
+        />
+        <Button
+          icon="download-outline"
+          label={translate(
+            isPlaylistLoading
+              ? "home.downloadButtonPlaylistLoading"
+              : isSubmitting
+                ? "home.downloadButtonSubmitting"
+                : "home.downloadButton"
+          )}
+          onPress={handleConvert}
+          disabled={isDownloadDisabled}
+          isBusy={isFormBusy}
+          scale={formScale}
+          style={{ minHeight: 50 * formScale }}
+        />
       </View>
-
-      <Pressable
-        style={withFeedback(styles, [styles.downloadFormButton, isDownloadDisabled && styles.buttonDisabled])}
-        onPress={handleConvert}
-        disabled={isDownloadDisabled}
-        accessibilityRole="button"
-      >
-        <Text style={styles.downloadFormButtonText}>
-          {isPlaylistLoading
-            ? translate("home.downloadButtonPlaylistLoading")
-            : isSubmitting
-              ? translate("home.downloadButtonSubmitting")
-              : translate("home.downloadButton")}
-        </Text>
-      </Pressable>
-      {submitError && (
-        <Text style={[styles.errorText, styles.submitError]} accessibilityRole="alert">
-          {submitError}
-        </Text>
-      )}
-    </>
+      <Reveal isOpen={submitError !== null}>
+        <View style={styles.foldedBelow}>{submitError && <Notice kind="error" text={submitError} />}</View>
+      </Reveal>
+    </View>
   );
 
   const groupStats = computeGroupStats(visibleJobs);
 
   const renderedJobs: ReactNode[] = [];
   const seenGroupIds = new Set<string>();
-  for (const job of visibleJobs) {
-    if (job.groupId && !seenGroupIds.has(job.groupId)) {
+  // Cleared jobs stay in the list folded up, so that clearing and undoing both move smoothly.
+  for (const job of jobs) {
+    const isDismissed = dismissedIds.has(job.id);
+    const stats = job.groupId && !isDismissed && !seenGroupIds.has(job.groupId) ? groupStats.get(job.groupId) : undefined;
+    if (job.groupId && stats) {
       seenGroupIds.add(job.groupId);
-      const stats = groupStats.get(job.groupId)!;
       renderedJobs.push(
         <Text key={`group-${job.groupId}`} style={styles.groupHeader}>
           {translate("home.groupProgress", {
@@ -529,88 +560,82 @@ export function HomeScreen() {
         </Text>
       );
     }
+    const isFirst = job.id === visibleJobs[0]?.id;
     renderedJobs.push(
-      <JobCard
-        key={job.id}
-        job={job}
-        now={now}
-        onCancel={() => downloader.cancel(job.id)}
-        onRetry={() => handleRetry(job)}
-        onShare={(filenameOverride) => handleShare(job, filenameOverride)}
-        isSharing={sharingId === job.id}
-        onSave={
-          downloader.saveToDownloads
-            ? (filenameOverride) => downloader.saveToDownloads!(job, filenameOverride)
-            : undefined
-        }
-      />
+      <Reveal key={job.id} isOpen={!isDismissed} startsOpen={initialJobIds.current?.has(job.id)}>
+        {!isFirst && <View style={styles.settingsSeparator} />}
+        <JobCard
+          job={job}
+          now={now}
+          onCancel={() => downloader.cancel(job.id)}
+          onRetry={() => handleRetry(job)}
+          onShare={(filenameOverride) => handleShare(job, filenameOverride)}
+          isSharing={sharingId === job.id}
+          onSave={
+            downloader.saveToDownloads
+              ? (filenameOverride) => downloader.saveToDownloads!(job, filenameOverride)
+              : undefined
+          }
+        />
+      </Reveal>
     );
   }
 
-  const jobsSection = jobs.length > 0 && (
-    <>
-      {hasFinishedJob && (
-        <Pressable
-          style={withFeedback(styles, [styles.linkButton, useTwoColumnLayout && styles.linkFlushTop])}
-          onPress={handleClearFinished}
-          accessibilityRole="button"
-        >
-          <Text style={styles.linkText}>{translate("home.clearFinished")}</Text>
-        </Pressable>
-      )}
-      <ScrollView
-        testID="job-list"
-        style={[
-          styles.jobList,
-          useTwoColumnLayout && !hasFinishedJob && styles.flushTop,
-          isLowWindow && styles.contentHeight,
-        ]}
-      >
-        {renderedJobs}
-      </ScrollView>
-      {dismissedCount > 0 && <UndoBar count={dismissedCount} onUndo={() => setDismissedIds(new Set())} />}
-    </>
+  const jobsSection = (
+    <View style={styles.panel}>
+      <View style={styles.downloadsHeader}>
+        <Text style={styles.downloadsTitle} accessibilityRole="header">
+          {translate("home.downloadsTitle")}
+        </Text>
+        {hasFinishedJob && <Button kind="plain" label={translate("home.clearFinished")} onPress={handleClearFinished} />}
+      </View>
+      <View testID="job-list">{renderedJobs}</View>
+      <Reveal isOpen={visibleJobs.length === 0} startsOpen>
+        <EmptyState icon="cloud-download-outline" title={translate("home.empty")} hint={translate("home.emptyHint")} />
+      </Reveal>
+      <Reveal isOpen={dismissedCount > 0}>
+        <View style={styles.downloadsFooter}>
+          <UndoBar count={dismissedCount} onUndo={() => setDismissedIds(new Set())} />
+        </View>
+      </Reveal>
+    </View>
   );
 
+  const setupMessage = isSetupMessagePhase(setup.phase) && (
+    <Notice kind={setup.phase === "failed" ? "error" : "info"} text={translate(setup.message, setup.messageParams)} />
+  );
+  const debugLogButton = downloader.getDebugLogFileUri && (
+    <Button
+      kind="plain"
+      icon="bug-outline"
+      label={translate(isSendingLog ? "home.debugLogPreparing" : "home.debugLogSend")}
+      onPress={sendLog}
+      isBusy={isSendingLog}
+    />
+  );
+  const contentStyle = [styles.homeContent, { paddingTop: 16 + topInset }];
+
   return (
-    <View style={styles.page}>
-      <View
-        style={[
-          styles.card,
-          styles.cardHome,
-          useTwoColumnLayout && styles.cardWide,
-          isLowWindow && styles.cardLowWindow,
-        ]}
-      >
-        {isSetupMessagePhase(setup.phase) && (
-          <Text style={[styles.searchMessage, setup.phase === "failed" && styles.errorText]}>
-            {translate(setup.message, setup.messageParams)}
-          </Text>
-        )}
-
-        {downloader.getDebugLogFileUri && (
-          <Pressable
-            style={withFeedback(styles, styles.linkButton)}
-            onPress={sendLog}
-            disabled={isSendingLog}
-            accessibilityRole="button"
-          >
-            <Text style={styles.linkText}>{isSendingLog ? translate("home.debugLogPreparing") : translate("home.debugLogSend")}</Text>
-          </Pressable>
-        )}
-
-        {useTwoColumnLayout ? (
-          <View style={[styles.twoColumnRow, isLowWindow && styles.contentHeight]}>
-            <View style={styles.twoColumnLeft}>{formSection}</View>
-            <View style={styles.twoColumnRight}>{jobsSection}</View>
-          </View>
-        ) : (
-          <>
+    <View style={styles.home}>
+      {isWide ? (
+        <View style={styles.homeWide}>
+          <ScrollView style={styles.homeWideForm} contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled">
+            {setupMessage}
             {formSection}
+            {debugLogButton}
+          </ScrollView>
+          <ScrollView style={styles.homeWideDownloads} contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled">
             {jobsSection}
-          </>
-        )}
-      </View>
+          </ScrollView>
+        </View>
+      ) : (
+        <ScrollView contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled">
+          {setupMessage}
+          {formSection}
+          {jobsSection}
+          {debugLogButton}
+        </ScrollView>
+      )}
       {isDraggingLink && (
         <View style={styles.dropOverlay}>
           <Text style={styles.dropOverlayText}>{translate("home.dropLink")}</Text>

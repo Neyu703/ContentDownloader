@@ -92,7 +92,7 @@ describe("App", () => {
   it("renders the Home tab once i18n initialization resolves", async () => {
     await render(<App />);
     await waitFor(() => expect(screen.getByText("Herunterladen")).toBeTruthy());
-    expect(screen.queryByText("Änderungsprotokoll")).toBeNull();
+    await waitFor(() => expect(screen.queryByText("Änderungsprotokoll")).toBeNull());
   });
 
   it("checks for a version update using the app's configured version", async () => {
@@ -113,8 +113,8 @@ describe("App", () => {
     await waitFor(() => expect(screen.getByText("Änderungsprotokoll")).toBeTruthy());
 
     await act(async () => {
-      fireEvent.press(screen.getByText("Schließen"));
+      fireEvent.press(screen.getByLabelText("Schließen"));
     });
-    expect(screen.queryByText("Änderungsprotokoll")).toBeNull();
+    await waitFor(() => expect(screen.queryByText("Änderungsprotokoll")).toBeNull());
   });
 });

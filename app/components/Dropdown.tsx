@@ -1,79 +1,71 @@
 import { useState } from "react";
-import { Modal, Pressable, Text, View } from "react-native";
-import { useStyles } from "../styles/useStyles";
-import { withFeedback } from "../styles/interactive";
+import { Pressable, Text, View } from "react-native";
 import { dropdownButtonShape, dropdownButtonTextShape } from "../styles/dropdown";
+import { withActiveTint, withFeedback } from "../styles/interactive";
+import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
 import { Icon } from "./Icon";
+import { OverlayModal } from "./OverlayModal";
 
+/** A field that names what is chosen and opens the list of options. */
 export function Dropdown<T extends string>({
   options,
   value,
   onChange,
-  scale,
+  scale = 1,
   label,
 }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
-  /** Optional size multiplier (default 1, no-op) — only HomeScreen's Format/Quality dropdowns pass one, scaled by the "Formular-Größe" display preference. */
+  /** Size multiplier from the "form size" display preference. */
   scale?: number;
-  /** Names the field for screen readers, which would otherwise only read the chosen value. */
   label: string;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
-  const selected = options.find((o) => o.value === value);
-  // Only recompute via the factory when actually scaled — otherwise reuse the static stylesheet
-  // entry every other Dropdown instance (e.g. Settings' language/theme pickers) already shares.
-  const isScaled = scale != null && scale !== 1;
-  const buttonStyle = isScaled ? dropdownButtonShape(colors, scale) : styles.dropdownButton;
-  const textStyle = isScaled ? dropdownButtonTextShape(colors, scale) : styles.dropdownButtonText;
+  const chosenLabel = options.find((option) => option.value === value)?.label ?? "";
+  const textShape = dropdownButtonTextShape(colors, scale);
 
   return (
     <>
       <Pressable
-        style={withFeedback(styles, buttonStyle)}
+        style={withFeedback(styles, dropdownButtonShape(colors, scale))}
         onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${selected?.label ?? ""}`}
+        accessibilityLabel={`${label}: ${chosenLabel}`}
         aria-expanded={open}
       >
-        <Text style={[textStyle, styles.dropdownButtonLabel]}>{selected?.label ?? ""}</Text>
-        <Icon name="chevron-down" size={16} color={colors.textMuted} />
+        <Text style={[textShape, styles.dropdownLabel]}>{label}</Text>
+        <Text style={[textShape, styles.dropdownValue]} numberOfLines={1}>
+          {chosenLabel}
+        </Text>
+        <Icon name="chevron-down" size={16 * scale} color={colors.textMuted} />
       </Pressable>
-      <Modal
-        testID="dropdown-modal"
-        visible={open}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setOpen(false)}
-      >
-        <Pressable
-          testID="dropdown-overlay"
-          style={styles.dropdownOverlay}
-          onPress={() => setOpen(false)}
-          accessibilityRole="none"
-        >
-          <View style={styles.dropdownMenu} accessibilityRole="menu">
-            {options.map((option) => (
+      <OverlayModal visible={open} onClose={() => setOpen(false)} title={label}>
+        <View accessibilityRole="menu">
+          {options.map((option) => {
+            const isChosen = option.value === value;
+            return (
               <Pressable
                 key={option.value}
-                style={withFeedback(styles, [styles.dropdownOption, option.value === value && styles.dropdownOptionSelected])}
+                style={withActiveTint(styles.dropdownOption, styles.settingsRowActive)}
                 onPress={() => {
                   onChange(option.value);
                   setOpen(false);
                 }}
                 accessibilityRole="menuitem"
-                aria-selected={option.value === value}
+                accessibilityLabel={option.label}
+                aria-selected={isChosen}
               >
-                <Text style={styles.dropdownOptionText}>{option.label}</Text>
+                <Text style={[styles.dropdownOptionText, isChosen && styles.dropdownOptionChosen]}>{option.label}</Text>
+                {isChosen && <Icon name="checkmark" size={20} color={colors.accentText} />}
               </Pressable>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
+            );
+          })}
+        </View>
+      </OverlayModal>
     </>
   );
 }

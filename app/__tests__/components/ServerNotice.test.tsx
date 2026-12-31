@@ -1,5 +1,5 @@
 import { Linking } from "react-native";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { ServerNotice } from "../../components/ServerNotice";
 import { initI18n } from "../../i18n";
 import { de } from "../../i18n/locales/de";
@@ -33,7 +33,7 @@ it("shows the notice, checks again and disappears when the server answers", asyn
   await fireEvent.press(screen.getByText(texts.checkAgain));
   expect(screen.getByText(texts.checking)).toBeTruthy();
   await act(async () => answer(true));
-  expect(screen.queryByText(texts.title)).toBeNull();
+  await waitFor(() => expect(screen.queryByText(texts.title)).toBeNull());
   expect(checkServer).toHaveBeenCalledTimes(2);
 });
 

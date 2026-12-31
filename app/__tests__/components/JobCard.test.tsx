@@ -1,5 +1,6 @@
-import { Alert } from "react-native";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import type { ReactElement } from "react";
+import { AccessibilityInfo, Alert, Animated } from "react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { JobCard } from "../../components/JobCard";
 import { useDisplayPreferences } from "../../display/DisplayPreferencesContext";
 import { DEFAULT_DEBUG_FIELDS, type DebugFieldsVisibility } from "../../display/displayPreferences";
@@ -57,6 +58,13 @@ const BASE_JOB: JobState = {
 
 function noop() {}
 async function noopAsync() {}
+
+/** Renders a card and unfolds its details, if it has any. */
+async function renderOpened(card: ReactElement) {
+  await render(card);
+  const toggle = screen.queryByLabelText("Details ausklappen");
+  if (toggle) await fireEvent.press(toggle);
+}
 
 describe("JobCard — header", () => {
   it("renders the thumbnail when present", async () => {
@@ -122,7 +130,7 @@ describe("JobCard — phase-specific body", () => {
 
   it("shows the PHASE_LABELS text for done", async () => {
     await render(<JobCard job={{ ...BASE_JOB, phase: "done" }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
-    expect(screen.getByText("Fertig!")).toBeTruthy();
+    expect(screen.getByText("Fertig")).toBeTruthy();
   });
 
   it("shows the PHASE_LABELS text for cancelled", async () => {
@@ -159,76 +167,65 @@ describe("JobCard — stalled hint", () => {
 
 describe("JobCard — progress percent and eta", () => {
   it("uses the explicit progress value when present", async () => {
-    await render(<JobCard job={{ ...BASE_JOB, progress: 77 }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    await renderOpened(<JobCard job={{ ...BASE_JOB, progress: 77 }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
     expect(screen.getByText("Fortschritt: 77.0%")).toBeTruthy();
   });
 
-  it("falls back to 90% while converting with no explicit progress", async () => {
-    await render(
-      <JobCard job={{ ...BASE_JOB, phase: "converting", progress: null }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />
+  it("shows the rounded percentage next to the phase and in the bar", async () => {
+    await render(<JobCard job={{ ...BASE_JOB, progress: 77.4 }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    expect(screen.getByText("77 %")).toBeTruthy();
+    expect(screen.getByLabelText("Lädt herunter…").props["aria-valuenow"]).toBe(77);
+  });
+
+  it.each([
+    ["queued", "In der Warteschlange…"],
+    ["fetching_info", "Lade Video-Informationen…"],
+    ["converting", "Wird konvertiert…"],
+    ["merging", "Führt Video und Audio zusammen…"],
+  ] as const)("invents no percentage while there is none (%s)", async (phase, label) => {
+    await renderOpened(
+      <JobCard job={{ ...BASE_JOB, phase, progress: null }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />
     );
-    // No numeric "Fortschritt:" line renders when progress is null; the 90% only drives the bar width,
-    // so assert indirectly via the debug box omitting the progress line while the phase label still shows.
-    expect(screen.getByText("Wird konvertiert…")).toBeTruthy();
+    expect(screen.getByText(label)).toBeTruthy();
+    expect(screen.queryByText(/ %$/)).toBeNull();
     expect(screen.queryByText(/^Fortschritt:/)).toBeNull();
-  });
-
-  it("falls back to 90% while merging with no explicit progress", async () => {
-    await render(
-      <JobCard job={{ ...BASE_JOB, phase: "merging", progress: null }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />
-    );
-    expect(screen.getByText("Führt Video und Audio zusammen…")).toBeTruthy();
-  });
-
-  it("falls back to 10% for any other active phase with no explicit progress", async () => {
-    await render(
-      <JobCard job={{ ...BASE_JOB, phase: "fetching_info", progress: null }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />
-    );
-    expect(screen.getByText("Lade Video-Informationen…")).toBeTruthy();
-    expect(JSON.stringify(screen.toJSON())).toContain('{"width":"10%"}');
-  });
-
-  it("shows an empty bar while a queued job has no progress yet", async () => {
-    await render(
-      <JobCard job={{ ...BASE_JOB, phase: "queued", progress: null }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />
-    );
-    expect(JSON.stringify(screen.toJSON())).toContain('{"width":"0%"}');
+    expect(screen.getByLabelText(label).props["aria-valuenow"]).toBeUndefined();
   });
 
   it("shows the eta badge and debug line when etaSeconds is positive", async () => {
-    await render(<JobCard job={{ ...BASE_JOB, etaSeconds: 45 }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    await renderOpened(<JobCard job={{ ...BASE_JOB, etaSeconds: 45 }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
     expect(screen.getByText("ETA: 45s")).toBeTruthy();
   });
 
   it("omits the eta when null", async () => {
-    await render(<JobCard job={{ ...BASE_JOB, etaSeconds: null }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    await renderOpened(<JobCard job={{ ...BASE_JOB, etaSeconds: null }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
     expect(screen.queryByText(/^ETA:/)).toBeNull();
   });
 
   it("omits the eta when zero", async () => {
-    await render(<JobCard job={{ ...BASE_JOB, etaSeconds: 0 }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    await renderOpened(<JobCard job={{ ...BASE_JOB, etaSeconds: 0 }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
     expect(screen.queryByText(/^ETA:/)).toBeNull();
   });
 });
 
 describe("JobCard — estimated final size", () => {
   it("shows an estimate for audio with a known duration", async () => {
-    await render(<JobCard job={BASE_JOB} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    await renderOpened(<JobCard job={BASE_JOB} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
     expect(screen.getByText(/Geschätzte Endgröße:/)).toBeTruthy();
   });
 
   it("omits the estimate for video", async () => {
-    await render(<JobCard job={{ ...BASE_JOB, format: "video" }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    await renderOpened(<JobCard job={{ ...BASE_JOB, format: "video" }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
     expect(screen.queryByText(/Geschätzte Endgröße:/)).toBeNull();
   });
 
   it("omits the estimate when duration is null", async () => {
-    await render(<JobCard job={{ ...BASE_JOB, duration: null }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    await renderOpened(<JobCard job={{ ...BASE_JOB, duration: null }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
     expect(screen.queryByText(/Geschätzte Endgröße:/)).toBeNull();
   });
 
   it("omits the estimate when duration is zero", async () => {
-    await render(<JobCard job={{ ...BASE_JOB, duration: 0 }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    await renderOpened(<JobCard job={{ ...BASE_JOB, duration: 0 }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
     expect(screen.queryByText(/Geschätzte Endgröße:/)).toBeNull();
   });
 });
@@ -245,38 +242,31 @@ describe("JobCard — details expand/collapse and debug lines", () => {
   });
 
   it("shows the downloaded/total MB line only when totalMB is known, with '?' when downloadedMB is unknown", async () => {
-    await render(
+    await renderOpened(
       <JobCard job={{ ...BASE_JOB, downloadedMB: undefined }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />
     );
     expect(screen.getByText(/Heruntergeladen: \? \//)).toBeTruthy();
   });
 
   it("omits the downloaded/total line when totalMB is unknown", async () => {
-    await render(
+    await renderOpened(
       <JobCard job={{ ...BASE_JOB, totalMB: undefined }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />
     );
     expect(screen.queryByText(/Heruntergeladen:/)).toBeNull();
   });
 
   it("shows the speed line when known, omits it when unknown", async () => {
-    await render(<JobCard job={BASE_JOB} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    await renderOpened(<JobCard job={BASE_JOB} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
     expect(screen.getByText(/Geschwindigkeit:/)).toBeTruthy();
   });
 
-  it("stores the debug box's measured height on layout", async () => {
-    await render(<JobCard job={BASE_JOB} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
-    const box = screen.getByTestId("job-debug-box");
-    fireEvent(box, "layout", { nativeEvent: { layout: { height: 120, width: 300, x: 0, y: 0 } } });
-    expect(box).toBeTruthy();
-  });
-
   it("shows the last raw line when non-empty, omits it when empty", async () => {
-    await render(<JobCard job={{ ...BASE_JOB, lastLine: "" }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    await renderOpened(<JobCard job={{ ...BASE_JOB, lastLine: "" }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
     expect(screen.queryByText("[download] 42%")).toBeNull();
   });
 
   it("prefers the translated lastLineKey over the raw lastLine text when both are present", async () => {
-    await render(
+    await renderOpened(
       <JobCard
         job={{ ...BASE_JOB, lastLineKey: "job.retrying", lastLineParams: { attempt: 2, maxAttempts: 3 } }}
         now={Date.now()}
@@ -302,22 +292,21 @@ describe("JobCard — details expand/collapse and debug lines", () => {
       duration: null,
       lastLine: "",
     };
-    await render(<JobCard job={emptyJob} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    await renderOpened(<JobCard job={emptyJob} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
     expect(screen.queryByTestId("job-debug-box")).toBeNull();
-    expect(screen.queryByLabelText("Details ausklappen")).toBeNull();
     expect(screen.queryByLabelText("Details einklappen")).toBeNull();
   });
 
   it("hides a field's debug line when the user disabled it, even though its data is present", async () => {
     mockDebugFields({ progress: false });
-    await render(<JobCard job={BASE_JOB} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    await renderOpened(<JobCard job={BASE_JOB} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
     expect(screen.queryByText(/Fortschritt:/)).toBeNull();
     expect(screen.getByText(/Geschwindigkeit:/)).toBeTruthy();
   });
 
   it("hides the downloaded/estimated-size/eta/raw-status lines when their fields are disabled", async () => {
     mockDebugFields({ downloaded: false, estimatedSize: false, eta: false, rawStatus: false });
-    await render(<JobCard job={BASE_JOB} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    await renderOpened(<JobCard job={BASE_JOB} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
     expect(screen.queryByText(/Heruntergeladen:/)).toBeNull();
     expect(screen.queryByText(/Geschätzte Endgröße:/)).toBeNull();
     expect(screen.queryByText(/ETA:/)).toBeNull();
@@ -326,7 +315,7 @@ describe("JobCard — details expand/collapse and debug lines", () => {
 
   it("still shows the toggle via a later field even when progress itself has no data", async () => {
     const job: JobState = { ...BASE_JOB, progress: null };
-    await render(<JobCard job={job} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    await renderOpened(<JobCard job={job} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
     expect(screen.getByTestId("job-debug-box")).toBeTruthy();
     expect(screen.queryByText(/Fortschritt:/)).toBeNull();
     expect(screen.getByText(/Heruntergeladen:/)).toBeTruthy();
@@ -342,7 +331,7 @@ describe("JobCard — details expand/collapse and debug lines", () => {
       etaSeconds: null,
       duration: null,
     };
-    await render(<JobCard job={job} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    await renderOpened(<JobCard job={job} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
     expect(screen.getByTestId("job-debug-box")).toBeTruthy();
     expect(screen.getByText("[download] 42%")).toBeTruthy();
   });
@@ -350,7 +339,7 @@ describe("JobCard — details expand/collapse and debug lines", () => {
   it("cascades through every disabled field down to the last one that still has data", async () => {
     mockDebugFields({ estimatedSize: false, speed: false, eta: false });
     const job: JobState = { ...BASE_JOB, progress: null, totalMB: undefined, downloadedMB: undefined };
-    await render(<JobCard job={job} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    await renderOpened(<JobCard job={job} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
     expect(screen.getByTestId("job-debug-box")).toBeTruthy();
     expect(screen.queryByText(/Geschätzte Endgröße:/)).toBeNull();
     expect(screen.queryByText(/Geschwindigkeit:/)).toBeNull();
@@ -360,8 +349,7 @@ describe("JobCard — details expand/collapse and debug lines", () => {
 
   it("hides the running-since line only when its own field is disabled", async () => {
     mockDebugFields({ runningSince: false });
-    await render(<JobCard job={BASE_JOB} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
-    await fireEvent.press(screen.getByLabelText("Details ausklappen"));
+    await renderOpened(<JobCard job={BASE_JOB} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
     expect(screen.queryByText(/Läuft seit:/)).toBeNull();
   });
 });
@@ -401,13 +389,13 @@ describe("JobCard — actions", () => {
   it("shows Abbrechen while not finished, calls onCancel", async () => {
     const onCancel = jest.fn();
     await render(<JobCard job={BASE_JOB} now={Date.now()} onCancel={onCancel} onRetry={noop} onShare={noop} isSharing={false} />);
-    await fireEvent.press(screen.getByText("Abbrechen"));
+    await fireEvent.press(screen.getByLabelText("Abbrechen: My Song"));
     expect(onCancel).toHaveBeenCalled();
   });
 
   it("hides Abbrechen once finished", async () => {
     await render(<JobCard job={{ ...BASE_JOB, phase: "done" }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
-    expect(screen.queryByText("Abbrechen")).toBeNull();
+    expect(screen.queryByLabelText("Abbrechen: My Song")).toBeNull();
   });
 
   it("shows Erneut versuchen on error and calls onRetry", async () => {
@@ -458,6 +446,34 @@ describe("JobCard — actions", () => {
       <JobCard job={{ ...BASE_JOB, phase: "done", ext: null }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} onSave={noopAsync} />
     );
     expect(screen.getByText(" speichern")).toBeTruthy();
+  });
+});
+
+describe("JobCard — reduced motion", () => {
+  it("turns the chevron at once", async () => {
+    const [, sendReducedMotion] = jest
+      .mocked(AccessibilityInfo.addEventListener)
+      .mock.calls.find(([type]) => String(type) === "reduceMotionChanged") as unknown as [string, (isReduced: boolean) => void];
+    sendReducedMotion(true);
+    await render(<JobCard job={BASE_JOB} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    const timing = jest.spyOn(Animated, "timing");
+    await fireEvent.press(screen.getByLabelText("Details ausklappen"));
+    expect(timing).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ toValue: 1, duration: 0 }));
+    timing.mockRestore();
+    await act(async () => sendReducedMotion(false));
+  });
+});
+
+describe("JobCard — finishing while on screen", () => {
+  it("replaces the progress with the result", async () => {
+    const card = (phase: JobState["phase"]) => (
+      <JobCard job={{ ...BASE_JOB, phase, ext: "mp3" }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />
+    );
+    await render(card("downloading"));
+    await screen.rerender(card("done"));
+    await waitFor(() => expect(screen.queryByText("42 %")).toBeNull());
+    expect(screen.getByText("Fertig")).toBeTruthy();
+    expect(screen.getByText("MP3 herunterladen")).toBeTruthy();
   });
 });
 
