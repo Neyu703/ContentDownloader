@@ -14,6 +14,8 @@ export function createNativeYtdlpMock() {
     requestNotificationPermission: jest.fn().mockResolvedValue(true),
     saveToDownloads: jest.fn().mockResolvedValue("content://downloads/x"),
     saveThumbnail: jest.fn().mockResolvedValue("content://downloads/t"),
+    getAutoSave: jest.fn().mockResolvedValue(false),
+    setAutoSave: jest.fn().mockResolvedValue(undefined),
     pickDownloadsFolder: jest.fn().mockResolvedValue(null),
     getDownloadsFolderName: jest.fn().mockResolvedValue(null),
     resetDownloadsFolder: jest.fn().mockResolvedValue(undefined),

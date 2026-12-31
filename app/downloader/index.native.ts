@@ -29,6 +29,10 @@ function toJobState(job: NativeJob): JobState {
     ext: job.ext,
     errorKey: job.error ?? undefined,
     errorParams: toParams(job.errorParams),
+    savedTo: job.savedTo ?? undefined,
+    saveErrorKey: job.saveError ?? undefined,
+    saveErrorParams: toParams(job.saveErrorParams),
+    isFromLastRun: job.isFromLastRun,
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
     groupId: job.groupId,
@@ -146,6 +150,14 @@ export const downloader: Downloader = {
 
   async saveThumbnail({ thumbnail, title }) {
     await Ytdlp.saveThumbnail(thumbnail, sanitizeFilename(displayTitle(title) ?? "thumbnail"));
+  },
+
+  async getAutoSave() {
+    return Ytdlp.getAutoSave();
+  },
+
+  async setAutoSave(isOn: boolean) {
+    await Ytdlp.setAutoSave(isOn);
   },
 
   async pickDownloadsFolder() {

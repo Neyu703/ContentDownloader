@@ -59,7 +59,7 @@ export function JobCard({
   const jobScale = SIZE_SCALE_FACTORS[preferences.jobCardSize];
   // User-edited filename for a finished job, overriding the auto-picked title — null until touched.
   const [customName, setCustomName] = useState<string | null>(null);
-  const { saveState, handleSavePress } = useJobSave(onSave, customName);
+  const { saveState, handleSavePress } = useJobSave(onSave, customName, job.savedTo !== undefined);
   // Collapsed by default — the always-visible core line below (speed/ETA, or the phase label as a
   // fallback) already gives a glance-worthy summary without the full metadata box.
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
@@ -134,6 +134,12 @@ export function JobCard({
   const actionLabel = (action: string): string =>
     translate("jobCard.actionAccessibilityLabel", { action, title: displayTitle(job.title) ?? job.url });
   const phaseLabel = translate(`phase.${job.phase}`);
+  // Says where the file went when it was saved without a tap. A browser does not tell the folder.
+  const savedLabel = job.savedTo
+    ? onSave
+      ? translate("jobCard.savedToFolder", { folder: job.savedTo.folder ?? translate("jobCard.defaultFolder") })
+      : translate("jobCard.savedByBrowser")
+    : null;
   const statusLine = (
     <>
       <Text style={styles.statusText} numberOfLines={2}>
@@ -227,7 +233,7 @@ export function JobCard({
               <Notice kind="error" text={errorText} />
             ) : (
               <Pop isActive={job.phase === "done"} startsStill={startPhase === "done"}>
-                <Notice kind={job.phase === "done" ? "success" : "info"} text={phaseLabel} />
+                <Notice kind={job.phase === "done" ? "success" : "info"} text={savedLabel ?? phaseLabel} />
               </Pop>
             )}
             <View style={styles.jobActions}>
@@ -280,6 +286,12 @@ export function JobCard({
                 <ThumbnailSaveButton video={{ url: job.url, thumbnail: job.thumbnail, title: job.title }} />
               )}
             </View>
+            {job.saveErrorKey && saveState === "idle" && (
+              <Notice
+                kind="error"
+                text={translate("jobCard.autoSaveFailed", { reason: translate(job.saveErrorKey, job.saveErrorParams) })}
+              />
+            )}
             {saveState === "error" && <Notice kind="error" text={translate("jobCard.saveFailed")} />}
           </View>
         </Reveal>

@@ -78,6 +78,15 @@ export function makeControlStyles(colors: ThemeColors) {
       textAlign: "center",
       marginBottom: 4,
     },
+    shareSheetLink: {
+      color: colors.textSecondary,
+      fontSize: 15,
+      lineHeight: 21,
+      marginBottom: 4,
+    },
+    shareSheetChoice: {
+      minHeight: 52,
+    },
     overlayBackdrop: {
       position: "absolute",
       top: 0,

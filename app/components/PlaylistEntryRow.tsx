@@ -12,10 +12,12 @@ export function PlaylistEntryRow({
   entry,
   checked,
   onToggle,
+  disabled = false,
 }: {
   entry: PlaylistEntry;
   checked: boolean;
   onToggle: () => void;
+  disabled?: boolean;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -23,6 +25,7 @@ export function PlaylistEntryRow({
     <Pressable
       style={withFeedback(styles, styles.playlistEntryRow)}
       onPress={onToggle}
+      disabled={disabled}
       accessibilityRole="checkbox"
       accessibilityLabel={displayTitle(entry.title)}
       aria-checked={checked}

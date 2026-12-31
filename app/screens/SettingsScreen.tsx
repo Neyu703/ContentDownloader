@@ -16,7 +16,7 @@ import { Enter } from "../motion/Enter";
 import { BackgroundPage } from "../settings/BackgroundPage";
 import { DisplayPage } from "../settings/DisplayPage";
 import { LanguagePage } from "../settings/LanguagePage";
-import { SettingsGroup, SettingsRow } from "../settings/SettingsList";
+import { SettingsGroup, SettingsRow, SettingsSwitchRow } from "../settings/SettingsList";
 import { ThemePage } from "../settings/ThemePage";
 import { useLanguageNames } from "../settings/useLanguageNames";
 import { withFeedback } from "../styles/interactive";
@@ -66,6 +66,7 @@ export function SettingsScreen() {
   const [isServerKeyVisible, setIsServerKeyVisible] = useState(false);
   const [downloadsFolderName, setDownloadsFolderName] = useState<string | null>(null);
   const [isPickingFolder, setIsPickingFolder] = useState(false);
+  const [isAutoSaveOn, setIsAutoSaveOn] = useState(false);
 
   // Side by side there is always a page next to the list.
   const page = openPage ?? (isTwoPane ? "theme" : null);
@@ -82,6 +83,7 @@ export function SettingsScreen() {
 
   useEffect(() => {
     downloader.getDownloadsFolderName?.().then(setDownloadsFolderName);
+    downloader.getAutoSave().then(setIsAutoSaveOn);
   }, []);
 
   // Android's back button leaves the open page first, but only while this tab is the visible one.
@@ -105,6 +107,11 @@ export function SettingsScreen() {
     } finally {
       setIsPickingFolder(false);
     }
+  }
+
+  function handleAutoSaveChange(next: boolean) {
+    setIsAutoSaveOn(next);
+    downloader.setAutoSave(next);
   }
 
   async function handleResetDownloadsFolder() {
@@ -156,6 +163,13 @@ export function SettingsScreen() {
       </SettingsGroup>
 
       <SettingsGroup title={translate("settings.sectionDownloads")}>
+        <SettingsSwitchRow
+          label={translate("settings.autoSave")}
+          icon="download"
+          iconColor={TILE.blue}
+          value={isAutoSaveOn}
+          onChange={handleAutoSaveChange}
+        />
         {downloader.pickDownloadsFolder && (
           <SettingsRow
             label={translate("settings.downloadsFolder")}
