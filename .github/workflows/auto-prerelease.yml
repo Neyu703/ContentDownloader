@@ -58,9 +58,11 @@ jobs:
             # X.0 (minor) commits are the real, curated releases and become "latest"; every other
             # X.Y.Z (patch) commit is a pre-release test build, never marked latest.
             PATCH=$(echo "$VERSION" | cut -d. -f3)
-            if [ "$PATCH" = "0" ]; then
-              gh release create "$TAG" --title "$TAG" --notes "$MSG" --latest
-            else
-              gh release create "$TAG" --title "$TAG" --notes "$MSG" --prerelease
-            fi
+            if [ "$PATCH" = "0" ]; then KIND=--latest; else KIND=--prerelease; fi
+            # GitHub sometimes answers with a server error; the tag exists by then, so a second run would skip it.
+            for attempt in 1 2 3; do
+              gh release create "$TAG" --title "$TAG" --notes "$MSG" "$KIND" && break
+              [ "$attempt" = 3 ] && exit 1
+              sleep $((attempt * 20))
+            done
           done

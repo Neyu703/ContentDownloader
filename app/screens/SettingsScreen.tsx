@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Constants from "expo-constants";
 import { useTranslation } from "react-i18next";
 import { useBackground } from "../backgrounds/BackgroundContext";
@@ -23,6 +23,7 @@ import { LanguagePage } from "../settings/LanguagePage";
 import { SettingsGroup, SettingsRow, SettingsSwitchRow } from "../settings/SettingsList";
 import { ThemePage } from "../settings/ThemePage";
 import { useLanguageNames } from "../settings/useLanguageNames";
+import { useUpdateRows } from "../settings/useUpdateRows";
 import { withFeedback } from "../styles/interactive";
 import { useStyles } from "../styles/useStyles";
 import { useTopInset } from "../styles/useTopInset";
@@ -119,6 +120,7 @@ export function SettingsScreen() {
   }
 
   const backup = useBackup();
+  const updateRows = useUpdateRows();
 
   const chosenBackground = backgroundRegistry.find((entry) => entry.id === backgroundId);
 
@@ -209,6 +211,7 @@ export function SettingsScreen() {
           trailing="page"
           onPress={() => setIsChangelogVisible(true)}
         />
+        {Platform.OS === "android" && updateRows}
         <SettingsRow label={translate("settings.version")} value={Constants.expoConfig?.version ?? ""} />
       </SettingsGroup>
     </ScrollView>

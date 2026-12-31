@@ -13,6 +13,7 @@ import type { JobRowActions } from "../components/JobRow";
 import { Notice } from "../components/Notice";
 import { PlaylistPickerModal } from "../components/PlaylistPickerModal";
 import { ShareSheet, type SharedLink } from "../components/ShareSheet";
+import { UpdateNotice } from "../components/UpdateNotice";
 import { useDebugLog } from "../hooks/useDebugLog";
 import { useDownloadForm } from "../hooks/useDownloadForm";
 import { useJobList } from "../hooks/useJobList";
@@ -101,6 +102,7 @@ export function HomeScreen() {
           <ScrollView style={styles.homeWideForm} contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled">
             {setupMessage}
             {formSection}
+            <UpdateNotice />
             {debugLogButton}
           </ScrollView>
           <ScrollView style={styles.homeWideDownloads} contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled">
@@ -111,6 +113,7 @@ export function HomeScreen() {
         <ScrollView contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled">
           {setupMessage}
           {formSection}
+          <UpdateNotice />
           {jobsSection}
           {debugLogButton}
         </ScrollView>
@@ -132,6 +135,8 @@ export function HomeScreen() {
         format={form.format}
         onToggleEntry={form.playlist.togglePlaylistEntry}
         onToggleAll={form.playlist.togglePlaylistSelectAll}
+        onToggleSkipKnown={form.playlist.toggleSkipKnown}
+        onSelectOnly={form.playlist.selectOnlyPlaylistEntries}
         onLoadMore={() => void form.playlist.loadMorePlaylistEntries()}
         onConfirm={() => void form.playlist.confirmPlaylistDownload()}
         onCancel={form.playlist.closePlaylistPicker}

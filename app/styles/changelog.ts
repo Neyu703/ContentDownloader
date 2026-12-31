@@ -2,6 +2,15 @@ import type { ThemeColors } from "../theme/colors";
 
 export function makeChangelogStyles(colors: ThemeColors) {
   return {
+    updateNotice: {
+      gap: 8,
+      padding: 16,
+    },
+    updateNoticeTitle: {
+      color: colors.textPrimary,
+      fontSize: 16,
+      fontWeight: "600",
+    },
     changelogList: {
       flex: 1,
     },

@@ -178,6 +178,15 @@ export const en: typeof de = {
     historyOnly: "History only",
     settingsOnly: "Settings only",
   },
+  update: {
+    title: "Reaper {{version}} is out",
+    download: "Download APK",
+    skip: "Skip",
+    setting: "Announce new versions",
+    downloadVersion: "Download version {{version}}",
+    check: "Look for a new version",
+    status: { current: "Up to date", unknown: "", checking: "Looking…", failed: "No answer" },
+  },
   shareSheet: {
     title: "Download as",
     audio: "Audio: {{quality}}",
@@ -186,6 +195,14 @@ export const en: typeof de = {
   playlist: {
     selectAll: "Select all",
     deselectAll: "Deselect all",
+    search: "Search this playlist",
+    pickRange: "Pick a range",
+    cancelRange: "Cancel range",
+    tapFirst: "Tap the first entry.",
+    tapLast: "Now tap the last entry.",
+    known: "Downloaded before",
+    skipKnown: "Leave out known ones ({{count}})",
+    takeKnown: "Take known ones again ({{count}})",
     loadingMore: "Loading more videos…",
     confirmAudio_one: "Download {{count}} audio",
     confirmAudio_other: "Download {{count}} audios",
@@ -251,6 +268,14 @@ export const en: typeof de = {
     },
   },
   background: {
+    own: {
+      name: "Your own picture",
+      dim: "Fade picture",
+      dimLevel: { low: "Light", medium: "Medium", high: "Strong" },
+      blur: "Blur",
+      blurLevel: { low: "Off", medium: "Soft", high: "Strong" },
+      failed: "The picture could not be used.",
+    },
     adjust: "Adjust {{name}}",
     gradient: {
       dawn: "Morning light",

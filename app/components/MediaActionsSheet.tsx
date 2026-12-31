@@ -3,8 +3,8 @@ import { Linking, Platform, Share, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useTranslation } from "react-i18next";
 import { downloader } from "../downloader";
+import { FORMAT_OPTIONS, QUALITY_OPTIONS } from "../downloader/mediaOptions";
 import type { MediaFormat } from "../downloader/types";
-import { QUALITY_LABEL_KEYS } from "../lib/format";
 import { normalizeUrl } from "../lib/platformDetection";
 import { displayTitle } from "../lib/title";
 import { SettingsRow } from "../settings/SettingsList";
@@ -21,11 +21,6 @@ export interface MediaItem {
   uploader?: string | null;
   thumbnail?: string | null;
 }
-
-const FORMATS: { format: MediaFormat; labelKey: string }[] = [
-  { format: "audio", labelKey: "home.formatAudio" },
-  { format: "video", labelKey: "home.formatVideo" },
-];
 
 /** Browsers on a desktop often cannot share. */
 function canShare(): boolean {
@@ -121,12 +116,12 @@ export function MediaActionsSheet({
   }
 
   function renderFormats(media: MediaItem) {
-    return FORMATS.map(({ format, labelKey }) => (
+    return FORMAT_OPTIONS.map(({ value: format, labelKey }) => (
       <View key={format}>
         <Text style={styles.settingsGroupTitle} accessibilityRole="header">
           {translate(labelKey)}
         </Text>
-        {Object.entries(QUALITY_LABEL_KEYS[format]).map(([quality, qualityKey]) => (
+        {QUALITY_OPTIONS[format].map(({ value: quality, labelKey: qualityKey }) => (
           <SettingsRow
             key={quality}
             label={translate(qualityKey)}

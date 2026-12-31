@@ -179,6 +179,15 @@ export const de = {
     historyOnly: "Nur den Verlauf",
     settingsOnly: "Nur die Einstellungen",
   },
+  update: {
+    title: "Reaper {{version}} ist da",
+    download: "APK herunterladen",
+    skip: "Überspringen",
+    setting: "Neue Versionen melden",
+    downloadVersion: "Version {{version}} herunterladen",
+    check: "Nach neuer Version suchen",
+    status: { current: "Aktuell", unknown: "", checking: "Sucht…", failed: "Keine Antwort" },
+  },
   shareSheet: {
     title: "Herunterladen als",
     audio: "Audio: {{quality}}",
@@ -187,6 +196,14 @@ export const de = {
   playlist: {
     selectAll: "Alle auswählen",
     deselectAll: "Alle abwählen",
+    search: "In der Playlist suchen",
+    pickRange: "Bereich wählen",
+    cancelRange: "Bereich abbrechen",
+    tapFirst: "Tippe den ersten Eintrag an.",
+    tapLast: "Tippe jetzt den letzten Eintrag an.",
+    known: "Schon geladen",
+    skipKnown: "Schon Geladene auslassen ({{count}})",
+    takeKnown: "Schon Geladene mitnehmen ({{count}})",
     loadingMore: "Lädt weitere Videos…",
     confirmAudio_one: "{{count}} Audio herunterladen",
     confirmAudio_other: "{{count}} Audios herunterladen",
@@ -252,6 +269,14 @@ export const de = {
     },
   },
   background: {
+    own: {
+      name: "Eigenes Bild",
+      dim: "Bild abschwächen",
+      dimLevel: { low: "Wenig", medium: "Mittel", high: "Stark" },
+      blur: "Unschärfe",
+      blurLevel: { low: "Aus", medium: "Leicht", high: "Stark" },
+      failed: "Das Bild konnte nicht übernommen werden.",
+    },
     adjust: "{{name}} anpassen",
     gradient: {
       dawn: "Morgenlicht",

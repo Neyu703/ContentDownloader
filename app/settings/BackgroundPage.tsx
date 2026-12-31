@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useBackground } from "../backgrounds/BackgroundContext";
 import { NONE_BACKGROUND_ID } from "../backgrounds/backgroundPreference";
 import { backgroundRegistry } from "../backgrounds/registry";
+import type { BackgroundDefinition } from "../backgrounds/types";
+import { Notice } from "../components/Notice";
 import { useStyles } from "../styles/useStyles";
 import { ChoiceCard, ChoiceGallery } from "./ChoiceGallery";
 import { SettingsGroup } from "./SettingsList";
@@ -12,9 +15,25 @@ export function BackgroundPage() {
   const { t: translate } = useTranslation();
   const { backgroundId, params, setBackground } = useBackground();
   const chosen = backgroundRegistry.find((entry) => entry.id === backgroundId);
+  const [hasPickError, setHasPickError] = useState(false);
+
+  async function choose({ id, pickParams, defaultParams }: BackgroundDefinition) {
+    setHasPickError(false);
+    const isChosen = id === backgroundId;
+    if (pickParams) {
+      try {
+        const picked = await pickParams(isChosen ? params : null);
+        if (picked) setBackground(id, picked);
+      } catch {
+        setHasPickError(true);
+      }
+      // Pressing the chosen one again keeps its adjusted values.
+    } else if (!isChosen) setBackground(id, defaultParams);
+  }
 
   return (
     <>
+      {hasPickError && <Notice kind="error" text={translate("background.own.failed")} />}
       {/* Above the gallery, so a change is not hidden below twenty pictures. */}
       {chosen?.ParamsPanel && (
         <SettingsGroup title={translate("background.adjust", { name: translate(chosen.labelKey) })}>
@@ -31,15 +50,14 @@ export function BackgroundPage() {
         >
           <View style={styles.backgroundNonePreview} />
         </ChoiceCard>
-        {backgroundRegistry.map(({ id, labelKey, Preview, defaultParams }) => (
+        {backgroundRegistry.map((entry) => (
           <ChoiceCard
-            key={id}
-            name={translate(labelKey)}
-            isChosen={id === backgroundId}
-            // Pressing the chosen one again keeps its adjusted values.
-            onPress={() => id !== backgroundId && setBackground(id, defaultParams)}
+            key={entry.id}
+            name={translate(entry.labelKey)}
+            isChosen={entry.id === backgroundId}
+            onPress={() => void choose(entry)}
           >
-            <Preview />
+            <entry.Preview params={entry.id === backgroundId ? params : undefined} />
           </ChoiceCard>
         ))}
       </ChoiceGallery>

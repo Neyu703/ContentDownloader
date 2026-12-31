@@ -2,7 +2,7 @@ import type { HistoryEntry } from "./downloadHistory";
 import { displayTitle } from "./title";
 
 /** Lower case without accents, so that "beyonce" finds "Beyoncé". */
-function fold(text: string): string {
+export function fold(text: string): string {
   return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 

@@ -5,6 +5,7 @@ import GhostFibers from "./ghostFibers/GhostFibers";
 import { GhostFibersParamsPanel } from "./ghostFibers/GhostFibersParamsPanel";
 import { GHOST_FIBERS_DEFAULT_PARAMS, type GhostFibersParams } from "./ghostFibers/ghostFibersParams";
 import { gradientDefinitions } from "./gradients/definitions";
+import { ownPictureDefinition } from "./ownPicture/definition";
 import { scenePreview } from "./scenePreview";
 import { shaderSceneDefinitions } from "./shaderScenes/definitions";
 import type { BackgroundDefinition } from "./types";
@@ -42,6 +43,7 @@ const ghostFibersDefinition: BackgroundDefinition<GhostFibersParams> = {
 // consumers always look a definition up by id and use its component/ParamsPanel/defaultParams
 // together, never mix-and-matched across entries.
 export const backgroundRegistry: BackgroundDefinition[] = [
+  ownPictureDefinition,
   aeroShardsDefinition as unknown as BackgroundDefinition,
   ghostFibersDefinition as unknown as BackgroundDefinition,
   ...(shaderSceneDefinitions as unknown as BackgroundDefinition[]),

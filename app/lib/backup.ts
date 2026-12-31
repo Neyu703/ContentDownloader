@@ -5,6 +5,8 @@ import { isHistoryEntry, type HistoryEntry } from "./downloadHistory";
 import { announceRestoredSettings } from "./restoredSettings";
 
 const APP_ID = "reaper";
+/** As in backgrounds/ownPicture, which would pull the whole interface in here. */
+const OWN_PICTURE_ID = "ownPicture";
 /** 1 held the history only. */
 const FORMAT_VERSION = 2;
 
@@ -34,7 +36,9 @@ const SETTING_NAMES = Object.keys(SETTING_KEYS) as SettingName[];
 
 export async function readSettings(): Promise<StoredSettings> {
   const stored = await Promise.all(SETTING_NAMES.map((name) => AsyncStorage.getItem(SETTING_KEYS[name])));
-  return Object.fromEntries(SETTING_NAMES.map((name, index) => [name, stored[index]]).filter(([, value]) => value !== null));
+  const settings = SETTING_NAMES.map((name, index) => [name, stored[index]] as const);
+  // The user's own picture stays on the device, so a background that needs it is left out.
+  return Object.fromEntries(settings.filter(([name, value]) => value !== null && !(name === "background" && value.includes(`"${OWN_PICTURE_ID}"`))));
 }
 
 /** Replaces the settings the backup holds and shows them right away. */

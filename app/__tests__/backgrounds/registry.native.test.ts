@@ -1,4 +1,5 @@
 import { gradientDefinitions } from "../../backgrounds/gradients/definitions";
+import { ownPictureDefinition } from "../../backgrounds/ownPicture/definition";
 import { backgroundRegistry } from "../../backgrounds/registry.native";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
@@ -6,7 +7,7 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 );
 
 describe("backgroundRegistry (native)", () => {
-  it("offers only the still gradients — nothing that needs WebGPU or WebGL", () => {
-    expect(backgroundRegistry).toBe(gradientDefinitions);
+  it("offers only the own picture and the still gradients — nothing that needs WebGPU or WebGL", () => {
+    expect(backgroundRegistry).toEqual([ownPictureDefinition, ...gradientDefinitions]);
   });
 });

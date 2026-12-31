@@ -1,0 +1,30 @@
+import { loadHistory, type HistoryEntry } from "./downloadHistory";
+import { detectPlatformId, normalizeUrl } from "./platformDetection";
+
+const YOUTUBE_PATH_ID = /^\/(?:shorts|embed|live|v)\/([^/]+)/;
+
+/** The same text for every spelling of a link to one video, so that short, mobile and shared links match. */
+export function mediaKey(url: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(normalizeUrl(url));
+  } catch {
+    return url;
+  }
+  const platformId = detectPlatformId(url);
+  if (platformId === "youtube") {
+    const id =
+      parsed.hostname === "youtu.be"
+        ? parsed.pathname.slice(1)
+        : (parsed.searchParams.get("v") ?? YOUTUBE_PATH_ID.exec(parsed.pathname)?.[1]);
+    if (id) return `youtube:${id}`;
+  }
+  const path = parsed.pathname.replace(/\/+$/, "");
+  // What follows the path is tracking on the known sites, elsewhere it may name the video.
+  return platformId ? `${platformId}:${path}` : `${parsed.hostname.replace(/^www\./, "")}${path}${parsed.search}`;
+}
+
+/** The latest history entry of every video that was downloaded before, by mediaKey(). */
+export async function loadKnownMedia(): Promise<ReadonlyMap<string, HistoryEntry>> {
+  return new Map((await loadHistory()).map((entry) => [mediaKey(entry.url), entry]));
+}

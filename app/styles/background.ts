@@ -16,6 +16,12 @@ export function makeBackgroundStyles(colors: ThemeColors) {
       // Never intercepts touches/clicks meant for the real UI on top of it.
       pointerEvents: "none",
     },
+    ownPicturePlaceholder: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.accentSelected,
+    },
     backgroundSettingsSliderRow: {
       flexDirection: "row",
       alignItems: "center",

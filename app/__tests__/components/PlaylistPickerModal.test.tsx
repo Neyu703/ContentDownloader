@@ -22,6 +22,8 @@ function makePicker(overrides: Partial<PlaylistPickerViewState> = {}): PlaylistP
     info: { title: "My Playlist", entries: ENTRIES, totalCount: null },
     selected: new Set([0, 1]),
     isRestSelected: true,
+    known: new Set(),
+    isSkippingKnown: false,
     isLoadingMore: false,
     hasLoadError: false,
     isConfirming: false,
@@ -33,6 +35,8 @@ function makePicker(overrides: Partial<PlaylistPickerViewState> = {}): PlaylistP
 const NOOP_HANDLERS = {
   onToggleEntry: jest.fn(),
   onToggleAll: jest.fn(),
+  onToggleSkipKnown: jest.fn(),
+  onSelectOnly: jest.fn(),
   onLoadMore: jest.fn(),
   onConfirm: jest.fn(),
   onCancel: jest.fn(),
@@ -134,5 +138,74 @@ describe("PlaylistPickerModal", () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByTestId("dropdown-overlay"));
     expect(onCancel).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("search and range", () => {
+  const entries: PlaylistEntry[] = ["Intro", "Café am See", "Regen", "Cafe Nacht", "Ende"].map((title, index) => ({
+    id: String(index),
+    url: `u${index}`,
+    title,
+    thumbnail: null,
+    duration: 0,
+  }));
+  const picker = (overrides: Partial<PlaylistPickerViewState> = {}) =>
+    makePicker({ info: { title: "Mix", entries, totalCount: 5 }, selected: new Set([0, 1, 2, 3, 4]), ...overrides });
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it("filters by title without touching the selection, and starts empty the next time", async () => {
+    const view = await render(<PlaylistPickerModal picker={picker()} format="audio" {...NOOP_HANDLERS} />);
+    await fireEvent.changeText(screen.getByPlaceholderText("In der Playlist suchen"), "cafe");
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+    expect(screen.getByText("5 Audios herunterladen")).toBeTruthy();
+    expect(NOOP_HANDLERS.onLoadMore).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText("Cafe Nacht"));
+    expect(NOOP_HANDLERS.onToggleEntry).toHaveBeenCalledWith(3);
+    await fireEvent.changeText(screen.getByPlaceholderText("In der Playlist suchen"), "xyz");
+    expect(screen.getByText("Keine Treffer")).toBeTruthy();
+
+    await view.rerender(<PlaylistPickerModal picker={null} format="audio" {...NOOP_HANDLERS} />);
+    await view.rerender(<PlaylistPickerModal picker={picker()} format="audio" {...NOOP_HANDLERS} />);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(5);
+  });
+
+  it("loads the rest page by page while a search is on, until one fails", async () => {
+    const long = { info: { title: "Mix", entries, totalCount: 30 } };
+    const view = await render(<PlaylistPickerModal picker={picker(long)} format="audio" {...NOOP_HANDLERS} />);
+    await fireEvent.changeText(screen.getByPlaceholderText("In der Playlist suchen"), "cafe");
+    expect(NOOP_HANDLERS.onLoadMore).toHaveBeenCalledTimes(1);
+    await view.rerender(<PlaylistPickerModal picker={picker({ ...long, isLoadingMore: true })} format="audio" {...NOOP_HANDLERS} />);
+    expect(NOOP_HANDLERS.onLoadMore).toHaveBeenCalledTimes(1);
+    await view.rerender(<PlaylistPickerModal picker={picker(long)} format="audio" {...NOOP_HANDLERS} />);
+    expect(NOOP_HANDLERS.onLoadMore).toHaveBeenCalledTimes(2);
+    await view.rerender(<PlaylistPickerModal picker={picker({ ...long, hasLoadError: true })} format="audio" {...NOOP_HANDLERS} />);
+    expect(NOOP_HANDLERS.onLoadMore).toHaveBeenCalledTimes(2);
+  });
+
+  it("selects from the first to the last tapped entry, in either order", async () => {
+    await render(<PlaylistPickerModal picker={picker()} format="audio" {...NOOP_HANDLERS} />);
+    await fireEvent.press(screen.getByText("Bereich wählen"));
+    expect(screen.getByText("Tippe den ersten Eintrag an.")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Cafe Nacht"));
+    expect(screen.getByText("Tippe jetzt den letzten Eintrag an.")).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Cafe Nacht" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Intro" })).not.toBeChecked();
+    await fireEvent.press(screen.getByText("Café am See"));
+    expect(NOOP_HANDLERS.onSelectOnly).toHaveBeenCalledWith([1, 2, 3]);
+    expect(NOOP_HANDLERS.onToggleEntry).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByText("Bereich wählen"));
+    await fireEvent.press(screen.getByText("Bereich abbrechen"));
+    expect(screen.queryByText("Tippe den ersten Eintrag an.")).toBeNull();
+  });
+
+  it("marks entries that were downloaded before and leaves them out on request", async () => {
+    const view = await render(<PlaylistPickerModal picker={picker({ known: new Set([2]) })} format="audio" {...NOOP_HANDLERS} />);
+    expect(screen.getByRole("checkbox", { name: "Regen, Schon geladen" })).toBeTruthy();
+    await fireEvent.press(screen.getByText("Schon Geladene auslassen (1)"));
+    expect(NOOP_HANDLERS.onToggleSkipKnown).toHaveBeenCalled();
+    await view.rerender(<PlaylistPickerModal picker={picker({ known: new Set([2]), isSkippingKnown: true })} format="audio" {...NOOP_HANDLERS} />);
+    expect(screen.getByText("Schon Geladene mitnehmen (1)")).toBeTruthy();
   });
 });
