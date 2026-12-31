@@ -72,6 +72,7 @@ export function JobCard({
   const jobScale = SIZE_SCALE_FACTORS[preferences.jobCardSize];
   // User-edited filename for a finished job, overriding the auto-picked title — null until touched.
   const [customName, setCustomName] = useState<string | null>(null);
+  const [isRenaming, setIsRenaming] = useState(false);
   const { saveState, saveError, handleSavePress } = useJobSave(onSave, customName, job.savedTo !== undefined);
   // Collapsed by default — the always-visible core line below (speed/ETA, or the phase label as a
   // fallback) already gives a glance-worthy summary without the full metadata box.
@@ -191,6 +192,10 @@ export function JobCard({
               style={[styles.jobTitle, styles.jobTitleInputExtra]}
               value={customName ?? displayTitle(job.title) ?? job.url}
               onChangeText={setCustomName}
+              // Android would show the end of a long title otherwise.
+              selection={isRenaming ? undefined : { start: 0, end: 0 }}
+              onFocus={() => setIsRenaming(true)}
+              onBlur={() => setIsRenaming(false)}
               accessibilityLabel={translate("jobCard.renameAccessibilityLabel")}
             />
           ) : (
@@ -235,7 +240,11 @@ export function JobCard({
             <View style={styles.jobProgressRow}>
               <View style={styles.jobProgressBar}>
                 {/* The moving piece stands for work, so a paused or waiting one gets an empty bar. */}
-                <ProgressBar percent={job.progress ?? (isPaused || job.phase === "queued" ? 0 : null)} label={phaseLabel} />
+                {job.progress === null && (isPaused || job.phase === "queued") ? (
+                  <View testID="empty-bar" style={styles.progressTrack} />
+                ) : (
+                  <ProgressBar percent={job.progress} label={phaseLabel} />
+                )}
                 {/* Always there, so that the first figures do not push anything down. */}
                 <Text style={styles.statusFigures} numberOfLines={1}>
                   {(!isPaused && coreLineText) || " "}
