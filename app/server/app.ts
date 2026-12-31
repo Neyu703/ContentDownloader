@@ -358,14 +358,10 @@ async function handleDownload(
   stream.pipe(res);
 }
 
-/**
- * Resolves `requestPath` to an on-disk path under `base`. Safe against `..` traversal without an
- * explicit check: `requestPath` always comes from a WHATWG `URL`'s `pathname`, which the URL
- * spec guarantees is already dot-segment-normalized (including percent-encoded `%2e%2e`) before
- * we ever see it, so `path.join` here can't be walked above `base`.
- */
-function resolveStaticPath(base: string, requestPath: string): string {
-  return path.join(base, decodeURIComponent(requestPath));
+/** Resolves `requestPath` to an on-disk path, or null if it would lie outside `base`. */
+function resolveStaticPath(base: string, requestPath: string): string | null {
+  const resolved = path.join(base, decodeURIComponent(requestPath));
+  return resolved.startsWith(base + path.sep) ? resolved : null;
 }
 
 /** Returns a file's stats, or null if it doesn't exist or isn't a regular file. */
@@ -379,7 +375,7 @@ function serveStatic(res: ServerResponse, pathname: string): void {
   const requested = resolveStaticPath(PUBLIC_DIR, pathname === "/" ? "/index.html" : pathname);
   const hasExtension = path.extname(pathname) !== "";
 
-  const requestedStats = hasExtension ? statFileOrNull(requested) : null;
+  const requestedStats = hasExtension && requested ? statFileOrNull(requested) : null;
   const target = requestedStats ? requested : hasExtension ? null : path.join(PUBLIC_DIR, "index.html");
   const targetStats = requestedStats ?? (target ? statFileOrNull(target) : null);
 

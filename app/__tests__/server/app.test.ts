@@ -720,13 +720,17 @@ describe("static web build", () => {
     createReadStreamSpy.mockRestore();
   });
 
-  it("can't escape PUBLIC_DIR via an encoded '..' segment", async () => {
-    // The URL spec normalizes dot-segments — including percent-encoded %2e%2e — before we ever
-    // see `pathname`, so this resolves to plain "/package.json" inside PUBLIC_DIR (which doesn't
-    // exist there) rather than escaping to the real server/package.json one level up.
-    const res = await request(app).get("/%2e%2e/package.json");
-    expect(res.status).toBe(404);
-  });
+  it.each(["/%2e%2e/package.json", "/..%2fpackage.json", "/..%5cpackage.json", "/%2e%2e%2fpackage.json"])(
+    "only serves files below PUBLIC_DIR: %s",
+    async (requestPath) => {
+      const statSpy = jest.spyOn(fs, "statSync");
+      const res = await request(app).get(requestPath);
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({ errorKey: "errors.notFound" });
+      expect(statSpy).not.toHaveBeenCalledWith(path.join(process.cwd(), "package.json"));
+      statSpy.mockRestore();
+    }
+  );
 });
 
 afterEach(() => {
