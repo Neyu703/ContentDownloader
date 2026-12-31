@@ -30,6 +30,7 @@
         {
           "android": {
             "useLegacyPackaging": true,
+            "enableBundleCompression": true,
             "buildArchs": [
               "arm64-v8a"
             ],
@@ -41,7 +42,7 @@
                 "**/libffmpeg.zip.so"
               ]
             },
-            "extraProguardRules": "-keep class com.yausername.** { *; }\n-keep class com.fasterxml.jackson.** { *; }\n-keepnames class com.fasterxml.jackson.** { *; }\n-dontwarn com.fasterxml.jackson.databind.**\n-keepclassmembers class com.yausername.youtubedl_android.mapper.** { <fields>; <init>(...); }\n-keep class org.apache.commons.compress.** { *; }\n-dontwarn org.apache.commons.compress.**"
+            "extraProguardRules": "-keep class com.yausername.** { *; }\n-keep class com.fasterxml.jackson.databind.ext.** { *; }\n-keepnames class com.fasterxml.jackson.** { *; }\n-dontwarn com.fasterxml.jackson.databind.**\n-keepclassmembers class com.yausername.youtubedl_android.mapper.** { <fields>; <init>(...); }\n-keep class org.apache.commons.compress.archivers.zip.** { *; }\n-dontwarn org.apache.commons.compress.**"
           }
         }
       ],

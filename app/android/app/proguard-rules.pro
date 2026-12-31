@@ -15,10 +15,10 @@
 
 # @generated begin expo-build-properties - expo prebuild (DO NOT MODIFY)
 -keep class com.yausername.** { *; }
--keep class com.fasterxml.jackson.** { *; }
+-keep class com.fasterxml.jackson.databind.ext.** { *; }
 -keepnames class com.fasterxml.jackson.** { *; }
 -dontwarn com.fasterxml.jackson.databind.**
 -keepclassmembers class com.yausername.youtubedl_android.mapper.** { <fields>; <init>(...); }
--keep class org.apache.commons.compress.** { *; }
+-keep class org.apache.commons.compress.archivers.zip.** { *; }
 -dontwarn org.apache.commons.compress.**
 # @generated end expo-build-properties

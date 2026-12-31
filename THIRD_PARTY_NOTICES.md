@@ -257,3 +257,15 @@ The Android build links [youtubedl-android](https://github.com/yausername/youtub
 ## Platform names
 
 Names and logos of the supported platforms belong to their respective owners.
+
+## ffmpeg in the Android app
+
+`app/android/app/src/main/jniLibs/arm64-v8a` holds an unmodified [ffmpeg](https://ffmpeg.org) 7.1.6, built with [app/android/ffmpeg/build.sh](app/android/ffmpeg/build.sh). The script names the source archive of every part with its checksum, together with all build options.
+
+| Part | Version | License |
+| --- | --- | --- |
+| [ffmpeg](https://ffmpeg.org/releases/ffmpeg-7.1.6.tar.xz) | 7.1.6 | [LGPL 3.0 or later](https://www.gnu.org/licenses/lgpl-3.0.html) |
+| [LAME](https://downloads.sourceforge.net/project/lame/lame/3.100/lame-3.100.tar.gz) | 3.100 | [LGPL 2.0 or later](https://www.gnu.org/licenses/old-licenses/lgpl-2.0.html) |
+| [Opus](https://opus-codec.org/license/) | 1.5.2 | BSD 3-Clause |
+| [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) | 3.6.8 | Apache 2.0 |
+| [libxml2](https://gitlab.gnome.org/GNOME/libxml2) | 2.14.6 | MIT |
