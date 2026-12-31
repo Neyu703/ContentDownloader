@@ -2,18 +2,11 @@ import { useCallback, useMemo, useState } from "react";
 import { FlatList, Text, View } from "react-native";
 import { useFocusEffect, useNavigation, type NavigationProp } from "@react-navigation/native";
 import { useTranslation } from "react-i18next";
+import { ActionBar, Button, Chip, EmptyState, Fold, IconButton, ListRow, Notice, SearchField, Sheet, UndoBar } from "@neyu703/react-lib/native";
 import { BackupImportSheet } from "../components/BackupImportSheet";
-import { Button, IconButton } from "../components/Button";
-import { Chip } from "../components/Chip";
-import { EmptyState } from "../components/EmptyState";
 import { HistoryFilterSheet } from "../components/HistoryFilterSheet";
 import { HistoryRow, type HistoryRowActions } from "../components/HistoryRow";
 import { MediaActionsSheet } from "../components/MediaActionsSheet";
-import { Notice } from "../components/Notice";
-import { OverlayModal } from "../components/OverlayModal";
-import { SearchField } from "../components/SearchField";
-import { SelectionBar } from "../components/SelectionBar";
-import { UndoBar } from "../components/UndoBar";
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import { useBackup } from "../hooks/useBackup";
 import { useStableActions } from "../hooks/useStableActions";
@@ -23,9 +16,7 @@ import { filterHistory, NO_FILTER, sitesOf } from "../lib/historyFilter";
 import { searchHistory } from "../lib/historySearch";
 import { PLATFORM_HOSTS } from "../lib/platformDetection";
 import { Enter } from "../motion/Enter";
-import { Reveal } from "../motion/Reveal";
 import type { RootTabParamList } from "../navigation/types";
-import { SettingsRow } from "../settings/SettingsList";
 import { useStyles } from "../styles/useStyles";
 import { useTopInset } from "../styles/useTopInset";
 import { useTheme } from "../theme/ThemeContext";
@@ -175,41 +166,57 @@ export function HistoryScreen() {
         </Text>
         {isSelecting ? (
           <View style={styles.historyTitleActions}>
-            <Button
-              kind="plain"
-              label={translate(isAllSelected ? "history.selectNone" : "history.selectAll")}
-              onPress={() => setSelectedIds(new Set(isAllSelected ? [] : matches.map((entry) => entry.id)))}
-            />
-            <IconButton icon="close" label={translate("history.endSelection")} onPress={() => setSelectedIds(null)} />
+            <Button variant="plain" onClick={() => setSelectedIds(new Set(isAllSelected ? [] : matches.map((entry) => entry.id)))}>
+              {translate(isAllSelected ? "history.selectNone" : "history.selectAll")}
+            </Button>
+            <IconButton icon="close" label={translate("history.endSelection")} onClick={() => setSelectedIds(null)} />
           </View>
         ) : (
           entries.length > 0 && (
             <View style={styles.historyTitleActions}>
-              <IconButton icon="options-outline" label={translate("history.filter")} onPress={() => setIsFilterOpen(true)} color={colors.accentText} />
-              <IconButton icon="ellipsis-horizontal" label={translate("history.moreActions")} onPress={() => setIsMenuOpen(true)} color={colors.accentText} />
+              <IconButton
+                icon="options-outline"
+                label={translate("history.filter")}
+                onClick={() => setIsFilterOpen(true)}
+                color={colors.accentText}
+              />
+              <IconButton
+                icon="ellipsis-horizontal"
+                label={translate("history.moreActions")}
+                onClick={() => setIsMenuOpen(true)}
+                color={colors.accentText}
+              />
             </View>
           )
         )}
       </View>
       {entries.length > 0 && (
-        <SearchField value={query} onChange={setQuery} placeholder={translate("history.searchPlaceholder")} clearLabel={translate("history.clearSearch")} />
+        <SearchField
+          id="history-search"
+          value={query}
+          onChange={setQuery}
+          label={translate("history.searchPlaceholder")}
+          clearLabel={translate("history.clearSearch")}
+        />
       )}
       {activeFilters.length > 0 && (
         <View style={styles.chipRow}>
           {activeFilters.map(({ label, cleared }) => (
-            <Chip key={label} label={label} removeLabel={translate("history.removeFilter", { filter: label })} onRemove={() => setFilter(cleared)} />
+            <Chip key={label} removeLabel={translate("history.removeFilter", { filter: label })} onRemove={() => setFilter(cleared)}>
+              {label}
+            </Chip>
           ))}
         </View>
       )}
-      <Reveal isOpen={redownloadError !== null}>{redownloadError && <Notice kind="error" text={redownloadError} />}</Reveal>
-      <Reveal isOpen={message !== null}>
-        {message && <Notice kind={message.isError ? "error" : "info"} text={message.text} />}
-      </Reveal>
+      <Fold isOpen={redownloadError !== null}>{redownloadError && <Notice tone="error">{redownloadError}</Notice>}</Fold>
+      <Fold isOpen={message !== null}>{message && <Notice tone={message.isError ? "error" : "info"}>{message.text}</Notice>}</Fold>
     </View>
   );
 
   const importButton = (
-    <Button kind="plain" label={translate("backup.import")} onPress={() => void pickBackup()} />
+    <Button variant="plain" onClick={() => void pickBackup()}>
+      {translate("backup.import")}
+    </Button>
   );
 
   return (
@@ -224,14 +231,26 @@ export function HistoryScreen() {
         ListHeaderComponent={header}
         ListEmptyComponent={
           !isLoaded ? null : entries.length > 0 ? (
-            <EmptyState icon="search" title={translate("history.noMatches")}>
-              {activeFilters.length > 0 && <Button kind="tinted" label={translate("history.clearFilters")} onPress={() => setFilter(NO_FILTER)} />}
-            </EmptyState>
+            <EmptyState
+              icon="search"
+              title={translate("history.noMatches")}
+              action={activeFilters.length > 0 && <Button onClick={() => setFilter(NO_FILTER)}>{translate("history.clearFilters")}</Button>}
+            />
           ) : (
             <View style={styles.panel}>
-              <EmptyState icon="time-outline" title={translate("history.empty")} hint={translate("history.emptyHint")}>
-                <Button label={translate("history.emptyAction")} onPress={() => navigation.navigate("Home")} />
-                {importButton}
+              <EmptyState
+                icon="time-outline"
+                title={translate("history.empty")}
+                action={
+                  <>
+                    <Button variant="primary" onClick={() => navigation.navigate("Home")}>
+                      {translate("history.emptyAction")}
+                    </Button>
+                    {importButton}
+                  </>
+                }
+              >
+                {translate("history.emptyHint")}
               </EmptyState>
             </View>
           )
@@ -257,16 +276,23 @@ export function HistoryScreen() {
       {isSelecting && selectedEntries.length > 0 && (
         <View style={styles.historyUndo}>
           <Enter fromY={24} style={styles.historyUndoBar}>
-            <SelectionBar
-              isLocked={redownloadingId !== null}
+            <ActionBar
+              label={translate("history.title")}
+              disabled={redownloadingId !== null}
               actions={[
-                { icon: "refresh", label: translate("history.reDownloadButton"), onPress: () => void handleRedownload(selectedEntries) },
                 {
+                  id: "refresh",
+                  icon: "refresh",
+                  label: translate("history.reDownloadButton"),
+                  onClick: () => void handleRedownload(selectedEntries),
+                },
+                {
+                  id: "star-outline",
                   icon: "star-outline",
                   label: translate(selectedEntries.every((entry) => entry.pinned) ? "history.unpin" : "history.pin"),
-                  onPress: () => void handleTogglePin(selectedEntries),
+                  onClick: () => void handleTogglePin(selectedEntries),
                 },
-                { icon: "trash-outline", label: translate("history.remove"), onPress: () => void handleRemoveSelected() },
+                { id: "trash-outline", icon: "trash-outline", label: translate("history.remove"), onClick: () => void handleRemoveSelected() },
               ]}
             />
           </Enter>
@@ -275,29 +301,34 @@ export function HistoryScreen() {
       {lastRemoved && !isSelecting && (
         <View style={styles.historyUndo}>
           <Enter fromY={24} style={styles.historyUndoBar}>
-            <UndoBar text={translate("history.removed", { count: lastRemoved.length })} onUndo={handleUndo} />
+            <UndoBar onUndo={handleUndo}>{translate("history.removed", { count: lastRemoved.length })}</UndoBar>
           </Enter>
         </View>
       )}
-      <OverlayModal visible={isMenuOpen} onClose={() => setIsMenuOpen(false)} title={translate("history.title")}>
+      <Sheet open={isMenuOpen} onClose={() => setIsMenuOpen(false)} title={translate("history.title")}>
         <View>
-          <SettingsRow
+          <ListRow
             label={translate("history.selectEntries")}
             icon="checkmark-circle-outline"
             iconColor="#5459e8"
-            onPress={() => {
+            onClick={() => {
               setIsMenuOpen(false);
               setSelectedIds(new Set());
             }}
           />
-          <SettingsRow label={translate("backup.export")} icon="share-outline" iconColor="#1769d2" onPress={() => runFromMenu(exportBackup)} />
-          <SettingsRow label={translate("backup.import")} icon="document-outline" iconColor="#1d7f45" onPress={() => runFromMenu(pickBackup)} />
+          <ListRow label={translate("backup.export")} icon="share-outline" iconColor="#1769d2" onClick={() => runFromMenu(exportBackup)} />
+          <ListRow label={translate("backup.import")} icon="document-outline" iconColor="#1d7f45" onClick={() => runFromMenu(pickBackup)} />
           {/* "Clear history" empties everything, so it is not offered next to a filtered list. */}
           {query === "" && activeFilters.length === 0 && clearable.length > 0 && (
-            <SettingsRow label={translate("history.clearAll")} icon="trash-outline" iconColor="#b3372f" onPress={() => runFromMenu(() => handleRemove(clearable))} />
+            <ListRow
+              label={translate("history.clearAll")}
+              icon="trash-outline"
+              iconColor="#b3372f"
+              onClick={() => runFromMenu(() => handleRemove(clearable))}
+            />
           )}
         </View>
-      </OverlayModal>
+      </Sheet>
       <HistoryFilterSheet
         visible={isFilterOpen}
         onClose={() => setIsFilterOpen(false)}
@@ -307,11 +338,11 @@ export function HistoryScreen() {
         siteName={siteName}
       />
       <MediaActionsSheet item={actionsEntry} onClose={() => setActionsEntry(null)} onStarted={() => navigation.navigate("Home")}>
-        <SettingsRow
+        <ListRow
           label={translate("history.select")}
           icon="checkmark-circle-outline"
           iconColor="#8a5a2b"
-          onPress={() => {
+          onClick={() => {
             // Only reachable from the sheet, which is open for an entry.
             toggleSelected(actionsEntry!);
             setActionsEntry(null);

@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Button, Notice } from "@neyu703/react-lib/native";
+import { Button, Fold, Notice } from "@neyu703/react-lib/native";
 import type { JobState } from "../downloader/types";
-import { Reveal } from "../motion/Reveal";
 import { useStyles } from "../styles/useStyles";
 import { CookieImportModal } from "./CookieImportModal";
 
@@ -24,11 +23,11 @@ export function JobError({ job }: { job: JobState }) {
   return (
     <View style={styles.jobError}>
       <Notice tone="error">{translate(errorKey, job.errorParams)}</Notice>
-      <Reveal isOpen={isExpanded}>
+      <Fold isOpen={isExpanded}>
         <Text style={styles.jobErrorDetails} selectable>
           {raw}
         </Text>
-      </Reveal>
+      </Fold>
       {(needsLogin || raw !== undefined) && (
         <View style={styles.jobErrorActions}>
           {needsLogin && (

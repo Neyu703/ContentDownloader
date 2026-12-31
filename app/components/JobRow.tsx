@@ -1,8 +1,8 @@
 import { memo } from "react";
 import { View } from "react-native";
+import { Fold } from "@neyu703/react-lib/native";
 import type { JobState } from "../downloader/types";
 import { isActivePhase } from "../lib/format";
-import { Reveal } from "../motion/Reveal";
 import { useStyles } from "../styles/useStyles";
 import { JobCard } from "./JobCard";
 
@@ -35,7 +35,7 @@ interface JobRowProps {
 function JobRowContent({ job, now, isFirst, canMoveToFront, isDismissed, startsOpen, isSharing, canSave, actions }: JobRowProps) {
   const styles = useStyles();
   return (
-    <Reveal isOpen={!isDismissed} startsOpen={startsOpen}>
+    <Fold isOpen={!isDismissed} startsOpen={startsOpen}>
       {!isFirst && <View style={styles.settingsSeparator} />}
       <JobCard
         job={job}
@@ -49,7 +49,7 @@ function JobRowContent({ job, now, isFirst, canMoveToFront, isDismissed, startsO
         isSharing={isSharing}
         onSave={canSave ? (filenameOverride) => actions.onSave(job, filenameOverride) : undefined}
       />
-    </Reveal>
+    </Fold>
   );
 }
 

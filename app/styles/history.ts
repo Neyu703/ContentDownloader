@@ -1,4 +1,4 @@
-import { RADIUS_FIELD, RADIUS_PANEL } from "./layout";
+import { RADIUS_PANEL } from "./layout";
 import type { ThemeColors } from "../theme/colors";
 
 export function makeHistoryStyles(colors: ThemeColors) {
@@ -63,26 +63,6 @@ export function makeHistoryStyles(colors: ThemeColors) {
     historyUndoBar: {
       width: "100%",
       maxWidth: 608,
-    },
-    // Stays until undone, replaced by the next removal, or the tab is left: no timer that could
-    // take it away before it is read.
-    undoBar: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: 12,
-      paddingVertical: 4,
-      paddingLeft: 16,
-      paddingRight: 8,
-      backgroundColor: colors.surfaceVariant,
-      borderWidth: 1,
-      borderColor: colors.borderStrong,
-      borderRadius: RADIUS_FIELD,
-    },
-    undoBarText: {
-      flex: 1,
-      color: colors.textPrimary,
-      fontSize: 14,
     },
   } as const;
 }

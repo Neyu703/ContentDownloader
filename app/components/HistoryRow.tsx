@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { View } from "react-native";
+import { Fold } from "@neyu703/react-lib/native";
 import type { HistoryEntry } from "../lib/downloadHistory";
-import { Reveal } from "../motion/Reveal";
 import { useStyles } from "../styles/useStyles";
 import { HistoryEntryCard } from "./HistoryEntryCard";
 
@@ -42,7 +42,7 @@ export const HistoryRow = memo(function HistoryRow({
 }) {
   const styles = useStyles();
   return (
-    <Reveal isOpen={!isLeaving} startsOpen={!isRestored} onClosed={() => actions.onRemoved(entry)}>
+    <Fold isOpen={!isLeaving} startsOpen={!isRestored} onClosed={() => actions.onRemoved(entry)}>
       <View style={[styles.historyEntry, isFirst && styles.historyEntryFirst, isLast && styles.historyEntryLast]}>
         {!isFirst && <View style={styles.settingsSeparator} />}
         <HistoryEntryCard
@@ -57,6 +57,6 @@ export const HistoryRow = memo(function HistoryRow({
           onSelect={() => actions.onSelect(entry)}
         />
       </View>
-    </Reveal>
+    </Fold>
   );
 });

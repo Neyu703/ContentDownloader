@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Image, Pressable, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Button, Fold, IconButton, Notice, ProgressBar, useReducedMotion } from "@neyu703/react-lib/native";
 import type { JobPhase, JobState } from "../downloader/types";
 import { SIZE_SCALE_FACTORS } from "../display/displayPreferences";
 import { useDisplayPreferences } from "../display/DisplayPreferencesContext";
@@ -16,19 +17,14 @@ import {
   isFinishedPhase,
 } from "../lib/format";
 import { displayTitle } from "../lib/title";
-import { useReducedMotion } from "../motion/reducedMotion";
 import { Pop } from "../motion/Pop";
-import { Reveal } from "../motion/Reveal";
 import { EASE_OUT, NATIVE_DRIVER, OPEN_MS } from "../motion/tokens";
 import { withFeedback } from "../styles/interactive";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
-import { Button, IconButton } from "./Button";
 import { Icon, type IconName } from "./Icon";
 import { JobError } from "./JobError";
 import { MediaActionsSheet } from "./MediaActionsSheet";
-import { Notice } from "./Notice";
-import { ProgressBar } from "./ProgressBar";
 import { ThumbnailSaveButton } from "./ThumbnailSaveButton";
 
 // No fresh line from yt-dlp for this long: the job is still alive, YouTube is just slow to answer.
@@ -207,16 +203,16 @@ export function JobCard({
         </View>
         <View style={styles.jobHeaderAction}>
           {isFinished ? (
-            <IconButton icon="ellipsis-horizontal" label={actionLabel(translate("jobCard.more"))} onPress={() => setIsMoreOpen(true)} />
+            <IconButton icon="ellipsis-horizontal" label={actionLabel(translate("jobCard.more"))} onClick={() => setIsMoreOpen(true)} />
           ) : (
-            <IconButton icon="close" label={actionLabel(translate("jobCard.cancel"))} onPress={onCancel} />
+            <IconButton icon="close" label={actionLabel(translate("jobCard.cancel"))} onClick={onCancel} />
           )}
         </View>
       </View>
 
       {/* Both halves fold, so that the cards below glide along when a download ends. */}
       <View>
-        <Reveal isOpen={!isFinished} startsOpen>
+        <Fold isOpen={!isFinished} startsOpen>
           <View style={styles.jobProgress}>
             {hasDebugInfo ? (
               <Pressable
@@ -243,7 +239,7 @@ export function JobCard({
                 {job.progress === null && (isPaused || job.phase === "queued") ? (
                   <View testID="empty-bar" style={styles.progressTrack} />
                 ) : (
-                  <ProgressBar percent={job.progress} label={phaseLabel} />
+                  <ProgressBar value={job.progress ?? undefined} label={phaseLabel} scale={jobScale} />
                 )}
                 {/* Always there, so that the first figures do not push anything down. */}
                 <Text style={styles.statusFigures} numberOfLines={1}>
@@ -252,12 +248,12 @@ export function JobCard({
               </View>
               {progressAction && (
                 <View style={styles.jobProgressAction}>
-                  <IconButton icon={progressAction.icon} label={actionLabel(progressAction.label)} onPress={progressAction.onPress} />
+                  <IconButton icon={progressAction.icon} label={actionLabel(progressAction.label)} onClick={progressAction.onPress} />
                 </View>
               )}
             </View>
             {job.hasStartedOver && <Text style={styles.statusFigures}>{translate("jobCard.startedOver")}</Text>}
-            <Reveal isOpen={hasDebugInfo && isDetailsExpanded}>
+            <Fold isOpen={hasDebugInfo && isDetailsExpanded}>
               <View testID="job-debug-box" style={styles.debugBox}>
                 {debugLines
                   .filter((line) => line.visible)
@@ -267,78 +263,72 @@ export function JobCard({
                     </Text>
                   ))}
               </View>
-            </Reveal>
+            </Fold>
           </View>
-        </Reveal>
+        </Fold>
 
-        <Reveal isOpen={isFinished} startsOpen={isFinishedPhase(startPhase)}>
+        <Fold isOpen={isFinished} startsOpen={isFinishedPhase(startPhase)}>
           <View style={styles.jobResult}>
             {job.phase === "error" ? (
               <JobError job={job} />
             ) : (
               <Pop isActive={job.phase === "done"} startsStill={startPhase === "done"}>
-                <Notice kind={job.phase === "done" ? "success" : "info"} text={savedLabel ?? phaseLabel} />
+                <Notice tone={job.phase === "done" ? "ok" : "info"}>{savedLabel ?? phaseLabel}</Notice>
               </Pop>
             )}
             <View style={styles.jobActions}>
               {job.phase === "error" && (
-                <Button
-                  kind="tinted"
-                  icon="refresh"
-                  label={translate("jobCard.tryAgain")}
-                  accessibilityLabel={actionLabel(translate("jobCard.tryAgain"))}
-                  onPress={onRetry}
-                  scale={jobScale}
-                />
+                <Button icon="refresh" aria-label={actionLabel(translate("jobCard.tryAgain"))} onClick={onRetry} scale={jobScale}>
+                  {translate("jobCard.tryAgain")}
+                </Button>
               )}
               {job.phase === "done" && onSave && (
                 <>
                   <Button
+                    variant="primary"
                     icon={saveState === "saved" ? "checkmark" : "download-outline"}
-                    label={
-                      saveState === "saving"
-                        ? translate("jobCard.saving")
-                        : saveState === "saved"
-                          ? translate("jobCard.savedCheck")
-                          : translate("jobCard.save", { ext: extLabel })
-                    }
-                    onPress={handleSavePress}
-                    isBusy={saveState === "saving"}
+                    onClick={handleSavePress}
+                    loading={saveState === "saving"}
                     scale={jobScale}
-                  />
+                  >
+                    {saveState === "saving"
+                      ? translate("jobCard.saving")
+                      : saveState === "saved"
+                        ? translate("jobCard.savedCheck")
+                        : translate("jobCard.save", { ext: extLabel })}
+                  </Button>
                   <Button
-                    kind="tinted"
                     icon="share-social-outline"
-                    label={translate(isSharing ? "jobCard.sharingEllipsis" : "jobCard.share")}
-                    accessibilityLabel={actionLabel(translate("jobCard.share"))}
-                    onPress={() => onShare(customName ?? undefined)}
+                    aria-label={actionLabel(translate("jobCard.share"))}
+                    onClick={() => onShare(customName ?? undefined)}
                     disabled={isSharing}
                     scale={jobScale}
-                  />
+                  >
+                    {translate(isSharing ? "jobCard.sharingEllipsis" : "jobCard.share")}
+                  </Button>
                 </>
               )}
               {job.phase === "done" && !onSave && (
                 <Button
+                  variant="primary"
                   icon="download-outline"
-                  label={isSharing ? translate("jobCard.downloadingEllipsis") : translate("jobCard.downloadExt", { ext: extLabel })}
-                  onPress={() => onShare(customName ?? undefined)}
-                  isBusy={isSharing}
+                  onClick={() => onShare(customName ?? undefined)}
+                  loading={isSharing}
                   scale={jobScale}
-                />
+                >
+                  {isSharing ? translate("jobCard.downloadingEllipsis") : translate("jobCard.downloadExt", { ext: extLabel })}
+                </Button>
               )}
               {job.thumbnail && job.phase !== "error" && (
                 <ThumbnailSaveButton video={{ url: job.url, thumbnail: job.thumbnail, title: job.title }} />
               )}
             </View>
             {job.saveErrorKey && saveState === "idle" && (
-              <Notice
-                kind="error"
-                text={translate("jobCard.autoSaveFailed", { reason: translate(job.saveErrorKey, job.saveErrorParams) })}
-              />
+              <Notice tone="error">{translate("jobCard.autoSaveFailed", { reason: translate(job.saveErrorKey, job.saveErrorParams) })}</Notice>
             )}
-            {saveState === "error" && <Notice kind="error" text={translate("jobCard.saveFailed", { reason: saveError })} />}
+            {saveState === "error" && <Notice tone="error">{translate("jobCard.saveFailed", { reason: saveError })}</Notice>}
           </View>
-        </Reveal>
+        </Fold>
       </View>
       <MediaActionsSheet item={isMoreOpen ? job : null} onClose={() => setIsMoreOpen(false)} />
     </View>
