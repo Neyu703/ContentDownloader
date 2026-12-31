@@ -23,6 +23,8 @@ export function createNativeYtdlpMock() {
     importCookies: jest.fn().mockResolvedValue(undefined),
     hasCookies: jest.fn().mockResolvedValue(false),
     clearCookies: jest.fn().mockResolvedValue(undefined),
+    getAppIcon: jest.fn().mockResolvedValue("scythe"),
+    setAppIcon: jest.fn().mockResolvedValue(undefined),
     addListener: jest.fn().mockReturnValue({ remove: jest.fn() }),
     removeAllListeners: jest.fn(),
   };

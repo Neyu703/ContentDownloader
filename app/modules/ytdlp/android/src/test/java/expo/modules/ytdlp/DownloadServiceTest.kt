@@ -436,8 +436,32 @@ class DownloadServiceTest {
 
         controller.get().onStartCommand(null, 0, 1)
 
-        assertNotNull(postedNotification()?.contentIntent)
+        assertEquals(launcherComponent, openedByNotification())
     }
+
+    @Test
+    fun `notification opens the activity behind the app icon, so that it still works after another icon was chosen`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val iconAlias = android.content.ComponentName(context.packageName, "expo.modules.ytdlp.FakeIconAlias")
+        shadowOf(context.packageManager).apply {
+            addOrUpdateActivity(
+                android.content.pm.ActivityInfo().apply {
+                    packageName = context.packageName
+                    name = iconAlias.className
+                    targetActivity = "expo.modules.ytdlp.FakeActivity"
+                }
+            )
+            addIntentFilterForActivity(iconAlias, android.content.IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        }
+        seedJob(DownloadJob("id-1", "https://youtu.be/x", "audio", "320"))
+        controller.create()
+
+        controller.get().onStartCommand(null, 0, 1)
+
+        assertEquals(android.content.ComponentName(context.packageName, "expo.modules.ytdlp.FakeActivity"), openedByNotification())
+    }
+
+    private fun openedByNotification() = shadowOf(postedNotification()!!.contentIntent).savedIntent.component
 
     // --- revision observer ---
 

@@ -257,6 +257,22 @@ export const en: typeof de = {
     version: "Version",
     backToSettings: "Back to Settings",
   },
+  appIcon: {
+    title: "App icon",
+    androidFooter: "Reaper closes when you change the icon, running downloads go on. The home screen shows the new icon after a few seconds. On some phones the shortcut there disappears, but Reaper always stays in the app list.",
+    failed: "The icon could not be changed. The previous one stays.",
+    name: {
+      scythe: "Scythe",
+      hood: "Hood",
+      skull: "Skull",
+      soul: "Soul",
+      hourglass: "Hourglass",
+      raven: "Raven",
+      moon: "Moonlit night",
+      harvest: "Harvest",
+      classic: "Classic",
+    },
+  },
   displaySettings: {
     jobCardSizeLabel: "Job card size",
     formSizeLabel: "Form size",

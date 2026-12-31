@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Constants from "expo-constants";
 import { useTranslation } from "react-i18next";
+import { loadAppIcon, saveAppIcon } from "../appIcons/appIcon";
+import { STANDARD_APP_ICON_ID, type AppIconId } from "../appIcons/registry";
 import { useBackground } from "../backgrounds/BackgroundContext";
 import { backgroundRegistry } from "../backgrounds/registry";
 import { BackupImportSheet } from "../components/BackupImportSheet";
@@ -19,6 +21,7 @@ import i18n from "../i18n";
 import { loadLanguageSetting, resolveLanguage, saveLanguageSetting, type LanguageSetting } from "../i18n/languagePreference";
 import { useStoredSetting } from "../lib/restoredSettings";
 import { Enter } from "../motion/Enter";
+import { AppIconPage } from "../settings/AppIconPage";
 import { BackgroundPage } from "../settings/BackgroundPage";
 import { DisplayPage } from "../settings/DisplayPage";
 import { LanguagePage } from "../settings/LanguagePage";
@@ -31,7 +34,7 @@ import { useStyles } from "../styles/useStyles";
 import { useTopInset } from "../styles/useTopInset";
 import { useTheme } from "../theme/ThemeContext";
 
-type PageId = "theme" | "background" | "display" | "language";
+type PageId = "theme" | "background" | "appIcon" | "display" | "language";
 
 /** From this width on the list and the open page stand side by side. */
 const TWO_PANE_MIN_WIDTH = 840;
@@ -42,6 +45,7 @@ const PAGE_TRAVEL = 40;
 const PAGE_TITLE_KEYS: Record<PageId, string> = {
   theme: "settings.theme",
   background: "settings.backgroundButton",
+  appIcon: "appIcon.title",
   display: "settings.displayButton",
   language: "settings.language",
 };
@@ -56,6 +60,7 @@ const TILE = {
   brown: "#8a5a2b",
   grey: "#62646c",
   violet: "#8a45c4",
+  pink: "#b83268",
 } as const;
 
 export function SettingsScreen() {
@@ -67,6 +72,7 @@ export function SettingsScreen() {
   const isTwoPane = useWindowDimensions().width >= TWO_PANE_MIN_WIDTH;
   const [openPage, setOpenPage] = useState<PageId | null>(null);
   const [languageSetting, setLanguageSetting] = useState<LanguageSetting>("system");
+  const [appIconId, setAppIconId] = useState<AppIconId>(STANDARD_APP_ICON_ID);
   const [isChangelogVisible, setIsChangelogVisible] = useState(false);
   const [isCookieImportVisible, setIsCookieImportVisible] = useState(false);
   const access = useServerAccess();
@@ -88,6 +94,7 @@ export function SettingsScreen() {
   const hasWindow = page === "background" && isBackgroundActive;
 
   useStoredSetting(loadLanguageSetting, setLanguageSetting);
+  useStoredSetting(loadAppIcon, setAppIconId);
   useStoredSetting(downloader.getAutoSave, setIsAutoSaveOn);
 
   useEffect(() => {
@@ -112,6 +119,11 @@ export function SettingsScreen() {
   function handleAutoSaveChange(next: boolean) {
     setIsAutoSaveOn(next);
     downloader.setAutoSave(next);
+  }
+
+  async function handleAppIconChange(next: AppIconId) {
+    await saveAppIcon(next);
+    setAppIconId(next);
   }
 
   async function handleResetDownloadsFolder() {
@@ -140,6 +152,7 @@ export function SettingsScreen() {
   const pages: Record<PageId, ReactElement> = {
     theme: <ThemePage />,
     background: <BackgroundPage />,
+    appIcon: <AppIconPage value={appIconId} onChange={handleAppIconChange} />,
     display: <DisplayPage />,
     language: <LanguagePage value={languageSetting} onChange={handleLanguageChange} />,
   };
@@ -158,6 +171,7 @@ export function SettingsScreen() {
           iconColor={TILE.teal}
           value={translate(chosenBackground?.labelKey ?? "background.none")}
         />
+        <SettingsRow {...pageRow("appIcon")} icon="apps" iconColor={TILE.pink} value={translate(`appIcon.name.${appIconId}`)} />
         <SettingsRow {...pageRow("display")} icon="text" iconColor={TILE.orange} />
       </SettingsGroup>
 

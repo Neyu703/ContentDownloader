@@ -98,6 +98,16 @@ Claude builds release APKs itself via the Android Studio project's own Gradle wr
 (`app/android`, `gradlew assembleRelease`) — see the `build-apk` skill. These local builds are
 always debug-signed, for on-device testing.
 
+## App icons
+
+`app/assets/icon-source/icons.mjs` holds every icon as paths; `node app/assets/icon-source/generate.mjs`
+writes the Android vectors and PNGs from it, never edit those by hand. Each icon is an
+`activity-alias` in the app manifest, switched by `AppIcon.kt`. Phones keep the enabled alias across
+updates, so never rename or remove a released alias: whoever uses it would lose the app from the
+launcher. The standard icon's alias is called `.MainActivity` because home screens of older versions
+point to that name; the real activity is `ReaperActivity`. Intents of the app itself name the
+activity, not an alias.
+
 ## CI / Release builds
 
 `.github/workflows/release-apk.yml` builds the official, release-signed APK on GitHub's own

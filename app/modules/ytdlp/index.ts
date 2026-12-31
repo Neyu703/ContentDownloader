@@ -112,6 +112,9 @@ declare class NativeYtdlp extends NativeModule<YtdlpEvents> {
   hasCookies(): Promise<boolean>;
   /** Removes the stored cookies file, if any. */
   clearCookies(): Promise<void>;
+  /** The id of the icon the launcher shows, see app/appIcons. */
+  getAppIcon(): Promise<string>;
+  setAppIcon(id: string): Promise<void>;
 }
 
 export default requireNativeModule<NativeYtdlp>("Ytdlp");

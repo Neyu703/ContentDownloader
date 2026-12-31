@@ -30,6 +30,7 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Web: a finished file can be downloaded again for six hours, until you remove the job
 - YouTube cookie import (paste, upload, or drag-and-drop a `cookies.txt`) for age-restricted or login-only videos
 - Settings: language (de/en), 18 colour themes in light and dark, sizes, and (Android) the Downloads save folder
+- Nine app icons to choose from; on Android the launcher shows the chosen one, in the browser the tab
 - Backgrounds: animated ones on the web, still gradients in the theme's colours and a picture of your own on every platform
 - History: search, filters, favourites that stay on top, and any entry again in another format
 - Backup of history and settings as JSON, without cookies and the server key
@@ -55,6 +56,7 @@ app/                    Expo React Native app + its own backend (single pnpm wor
                          platforms/ subfolder mirrors app/server/platforms/ in Kotlin
   settings/             the pages behind the Settings list and the rows they are made of
   motion/               folding, sliding and popping, all following the reduced motion setting
+  appIcons/             choice of the app icon (drawings: assets/icon-source/icons.mjs)
   theme/, i18n/         colour palettes and translation (de/en), state + persistence
   backgrounds/          registry.web.tsx (animated + gradients), registry.native.ts (gradients only)
   android/              committed native Android project (Gradle wrapper lives here)

@@ -265,6 +265,16 @@ export function makeSettingsStyles(colors: ThemeColors, isBackgroundActive: bool
       width: "100%",
       height: "100%",
     },
+    appIconPreview: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surfaceVariant,
+    },
+    appIconPicture: {
+      width: 60,
+      height: 60,
+    },
     palettePreview: {
       flex: 1,
       padding: 12,

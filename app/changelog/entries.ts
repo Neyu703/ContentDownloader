@@ -9,6 +9,22 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.19.0",
+    date: "2026-12-31",
+    notes: {
+      de: [
+        "Neues App-Icon: eine Sense, deren Stiel der Download-Pfeil ist.",
+        "Unter Einstellungen, App-Icon stehen neun Icons zur Wahl. Auf dem Handy wechselt damit das Icon auf dem Startbildschirm, im Browser das im Tab.",
+        "Android: Auch die Benachrichtigung zeigt das neue Zeichen.",
+      ],
+      en: [
+        "New app icon: a scythe with the download arrow as its handle.",
+        "Settings, App icon offers nine icons to choose from. On the phone it changes the icon on the home screen, in the browser the one on the tab.",
+        "Android: notifications show the new mark too.",
+      ],
+    },
+  },
+  {
     version: "1.18.0",
     date: "2026-12-31",
     notes: {
