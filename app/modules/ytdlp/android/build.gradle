@@ -44,7 +44,7 @@ tasks.withType(Test).configureEach {
 
 dependencies {
   implementation "androidx.core:core-ktx:1.17.0"
-  implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2"
+  implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0"
   // DocumentFile wraps the Storage Access Framework tree the user picks for a custom Downloads folder.
   implementation "androidx.documentfile:documentfile:1.1.0"
 
@@ -53,14 +53,14 @@ dependencies {
   // The yt-dlp binary itself is replaced at runtime, see DownloadQueue.prepare().
   implementation "io.github.junkfood02.youtubedl-android:library:0.18.1"
   // The version the library already brings.
-  implementation "org.apache.commons:commons-compress:1.21"
-  implementation "org.tukaani:xz:1.12"
+  implementation "org.apache.commons:commons-compress:1.28.0"
+  implementation "org.tukaani:xz:1.13"
 
   testImplementation "junit:junit:4.13.2"
-  testImplementation "io.mockk:mockk:1.14.3"
-  testImplementation "org.robolectric:robolectric:4.15.1"
+  testImplementation "io.mockk:mockk:1.14.13"
+  testImplementation "org.robolectric:robolectric:4.18.1"
   testImplementation "androidx.test:core:1.7.0"
-  testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2"
+  testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0"
 }
 
 def jacocoExcludes = [
