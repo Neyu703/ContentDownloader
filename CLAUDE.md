@@ -1,5 +1,7 @@
 # Reaper
 
+The Android APK is the main product and comes first. The web version with its server is maintained alongside it.
+
 Formerly ContentDownloader. The old name stays on purpose in the Android package id
 (`com.contentdownloader.app`), the release keystore file, the Expo slug, the `contentdownloader.*`
 storage keys and the server's ping id: changing them would turn the app into a new one on installed
@@ -19,7 +21,7 @@ React Native 0.86) that also contains its own backend:
   (the `.claude/hooks/session-start.sh` SessionStart hook installs them automatically in Claude
   Code on the web). `app.ts` also serves the exported Expo web build from `app/server/public/`
   (see `export:web` below) for any `GET` that isn't `/api/*` — in production this is the entire
-  "web" deployable: one process, one port, API + UI together, one Docker container. yt-dlp/ffmpeg
+  "web" deployable: one process, one port, API + UI together. yt-dlp/ffmpeg
   can't run in a browser (no process spawn, no CORS on the target CDNs), so this backend stays
   necessary even though Android needs none of it — Android already bundles yt-dlp/ffmpeg natively
   via `app/modules/ytdlp` and never talks to `app/server/`.
@@ -56,8 +58,7 @@ the dev convenience container, not the production artifact: production "web" is 
 `make build-server && make build-web && make start-server` (one process, one port, no hot reload,
 no Docker needed).
 
-Production "web" deploy is `make build-server && make build-web && make start-server` (or
-`docker compose up` for the containerized equivalent) — one process, one port, one container.
+Production "web" deploy is `make build-server && make build-web && make start-server` — one process, one port.
 `app/downloader/index.web.ts`'s `SERVER_URL` constant is `__DEV__`-conditional: dev points at
 `http://localhost:3001`, a production export uses relative (same-origin) paths.
 
@@ -88,7 +89,8 @@ Every commit that lands on `develop` is tagged and released automatically
 by `.github/workflows/auto-prerelease.yml`: an `X.0` (minor) version becomes a real GitHub
 **Release** marked `latest`; every other commit (`X.Y.Z` with `Z != 0`) becomes a GitHub
 **pre-release**. Either kind fires `.github/workflows/release-apk.yml` and attaches the
-release-signed APK.
+release-signed APK. `.github/workflows/tests.yml` runs first (type checks, jest, Kotlin tests); if it
+fails, nothing is tagged.
 
 ## Android builds
 
