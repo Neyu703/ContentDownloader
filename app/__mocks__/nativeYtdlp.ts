@@ -13,6 +13,7 @@ export function createNativeYtdlpMock() {
     getDebugLogFile: jest.fn().mockResolvedValue("/cache/ytdlp-debug-log.txt"),
     requestNotificationPermission: jest.fn().mockResolvedValue(true),
     saveToDownloads: jest.fn().mockResolvedValue("content://downloads/x"),
+    saveThumbnail: jest.fn().mockResolvedValue("content://downloads/t"),
     pickDownloadsFolder: jest.fn().mockResolvedValue(null),
     getDownloadsFolderName: jest.fn().mockResolvedValue(null),
     resetDownloadsFolder: jest.fn().mockResolvedValue(undefined),

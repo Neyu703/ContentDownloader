@@ -1,5 +1,6 @@
 import i18n from "../i18n";
-import { isFinishedPhase } from "../lib/format";
+import { imageExtension, isFinishedPhase, sanitizeFilename } from "../lib/format";
+import { saveBlob } from "../lib/saveBlob.web";
 import { serverKeySetting } from "../lib/serverKey";
 import { displayTitle } from "../lib/title";
 import { notifyFinished, requestFinishedNotifications } from "./finishedNotification";
@@ -324,6 +325,14 @@ export const downloader: Downloader = {
     }
     if (!res.ok) throw new Error(i18n.t("errors.unknown"));
     return true;
+  },
+
+  async saveThumbnail({ url, title }) {
+    // Through the server: the picture's own host sends no CORS headers, so the page can't save it.
+    const res = await serverFetch(`/api/thumbnail?url=${encodeURIComponent(url)}`);
+    if (!res.ok) throw new Error(await parseError(res));
+    const blob = await res.blob();
+    saveBlob(`${sanitizeFilename(displayTitle(title) ?? "thumbnail")}.${imageExtension(blob.type)}`, blob);
   },
 
   updateJobPreview(id, info: PreviewPatch) {

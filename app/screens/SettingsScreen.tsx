@@ -111,10 +111,10 @@ export function SettingsScreen() {
 
           <Text style={styles.settingsSectionHeader}>{translate("settings.sectionGeneral")}</Text>
           <Text style={styles.label}>{translate("settings.language")}</Text>
-          <Dropdown options={languageOptions} value={languageSetting} onChange={handleLanguageChange} />
+          <Dropdown label={translate("settings.language")} options={languageOptions} value={languageSetting} onChange={handleLanguageChange} />
 
           <Text style={[styles.label, styles.fieldSpacing]}>{translate("settings.theme")}</Text>
-          <Dropdown options={themeOptions} value={themeSetting} onChange={setThemeSetting} />
+          <Dropdown label={translate("settings.theme")} options={themeOptions} value={themeSetting} onChange={setThemeSetting} />
 
           <Text style={styles.settingsSectionHeader}>{translate("settings.sectionAppearance")}</Text>
           <View style={styles.settingsActions}>

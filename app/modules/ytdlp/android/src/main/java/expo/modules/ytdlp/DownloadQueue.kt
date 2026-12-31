@@ -7,6 +7,7 @@ import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import expo.modules.ytdlp.platforms.PLAYLIST_PAGE_SIZE
 import expo.modules.ytdlp.platforms.Platform
+import expo.modules.ytdlp.platforms.audioExt
 import expo.modules.ytdlp.platforms.buildRequestFrom
 import expo.modules.ytdlp.platforms.PlaylistCapablePlatform
 import expo.modules.ytdlp.platforms.describeErrorRaw
@@ -249,7 +250,7 @@ object DownloadQueue {
             DebugLog.add("job ${job.id}: resolved title=\"${metadata.title}\"")
             if (job.phase == JobPhase.CANCELLED) return
 
-            val ext = if (job.format == "audio") "mp3" else "mp4"
+            val ext = if (job.format == "audio") audioExt(job.quality) else "mp4"
             job.ext = ext
             val outputDir = File(context.cacheDir, OUTPUT_DIR_NAME).apply { mkdirs() }
             advance(job, JobPhase.DOWNLOADING)
