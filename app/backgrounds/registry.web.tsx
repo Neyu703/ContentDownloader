@@ -4,6 +4,7 @@ import { AERO_SHARDS_DEFAULT_PARAMS, type AeroShardsParams } from "./aeroShards/
 import GhostFibers from "./ghostFibers/GhostFibers";
 import { GhostFibersParamsPanel } from "./ghostFibers/GhostFibersParamsPanel";
 import { GHOST_FIBERS_DEFAULT_PARAMS, type GhostFibersParams } from "./ghostFibers/ghostFibersParams";
+import { shaderSceneDefinitions } from "./shaderScenes/definitions";
 import type { BackgroundDefinition } from "./types";
 
 /** Adapts AeroShards' individual props to the registry's uniform `{ params }` component shape. */
@@ -39,4 +40,5 @@ const ghostFibersDefinition: BackgroundDefinition<GhostFibersParams> = {
 export const backgroundRegistry: BackgroundDefinition[] = [
   aeroShardsDefinition as unknown as BackgroundDefinition,
   ghostFibersDefinition as unknown as BackgroundDefinition,
+  ...(shaderSceneDefinitions as unknown as BackgroundDefinition[]),
 ];

@@ -166,6 +166,16 @@ export const en: typeof de = {
     },
   },
   background: {
+    dailyName: "Changes daily",
+    scene: {
+      horizon: "Horizon",
+      aurora: "Aurora",
+      starfield: "Starfield",
+      contour: "Contour lines",
+      silk: "Silk",
+      shards: "Glass shards",
+      fibres: "Ghost strands",
+    },
     title: "Background",
     none: "No background",
     aeroShardsName: "Aero Shards",
