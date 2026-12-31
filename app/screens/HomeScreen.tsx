@@ -27,13 +27,14 @@ import { Button, IconButton } from "../components/Button";
 import { Dropdown } from "../components/Dropdown";
 import { EmptyState } from "../components/EmptyState";
 import { Field } from "../components/Field";
-import { JobCard } from "../components/JobCard";
+import { JobRow, type JobRowActions } from "../components/JobRow";
 import { Notice } from "../components/Notice";
 import { PlaylistPickerModal } from "../components/PlaylistPickerModal";
 import { ServerNotice } from "../components/ServerNotice";
 import { ThumbnailSaveButton } from "../components/ThumbnailSaveButton";
 import { UndoBar } from "../components/UndoBar";
 import { useDebugLog } from "../hooks/useDebugLog";
+import { useStableActions } from "../hooks/useStableActions";
 import { usePreview } from "../hooks/usePreview";
 import { usePlaylistPicker, type SubmitFn } from "../hooks/usePlaylistPicker";
 import { useWebLinkIntake } from "../hooks/useWebLinkIntake";
@@ -540,6 +541,13 @@ export function HomeScreen() {
     </View>
   );
 
+  const jobActions = useStableActions<JobRowActions>({
+    onCancel: (job) => downloader.cancel(job.id),
+    onRetry: handleRetry,
+    onShare: handleShare,
+    // Only offered where the downloader can save, see `canSave`.
+    onSave: (job, filenameOverride) => downloader.saveToDownloads!(job, filenameOverride),
+  });
   const groupStats = computeGroupStats(visibleJobs);
 
   const renderedJobs: ReactNode[] = [];
@@ -560,24 +568,18 @@ export function HomeScreen() {
         </Text>
       );
     }
-    const isFirst = job.id === visibleJobs[0]?.id;
     renderedJobs.push(
-      <Reveal key={job.id} isOpen={!isDismissed} startsOpen={initialJobIds.current?.has(job.id)}>
-        {!isFirst && <View style={styles.settingsSeparator} />}
-        <JobCard
-          job={job}
-          now={now}
-          onCancel={() => downloader.cancel(job.id)}
-          onRetry={() => handleRetry(job)}
-          onShare={(filenameOverride) => handleShare(job, filenameOverride)}
-          isSharing={sharingId === job.id}
-          onSave={
-            downloader.saveToDownloads
-              ? (filenameOverride) => downloader.saveToDownloads!(job, filenameOverride)
-              : undefined
-          }
-        />
-      </Reveal>
+      <JobRow
+        key={job.id}
+        job={job}
+        now={now}
+        isFirst={job.id === visibleJobs[0]?.id}
+        isDismissed={isDismissed}
+        startsOpen={Boolean(initialJobIds.current?.has(job.id))}
+        isSharing={sharingId === job.id}
+        canSave={Boolean(downloader.saveToDownloads)}
+        actions={jobActions}
+      />
     );
   }
 
