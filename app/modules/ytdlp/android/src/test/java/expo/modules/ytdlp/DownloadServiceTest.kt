@@ -11,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -174,13 +175,13 @@ class DownloadServiceTest {
 
         controller.get().onTimeout(1, 1)
         // Robolectric keeps the notification that Android removes together with the foreground state.
-        notificationManager.cancel(NOTIFICATION_ID)
+        val lastPosted = shadowOf(notificationManager).getNotification(NOTIFICATION_ID)
         DownloadQueue.touch()
         shadowOf(android.os.Looper.getMainLooper()).idle()
 
         assertTrue(shadowOf(controller.get()).isStoppedBySelf)
         assertTrue(DownloadQueue.hasPendingWork())
-        assertNull(shadowOf(notificationManager).getNotification(NOTIFICATION_ID))
+        assertSame(lastPosted, shadowOf(notificationManager).getNotification(NOTIFICATION_ID))
     }
 
     @Test
