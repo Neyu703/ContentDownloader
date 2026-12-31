@@ -386,7 +386,7 @@ class DownloadQueueTest {
     fun `a finished file is only saved when the user wants that`() = runTest {
         mockkObject(MediaStoreSaver)
         try {
-            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any()) } returns "content://saved"
+            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any()) } returns "content://saved"
 
             assertNull(runFinishedJob().savedTo)
 
@@ -394,8 +394,41 @@ class DownloadQueueTest {
             val job = runFinishedJob()
 
             assertEquals(mapOf("folder" to null), job.savedTo)
-            verify(exactly = 1) { MediaStoreSaver.saveToDownloads(any(), job.filePath!!, File(job.filePath!!).name, "audio/mpeg") }
+            verify(exactly = 1) { MediaStoreSaver.saveToDownloads(any(), job.filePath!!, File(job.filePath!!).name, "audio/mpeg", any()) }
         } finally {
+            unmockkObject(MediaStoreSaver)
+        }
+    }
+
+    @Test
+    fun `cancelling while the file is saved leaves nothing behind and announces nothing`() = runTest {
+        mockkObject(MediaStoreSaver)
+        val visibility = DownloadQueue.isAppInForeground
+        var wasAnnounced = false
+        DownloadQueue.isAppInForeground = { wasAnnounced = true; true }
+        try {
+            AutoSavePreference.set(context, true)
+            val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320").apply { title = "Song"; uploader = "Band" }
+            seedJob(job)
+            every { engine.execute(any(), any(), any(), any()) } answers {
+                File(firstArg<YoutubeDLRequest>().getOption("-o")!!.replace("%(ext)s", "mp3")).writeText("audio-bytes")
+                response("")
+            }
+            var isStopped = false
+            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any()) } answers {
+                DownloadQueue.cancel("id-1")
+                isStopped = lastArg<() -> Boolean>()()
+                throw CancellationException("saving stopped")
+            }
+
+            DownloadQueue.runJob(context, job)
+
+            assertTrue(isStopped)
+            assertEquals(JobPhase.CANCELLED, job.phase)
+            assertFalse(File(job.filePath!!).exists())
+            assertFalse(wasAnnounced)
+        } finally {
+            DownloadQueue.isAppInForeground = visibility
             unmockkObject(MediaStoreSaver)
         }
     }
@@ -405,7 +438,7 @@ class DownloadQueueTest {
         mockkObject(MediaStoreSaver)
         mockkStatic(DocumentFile::class)
         try {
-            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any()) } returns "content://saved"
+            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any()) } returns "content://saved"
             every { DocumentFile.fromTreeUri(any(), any()) } returns mockk { every { name } returns "Musik" }
             AutoSavePreference.set(context, true)
             DownloadsFolderPreference.set(context, "content://tree/musik")
@@ -423,7 +456,7 @@ class DownloadQueueTest {
         mockkObject(MediaStoreSaver)
         try {
             AutoSavePreference.set(context, true)
-            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any()) } throws
+            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any()) } throws
                 IllegalStateException("errors.saveFolderUnavailable") andThenThrows java.io.IOException("disk full")
 
             val known = runFinishedJob()

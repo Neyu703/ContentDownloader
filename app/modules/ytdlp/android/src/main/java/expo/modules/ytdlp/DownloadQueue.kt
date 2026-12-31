@@ -394,13 +394,13 @@ object DownloadQueue {
             advance(job, JobPhase.DOWNLOADING)
 
             downloadWithRetry(platform, job, outputDir, ext, cookiesPath)
+            saveAutomatically(context, job)
+            advance(job, JobPhase.DONE)
             if (job.phase == JobPhase.CANCELLED) {
                 // cancel() already removed this job from the list, so nothing else would delete the finished file.
                 job.filePath?.let { runCatching { File(it).delete() } }
                 return
             }
-            saveAutomatically(context, job)
-            advance(job, JobPhase.DONE)
             announceEnd(context, job)
             val sizeBytes = job.filePath?.let { runCatching { File(it).length() }.getOrNull() }
             DebugLog.add("=== RESULT job=${job.id}: SUCCESS after ${elapsedSeconds(startedAt)}s, file=${job.filePath} size=${sizeBytes ?: "unknown"} bytes ===")
@@ -470,14 +470,16 @@ object DownloadQueue {
     }
 
     private fun saveAutomatically(context: Context, job: DownloadJob) {
-        if (AutoSavePreference.get(context)) saveFile(context, job)
+        if (job.phase != JobPhase.CANCELLED && AutoSavePreference.get(context)) saveFile(context, job)
     }
 
     /** Saves the finished file like a tap on its save button would, and remembers whether it worked. */
     internal fun saveFile(context: Context, job: DownloadJob) {
         try {
             val file = File(job.filePath!!)
-            MediaStoreSaver.saveToDownloads(context, file.path, file.name, MIME_TYPES.getValue(file.extension))
+            MediaStoreSaver.saveToDownloads(context, file.path, file.name, MIME_TYPES.getValue(file.extension)) {
+                job.phase == JobPhase.CANCELLED
+            }
             job.saveError = null
             job.saveErrorParams = null
             job.savedTo = mapOf("folder" to DownloadsFolderPreference.getUri(context)?.let { folderDisplayName(context, it) })
@@ -635,6 +637,8 @@ object DownloadQueue {
 
     internal fun advance(job: DownloadJob, phase: JobPhase) {
         synchronized(lock) {
+            // Cancelled in the meantime, and no longer in the list.
+            if (job.phase == JobPhase.CANCELLED) return
             // Paused in the meantime. A download that has ended all the same stays ended.
             if (job.isPauseRequested && !phase.isFinished) return
             job.phase = phase

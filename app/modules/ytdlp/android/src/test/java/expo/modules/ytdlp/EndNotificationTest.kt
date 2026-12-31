@@ -185,7 +185,7 @@ class EndNotificationTest {
     fun `saving from the notification is confirmed there`() {
         mockkObject(MediaStoreSaver)
         try {
-            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any()) } returns "content://x"
+            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any()) } returns "content://x"
             val done = job("a").apply { phase = JobPhase.DONE; filePath = "/elsewhere/a.mp3" }
 
             NotificationActionReceiver().save(context, "a")
@@ -195,7 +195,7 @@ class EndNotificationTest {
             assertTrue(posted().single().actionTitles().isEmpty())
 
             NotificationActionReceiver().save(context, "a")
-            verify(exactly = 1) { MediaStoreSaver.saveToDownloads(any(), any(), any(), any()) }
+            verify(exactly = 1) { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any()) }
         } finally {
             unmockkObject(MediaStoreSaver)
         }
@@ -205,7 +205,7 @@ class EndNotificationTest {
     fun `a failed save is reported and can be tried again`() {
         mockkObject(MediaStoreSaver)
         try {
-            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any()) } throws RuntimeException("full")
+            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any()) } throws RuntimeException("full")
             job("a").apply { phase = JobPhase.DONE; filePath = "/elsewhere/a.mp3" }
 
             NotificationActionReceiver().onReceive(context, shadowOf(NotificationActionReceiver.saveIntent(context, jobs().single())).savedIntent)
