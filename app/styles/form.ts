@@ -33,24 +33,6 @@ export function makeFormStyles(colors: ThemeColors, scale = 1) {
     form: {
       padding: 16,
     },
-    // Holds the text field and its button; the frame and the focus ring belong to both.
-    field: {
-      flexDirection: "row",
-      alignItems: "center",
-      borderWidth: 1,
-      borderColor: colors.textFaint,
-      borderRadius: RADIUS_FIELD,
-      backgroundColor: colors.inputBackground,
-      paddingRight: 4,
-    },
-    // Border and outline together read as one 2 px ring.
-    fieldFocused: {
-      borderColor: colors.accentText,
-      ...Platform.select({ web: { outlineStyle: "solid" as const, outlineWidth: 1, outlineColor: colors.accentText }, default: {} }),
-    },
-    fieldIcon: {
-      marginLeft: 14,
-    },
     fieldInput: {
       flex: 1,
       // A web <input> has a width of its own and would stick out of a narrow dialog.

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Image, Platform, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Notice } from "@neyu703/react-lib/native";
 import { APP_ICONS, type AppIconId } from "../appIcons/registry";
-import { Notice } from "../components/Notice";
 import { useStyles } from "../styles/useStyles";
 import { ChoiceCard, ChoiceGallery } from "./ChoiceGallery";
 
@@ -23,7 +23,7 @@ export function AppIconPage({ value, onChange }: { value: AppIconId; onChange: (
 
   return (
     <>
-      {hasFailed && <Notice kind="error" text={translate("appIcon.failed")} />}
+      {hasFailed && <Notice tone="error">{translate("appIcon.failed")}</Notice>}
       {Platform.OS === "android" && <Text style={styles.settingsGroupFooter}>{translate("appIcon.androidFooter")}</Text>}
       <ChoiceGallery label={translate("appIcon.title")}>
         {APP_ICONS.map(({ id, picture }) => (

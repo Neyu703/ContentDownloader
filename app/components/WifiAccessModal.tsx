@@ -1,13 +1,10 @@
 import { useEffect, useState } from "react";
 import { Image, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { IconButton, ListGroup, Notice, Sheet, SwitchRow } from "@neyu703/react-lib/native";
 import { downloader } from "../downloader";
 import type { WifiStatus } from "../downloader/types";
-import { SettingsGroup, SettingsSwitchRow } from "../settings/SettingsList";
 import { useStyles } from "../styles/useStyles";
-import { IconButton } from "./Button";
-import { Notice } from "./Notice";
-import { OverlayModal } from "./OverlayModal";
 
 /** A paired device uses up the code, so the next one has to appear by itself. */
 const REFRESH_MS = 3000;
@@ -22,7 +19,7 @@ function DeviceRow({ device, onRemove }: { device: WifiStatus["devices"][number]
         <Text style={styles.wifiDeviceName}>{device.name}</Text>
         <Text style={styles.wifiDeviceDates}>{translate("wifi.deviceDates", { paired: day(device.pairedAt), seen: day(device.lastSeenAt) })}</Text>
       </View>
-      <IconButton icon="trash-outline" label={translate("wifi.removeDevice", { name: device.name })} onPress={onRemove} />
+      <IconButton icon="trash-outline" label={translate("wifi.removeDevice", { name: device.name })} onClick={onRemove} />
     </View>
   );
 }
@@ -31,8 +28,8 @@ function DeviceRow({ device, onRemove }: { device: WifiStatus["devices"][number]
 function Invitation({ status }: { status: WifiStatus }) {
   const styles = useStyles();
   const { t: translate } = useTranslation();
-  if (!status.hasWebApp) return <Notice kind="error" text={translate("wifi.noWebApp")} />;
-  if (!status.qrCode) return <Notice kind="error" text={translate("wifi.noNetwork")} />;
+  if (!status.hasWebApp) return <Notice tone="error">{translate("wifi.noWebApp")}</Notice>;
+  if (!status.qrCode) return <Notice tone="error">{translate("wifi.noNetwork")}</Notice>;
   return (
     <>
       <View style={styles.wifiQrCard}>
@@ -82,24 +79,24 @@ export function WifiAccessModal({ visible, onClose }: { visible: boolean; onClos
   }, [visible]);
 
   return (
-    <OverlayModal visible={visible} onClose={onClose} title={translate("wifi.title")}>
+    <Sheet open={visible} onClose={onClose} title={translate("wifi.title")}>
       <Text style={styles.cookieImportStep}>{translate("wifi.body")}</Text>
-      {error && <Notice kind="error" text={error} />}
+      {error && <Notice tone="error">{error}</Notice>}
       {status && (
         <>
-          <SettingsGroup>
-            <SettingsSwitchRow label={translate("wifi.allow")} value={status.isOn} onChange={(isOn) => void apply(downloader.setWifiAccess!(isOn))} />
-          </SettingsGroup>
+          <ListGroup>
+            <SwitchRow label={translate("wifi.allow")} checked={status.isOn} onChange={(isOn) => void apply(downloader.setWifiAccess!(isOn))} />
+          </ListGroup>
           {status.isOn && <Invitation status={status} />}
           {status.devices.length > 0 && (
-            <SettingsGroup title={translate("wifi.devices")}>
+            <ListGroup title={translate("wifi.devices")}>
               {status.devices.map((device) => (
                 <DeviceRow key={device.id} device={device} onRemove={() => void apply(downloader.removeWifiDevice!(device.id))} />
               ))}
-            </SettingsGroup>
+            </ListGroup>
           )}
         </>
       )}
-    </OverlayModal>
+    </Sheet>
   );
 }

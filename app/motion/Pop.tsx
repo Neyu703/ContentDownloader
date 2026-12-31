@@ -1,6 +1,6 @@
+import { useReducedMotion } from "@neyu703/react-lib/native";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Animated } from "react-native";
-import { useReducedMotion } from "./reducedMotion";
 import { NATIVE_DRIVER } from "./tokens";
 
 const SMALL = 0.7;

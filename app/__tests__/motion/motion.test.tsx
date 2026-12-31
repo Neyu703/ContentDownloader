@@ -18,10 +18,16 @@ function holdAnimations() {
 
 afterEach(() => jest.restoreAllMocks());
 
-// The module subscribes once when it is imported; this sends it the change a system would send.
-const [, sendReducedMotion] = jest
-  .mocked(AccessibilityInfo.addEventListener)
-  .mock.calls.find(([type]) => String(type) === "reduceMotionChanged") as unknown as [string, (isReduced: boolean) => void];
+/** Sends the change a system would send. */
+let sendReducedMotion: (isReduced: boolean) => void;
+
+// The library starts listening with the first animated component.
+beforeAll(async () => {
+  await render(<Enter>{null}</Enter>);
+  [, sendReducedMotion] = jest
+    .mocked(AccessibilityInfo.addEventListener)
+    .mock.calls.find(([type]) => String(type) === "reduceMotionChanged") as unknown as [string, (isReduced: boolean) => void];
+});
 
 describe("Reveal", () => {
   it("shows nothing while closed, folds open to the measured height and is free once open", async () => {

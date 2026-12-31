@@ -1,8 +1,8 @@
 import { FlatList, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Sheet } from "@neyu703/react-lib/native";
 import { CHANGELOG_ENTRIES, type ChangelogEntry } from "../changelog/entries";
 import { useStyles } from "../styles/useStyles";
-import { OverlayModal } from "./OverlayModal";
 
 export function ChangelogModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const styles = useStyles();
@@ -10,7 +10,7 @@ export function ChangelogModal({ visible, onClose }: { visible: boolean; onClose
   const language = i18n.language === "de" ? "de" : "en";
 
   return (
-    <OverlayModal visible={visible} onClose={onClose} title={translate("changelog.title")} isTall>
+    <Sheet open={visible} onClose={onClose} title={translate("changelog.title")} tall>
         <FlatList
           testID="changelog-entry-list"
           style={styles.changelogList}
@@ -29,6 +29,6 @@ export function ChangelogModal({ visible, onClose }: { visible: boolean; onClose
             </View>
           )}
         />
-    </OverlayModal>
+    </Sheet>
   );
 }

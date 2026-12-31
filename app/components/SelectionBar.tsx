@@ -1,8 +1,6 @@
-import { Pressable, Text, View } from "react-native";
-import { withFeedback } from "../styles/interactive";
-import { useStyles } from "../styles/useStyles";
-import { useTheme } from "../theme/ThemeContext";
-import { Icon, type IconName } from "./Icon";
+import { ActionBar } from "@neyu703/react-lib/native";
+import { useTranslation } from "react-i18next";
+import type { IconName } from "./Icon";
 
 export interface SelectionAction {
   icon: IconName;
@@ -10,27 +8,14 @@ export interface SelectionAction {
   onPress: () => void;
 }
 
-/** What can be done with the selected rows, within reach of the thumb. */
+/** The library's action bar under its former props, for History until it uses it directly. */
 export function SelectionBar({ actions, isLocked }: { actions: SelectionAction[]; isLocked: boolean }) {
-  const styles = useStyles();
-  const { colors } = useTheme();
+  const { t: translate } = useTranslation();
   return (
-    <View style={styles.selectionBar} accessibilityRole="toolbar">
-      {actions.map(({ icon, label, onPress }) => (
-        <Pressable
-          key={icon}
-          style={withFeedback(styles, [styles.selectionAction, isLocked && styles.actionLocked])}
-          onPress={onPress}
-          disabled={isLocked}
-          accessibilityRole="button"
-          accessibilityLabel={label}
-        >
-          <Icon name={icon} size={22} color={colors.accentText} />
-          <Text style={styles.selectionActionText} numberOfLines={1}>
-            {label}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
+    <ActionBar
+      label={translate("history.title")}
+      disabled={isLocked}
+      actions={actions.map(({ icon, label, onPress }) => ({ id: icon, icon, label, onClick: onPress }))}
+    />
   );
 }

@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { Text } from "react-native";
 import { shaderSceneDefinitions } from "../../../backgrounds/shaderScenes/definitions";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
@@ -9,10 +8,7 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 // The real component draws with WebGL2, which Jest has none of.
 jest.mock("@neyu703/react-lib/backgrounds", () => {
   const { Text: MockText } = require("react-native");
-  const ids = ["horizon", "aurora"];
   return {
-    SCENES: ids.map((id) => ({ id })),
-    sceneOfDay: (date: Date) => ({ id: ids[date.getDate() % ids.length] }),
     ShaderBackground: ({ scene, speed }: { scene: string; speed: number }) => (
       <MockText>{`${scene}@${speed}`}</MockText>
     ),
@@ -34,9 +30,9 @@ describe("shaderSceneDefinitions", () => {
     jest.useFakeTimers({ now: new Date(2026, 0, 1, 23, 59, 30) });
     const { component: Daily } = definition("daily");
     const view = await render(<Daily params={{ speed: 1 }} />);
-    expect(screen.getByText("aurora@1")).toBeTruthy();
+    expect(screen.getByText("lava@1")).toBeTruthy();
     await act(async () => jest.advanceTimersByTime(60_000));
-    expect(screen.getByText("horizon@1")).toBeTruthy();
+    expect(screen.getByText("circuit@1")).toBeTruthy();
     await view.unmount();
   });
 

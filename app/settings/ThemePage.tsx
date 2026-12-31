@@ -1,12 +1,12 @@
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Segmented } from "@neyu703/react-lib/native";
 import { useStyles } from "../styles/useStyles";
 import type { ThemeColors } from "../theme/colors";
 import { PALETTES, paletteColors } from "../theme/palettes";
 import { useTheme } from "../theme/ThemeContext";
 import type { ThemeSetting } from "../theme/themePreference";
 import { ChoiceCard, ChoiceGallery } from "./ChoiceGallery";
-import { Segmented } from "./Segmented";
 
 /** The app in miniature: page, card, two lines of text and the main button. */
 function PalettePreview({ colors }: { colors: ThemeColors }) {
@@ -30,15 +30,15 @@ export function ThemePage() {
   const { t: translate } = useTranslation();
   const { themeSetting, setThemeSetting, scheme, palette: chosen, setPaletteId } = useTheme();
 
-  const modeOptions: { value: ThemeSetting; label: string }[] = [
-    { value: "system", label: translate("settings.themeSystem") },
-    { value: "light", label: translate("settings.themeLight") },
-    { value: "dark", label: translate("settings.themeDark") },
+  const modeOptions: [ThemeSetting, string][] = [
+    ["system", translate("settings.themeSystem")],
+    ["light", translate("settings.themeLight")],
+    ["dark", translate("settings.themeDark")],
   ];
 
   return (
     <>
-      <Segmented label={translate("settings.themeMode")} options={modeOptions} value={themeSetting} onChange={setThemeSetting} />
+      <Segmented id="theme-mode" label={translate("settings.themeMode")} options={modeOptions} value={themeSetting} onPick={setThemeSetting} />
       <ChoiceGallery label={translate("settings.theme")}>
         {PALETTES.map((palette) => (
           <ChoiceCard

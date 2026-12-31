@@ -1,11 +1,10 @@
 import { Text } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Button, Sheet } from "@neyu703/react-lib/native";
 import type { MediaFormat } from "../downloader/types";
 import { displayTitle } from "../lib/title";
 import { useStyles } from "../styles/useStyles";
-import { Button } from "./Button";
 import type { IconName } from "./Icon";
-import { OverlayModal } from "./OverlayModal";
 
 export interface SharedLink {
   url: string;
@@ -39,7 +38,7 @@ export function ShareSheet({
   const styles = useStyles();
   const { t: translate } = useTranslation();
   return (
-    <OverlayModal visible={link !== null} onClose={onClose} title={translate("shareSheet.title")}>
+    <Sheet open={link !== null} onClose={onClose} title={translate("shareSheet.title")}>
       {link && (
         <>
           <Text style={styles.shareSheetLink} numberOfLines={2}>
@@ -48,16 +47,19 @@ export function ShareSheet({
           {CHOICES.map(({ format, icon, labelKey }) => (
             <Button
               key={format}
-              kind={format === lastFormat ? "primary" : "tinted"}
+              variant={format === lastFormat ? "primary" : "secondary"}
               icon={icon}
-              label={translate(labelKey, { quality: qualityLabels[format] })}
-              onPress={() => onChoose(format)}
+              onClick={() => onChoose(format)}
               style={styles.shareSheetChoice}
-            />
+            >
+              {translate(labelKey, { quality: qualityLabels[format] })}
+            </Button>
           ))}
-          <Button kind="plain" label={translate("shareSheet.collect")} onPress={onClose} />
+          <Button variant="plain" onClick={onClose}>
+            {translate("shareSheet.collect")}
+          </Button>
         </>
       )}
-    </OverlayModal>
+    </Sheet>
   );
 }

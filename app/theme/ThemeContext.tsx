@@ -1,7 +1,8 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { StatusBar, useColorScheme, type ColorSchemeName } from "react-native";
 import { useStoredSetting } from "../lib/restoredSettings";
 import { darkColors, type ThemeColors } from "./colors";
+import { applyThemeToLibrary } from "./nativeUi";
 import { DEFAULT_PALETTE_ID, findPalette, paletteColors, type Palette } from "./palettes";
 import { loadPaletteId, loadThemeSetting, savePaletteId, saveThemeSetting, type ThemeSetting } from "./themePreference";
 
@@ -26,6 +27,8 @@ const defaultThemeContextValue: ThemeContextValue = {
   palette: findPalette(DEFAULT_PALETTE_ID),
   setPaletteId: () => {},
 };
+
+applyThemeToLibrary(darkColors);
 
 const ThemeContext = createContext<ThemeContextValue>(defaultThemeContextValue);
 
@@ -63,6 +66,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       },
     };
   }, [paletteId, scheme, themeSetting]);
+
+  // Before the first paint in the new colours, so that both change together.
+  useLayoutEffect(() => applyThemeToLibrary(value.colors), [value.colors]);
 
   // Android draws the app behind the status bar, so its symbols have to stand out from the page. Some
   // palettes are dark only, whatever the scheme says.

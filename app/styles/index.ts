@@ -3,7 +3,6 @@ import type { ThemeColors } from "../theme/colors";
 import { makeLayoutStyles } from "./layout";
 import { makeControlStyles } from "./controls";
 import { makeFormStyles } from "./form";
-import { makeDropdownStyles } from "./dropdown";
 import { makeJobCardStyles } from "./jobCard";
 import { makePlaylistStyles } from "./playlist";
 import { makeChangelogStyles } from "./changelog";
@@ -23,7 +22,6 @@ export function makeStyles(
     ...makeLayoutStyles(colors, isBackgroundActive),
     ...makeControlStyles(colors),
     ...makeFormStyles(colors, formScale),
-    ...makeDropdownStyles(colors),
     ...makeJobCardStyles(colors, jobCardScale),
     ...makePlaylistStyles(colors),
     ...makeChangelogStyles(colors),

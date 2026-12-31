@@ -1,10 +1,6 @@
-import { TextInput } from "react-native";
-import { useStyles } from "../styles/useStyles";
-import { useTheme } from "../theme/ThemeContext";
-import { IconButton } from "./Button";
-import { Field } from "./Field";
-import { Icon } from "./Icon";
+import { SearchField as LibrarySearchField } from "@neyu703/react-lib/native";
 
+/** The library's search field under its former props, for History until it uses it directly. */
 export function SearchField({
   value,
   onChange,
@@ -13,33 +9,8 @@ export function SearchField({
 }: {
   value: string;
   onChange: (value: string) => void;
-  /** Also names the field for screen readers. */
   placeholder: string;
   clearLabel: string;
 }) {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  return (
-    <Field>
-      {(focusProps) => (
-        <>
-          <Icon name="search" size={18} color={colors.textMuted} style={styles.fieldIcon} />
-          <TextInput
-            {...focusProps}
-            style={styles.fieldInput}
-            value={value}
-            onChangeText={onChange}
-            placeholder={placeholder}
-            placeholderTextColor={colors.textFaint}
-            accessibilityLabel={placeholder}
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="search"
-            clearButtonMode="never"
-          />
-          {value !== "" && <IconButton icon="close-circle" label={clearLabel} onPress={() => onChange("")} />}
-        </>
-      )}
-    </Field>
-  );
+  return <LibrarySearchField id="history-search" label={placeholder} value={value} onChange={onChange} clearLabel={clearLabel} />;
 }

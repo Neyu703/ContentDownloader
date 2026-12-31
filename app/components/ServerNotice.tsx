@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Button, ExternalLink, Notice } from "@neyu703/react-lib/native";
 import { Reveal } from "../motion/Reveal";
 import { useStyles } from "../styles/useStyles";
-import { Button } from "./Button";
-import { Link } from "./Link";
-import { Notice } from "./Notice";
 
 const SERVER_HELP_URL = "https://github.com/Neyu703/Reaper#use-it-in-the-browser";
 const APK_URL = "https://github.com/Neyu703/Reaper/releases/latest";
@@ -33,17 +31,14 @@ export function ServerNotice({ checkServer }: { checkServer: () => Promise<boole
       <Reveal isOpen={isUnreachable}>
         <View style={styles.foldedAbove}>
           <View style={styles.serverNotice}>
-            <Notice kind="error" text={translate("serverNotice.title")} />
+            <Notice tone="error">{translate("serverNotice.title")}</Notice>
             <Text style={styles.serverNoticeText}>{translate("serverNotice.body")}</Text>
             <View style={styles.serverNoticeActions}>
-              <Button
-                kind="tinted"
-                label={translate(isChecking ? "serverNotice.checking" : "serverNotice.checkAgain")}
-                onPress={() => void check()}
-                isBusy={isChecking}
-              />
-              <Link label={translate("serverNotice.howTo")} url={SERVER_HELP_URL} />
-              <Link label={translate("serverNotice.apk")} url={APK_URL} />
+              <Button onClick={() => void check()} loading={isChecking}>
+                {translate(isChecking ? "serverNotice.checking" : "serverNotice.checkAgain")}
+              </Button>
+              <ExternalLink href={SERVER_HELP_URL}>{translate("serverNotice.howTo")}</ExternalLink>
+              <ExternalLink href={APK_URL}>{translate("serverNotice.apk")}</ExternalLink>
             </View>
           </View>
         </View>

@@ -2,15 +2,13 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Linking, Platform, Share, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useTranslation } from "react-i18next";
+import { ListRow, Notice, Sheet } from "@neyu703/react-lib/native";
 import { downloader } from "../downloader";
 import { FORMAT_OPTIONS, QUALITY_OPTIONS } from "../downloader/mediaOptions";
 import type { MediaFormat } from "../downloader/types";
 import { normalizeUrl } from "../lib/platformDetection";
 import { displayTitle } from "../lib/title";
-import { SettingsRow } from "../settings/SettingsList";
 import { useStyles } from "../styles/useStyles";
-import { Notice } from "./Notice";
-import { OverlayModal } from "./OverlayModal";
 
 /** What a download and a history entry have in common. */
 export interface MediaItem {
@@ -82,32 +80,32 @@ export function MediaActionsSheet({
     const link = normalizeUrl(media.url);
     return (
       <View>
-        <SettingsRow
+        <ListRow
           label={translate("mediaActions.otherFormat")}
           icon="swap-horizontal"
           iconColor="#5459e8"
           trailing="page"
-          onPress={() => setIsChoosingFormat(true)}
+          onClick={() => setIsChoosingFormat(true)}
         />
-        <SettingsRow
+        <ListRow
           label={translate("mediaActions.openLink")}
           icon="open-outline"
           iconColor="#1769d2"
-          onPress={() => void Linking.openURL(link).catch(() => setError(translate("mediaActions.openFailed")))}
+          onClick={() => void Linking.openURL(link).catch(() => setError(translate("mediaActions.openFailed")))}
         />
-        <SettingsRow
+        <ListRow
           label={translate(isCopied ? "mediaActions.linkCopied" : "mediaActions.copyLink")}
           icon={isCopied ? "checkmark" : "copy-outline"}
           iconColor="#1d7f45"
-          onPress={() => void copyLink(link)}
+          onClick={() => void copyLink(link)}
         />
         {canShare() && (
-          <SettingsRow
+          <ListRow
             label={translate("mediaActions.shareLink")}
             icon="share-social-outline"
             iconColor="#0f7f8c"
             // Closing the system's share sheet rejects in browsers, which is no failure.
-            onPress={() => void Share.share({ message: link }).catch(() => {})}
+            onClick={() => void Share.share({ message: link }).catch(() => {})}
           />
         )}
         {children}
@@ -122,12 +120,12 @@ export function MediaActionsSheet({
           {translate(labelKey)}
         </Text>
         {QUALITY_OPTIONS[format].map(({ value: quality, labelKey: qualityKey }) => (
-          <SettingsRow
+          <ListRow
             key={quality}
             label={translate(qualityKey)}
             value={format === media.format && quality === media.quality ? translate("mediaActions.current") : undefined}
             disabled={isStarting}
-            onPress={() => void startDownload(media, format, quality)}
+            onClick={() => void startDownload(media, format, quality)}
           />
         ))}
       </View>
@@ -136,9 +134,9 @@ export function MediaActionsSheet({
 
   const title = isChoosingFormat ? translate("mediaActions.otherFormat") : item ? (displayTitle(item.title) ?? item.url) : "";
   return (
-    <OverlayModal visible={isOpen} onClose={onClose} title={title}>
+    <Sheet open={isOpen} onClose={onClose} title={title}>
       {item && (isChoosingFormat ? renderFormats(item) : renderActions(item))}
-      {error && <Notice kind="error" text={error} />}
-    </OverlayModal>
+      {error && <Notice tone="error">{error}</Notice>}
+    </Sheet>
   );
 }

@@ -1,22 +1,21 @@
 import { useTranslation } from "react-i18next";
+import { ListGroup, ListRow } from "@neyu703/react-lib/native";
 import type { LanguageSetting } from "../i18n/languagePreference";
-import { SettingsGroup, SettingsRow } from "./SettingsList";
 import { useLanguageNames } from "./useLanguageNames";
 
 export function LanguagePage({ value, onChange }: { value: LanguageSetting; onChange: (value: LanguageSetting) => void }) {
   const { t: translate } = useTranslation();
   const names = useLanguageNames();
   return (
-    <SettingsGroup footer={translate("settings.languageFooter")}>
+    <ListGroup footer={translate("settings.languageFooter")}>
       {(Object.keys(names) as LanguageSetting[]).map((language) => (
-        <SettingsRow
+        <ListRow
           key={language}
           label={names[language]}
-          isRadio
-          trailing={language === value ? "chosen" : undefined}
-          onPress={() => onChange(language)}
+          trailing={language === value ? "chosen" : "unchosen"}
+          onClick={() => onChange(language)}
         />
       ))}
-    </SettingsGroup>
+    </ListGroup>
   );
 }

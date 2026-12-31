@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Constants from "expo-constants";
 import { useTranslation } from "react-i18next";
+import { ListGroup, ListRow, Notice, SwitchRow } from "@neyu703/react-lib/native";
 import { loadAppIcon, saveAppIcon } from "../appIcons/appIcon";
 import { STANDARD_APP_ICON_ID, type AppIconId } from "../appIcons/registry";
 import { useBackground } from "../backgrounds/BackgroundContext";
@@ -10,7 +11,6 @@ import { BackupImportSheet } from "../components/BackupImportSheet";
 import { ChangelogModal } from "../components/ChangelogModal";
 import { CookieImportModal } from "../components/CookieImportModal";
 import { Icon } from "../components/Icon";
-import { Notice } from "../components/Notice";
 import { ServerKeyModal } from "../components/ServerKeyModal";
 import { WifiAccessModal } from "../components/WifiAccessModal";
 import { useServerAccess } from "../hooks/useServerAccess";
@@ -25,7 +25,6 @@ import { AppIconPage } from "../settings/AppIconPage";
 import { BackgroundPage } from "../settings/BackgroundPage";
 import { DisplayPage } from "../settings/DisplayPage";
 import { LanguagePage } from "../settings/LanguagePage";
-import { SettingsGroup, SettingsRow, SettingsSwitchRow } from "../settings/SettingsList";
 import { ThemePage } from "../settings/ThemePage";
 import { useLanguageNames } from "../settings/useLanguageNames";
 import { useUpdateRows } from "../settings/useUpdateRows";
@@ -145,8 +144,8 @@ export function SettingsScreen() {
   const pageRow = (id: PageId) => ({
     label: translate(PAGE_TITLE_KEYS[id]),
     trailing: "page" as const,
-    isCurrent: isTwoPane && page === id,
-    onPress: () => setOpenPage(id),
+    current: isTwoPane && page === id,
+    onClick: () => setOpenPage(id),
   });
 
   const pages: Record<PageId, ReactElement> = {
@@ -163,82 +162,82 @@ export function SettingsScreen() {
         {translate("settings.title")}
       </Text>
 
-      <SettingsGroup title={translate("settings.sectionAppearance")}>
-        <SettingsRow {...pageRow("theme")} icon="color-palette" iconColor={TILE.indigo} value={palette.name} />
-        <SettingsRow
+      <ListGroup title={translate("settings.sectionAppearance")}>
+        <ListRow {...pageRow("theme")} icon="color-palette" iconColor={TILE.indigo} value={palette.name} />
+        <ListRow
           {...pageRow("background")}
           icon="image"
           iconColor={TILE.teal}
           value={translate(chosenBackground?.labelKey ?? "background.none")}
         />
-        <SettingsRow {...pageRow("appIcon")} icon="apps" iconColor={TILE.pink} value={translate(`appIcon.name.${appIconId}`)} />
-        <SettingsRow {...pageRow("display")} icon="text" iconColor={TILE.orange} />
-      </SettingsGroup>
+        <ListRow {...pageRow("appIcon")} icon="apps" iconColor={TILE.pink} value={translate(`appIcon.name.${appIconId}`)} />
+        <ListRow {...pageRow("display")} icon="text" iconColor={TILE.orange} />
+      </ListGroup>
 
-      <SettingsGroup title={translate("settings.sectionGeneral")}>
-        <SettingsRow {...pageRow("language")} icon="language" iconColor={TILE.blue} value={languageNames[languageSetting]} />
-      </SettingsGroup>
+      <ListGroup title={translate("settings.sectionGeneral")}>
+        <ListRow {...pageRow("language")} icon="language" iconColor={TILE.blue} value={languageNames[languageSetting]} />
+      </ListGroup>
 
-      <SettingsGroup title={translate("settings.sectionDownloads")}>
-        <SettingsSwitchRow
+      <ListGroup title={translate("settings.sectionDownloads")}>
+        <SwitchRow
           label={translate("settings.autoSave")}
           icon="download"
           iconColor={TILE.blue}
-          value={isAutoSaveOn}
+          checked={isAutoSaveOn}
           onChange={handleAutoSaveChange}
         />
         {downloader.pickDownloadsFolder && (
-          <SettingsRow
+          <ListRow
             label={translate("settings.downloadsFolder")}
             value={isPickingFolder ? translate("settings.choosingFolder") : (downloadsFolderName ?? translate("settings.downloadsFolderDefault"))}
             icon="folder"
             iconColor={TILE.green}
             trailing="page"
-            onPress={handlePickDownloadsFolder}
+            onClick={handlePickDownloadsFolder}
             disabled={isPickingFolder}
           />
         )}
-        {downloadsFolderName && <SettingsRow label={translate("settings.resetFolderButton")} onPress={handleResetDownloadsFolder} />}
+        {downloadsFolderName && <ListRow label={translate("settings.resetFolderButton")} onClick={handleResetDownloadsFolder} />}
         {!isPairedDevice && (
-          <SettingsRow
+          <ListRow
             label={translate("settings.cookieImportButton")}
             icon="key"
             iconColor={TILE.brown}
             trailing="page"
-            onPress={() => setIsCookieImportVisible(true)}
+            onClick={() => setIsCookieImportVisible(true)}
           />
         )}
         {access === "local" && (
-          <SettingsRow label={translate("wifi.title")} icon="wifi" iconColor={TILE.teal} trailing="page" onPress={() => setIsWifiVisible(true)} />
+          <ListRow label={translate("wifi.title")} icon="wifi" iconColor={TILE.teal} trailing="page" onClick={() => setIsWifiVisible(true)} />
         )}
         {downloader.setServerKey && !isPairedDevice && (
-          <SettingsRow
+          <ListRow
             label={translate("settings.serverKeyButton")}
             icon="lock-closed"
             iconColor={TILE.grey}
             trailing="page"
-            onPress={() => setIsServerKeyVisible(true)}
+            onClick={() => setIsServerKeyVisible(true)}
           />
         )}
-      </SettingsGroup>
+      </ListGroup>
 
-      <SettingsGroup title={translate("backup.title")} footer={translate("backup.footer")}>
-        <SettingsRow label={translate("backup.export")} icon="share-outline" iconColor={TILE.blue} onPress={() => void backup.exportBackup()} />
-        <SettingsRow label={translate("backup.import")} icon="document-outline" iconColor={TILE.green} onPress={() => void backup.pickBackup()} />
-      </SettingsGroup>
-      {backup.message && <Notice kind={backup.message.isError ? "error" : "info"} text={backup.message.text} />}
+      <ListGroup title={translate("backup.title")} footer={translate("backup.footer")}>
+        <ListRow label={translate("backup.export")} icon="share-outline" iconColor={TILE.blue} onClick={() => void backup.exportBackup()} />
+        <ListRow label={translate("backup.import")} icon="document-outline" iconColor={TILE.green} onClick={() => void backup.pickBackup()} />
+      </ListGroup>
+      {backup.message && <Notice tone={backup.message.isError ? "error" : "info"}>{backup.message.text}</Notice>}
 
-      <SettingsGroup title={translate("settings.sectionAbout")} footer={translate("settings.legalNotice")}>
-        <SettingsRow
+      <ListGroup title={translate("settings.sectionAbout")} footer={translate("settings.legalNotice")}>
+        <ListRow
           label={translate("settings.showChangelog")}
           icon="newspaper"
           iconColor={TILE.violet}
           trailing="page"
-          onPress={() => setIsChangelogVisible(true)}
+          onClick={() => setIsChangelogVisible(true)}
         />
         {Platform.OS === "android" && updateRows}
-        <SettingsRow label={translate("settings.version")} value={Constants.expoConfig?.version ?? ""} />
-      </SettingsGroup>
+        <ListRow label={translate("settings.version")} value={Constants.expoConfig?.version ?? ""} />
+      </ListGroup>
     </ScrollView>
   );
 

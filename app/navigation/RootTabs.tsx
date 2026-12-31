@@ -3,7 +3,7 @@ import { PlatformPressable } from "@react-navigation/elements";
 import { useTranslation } from "react-i18next";
 import { Icon, type IconName } from "../components/Icon";
 import { Pop } from "../motion/Pop";
-import { useReducedMotion } from "../motion/reducedMotion";
+import { useReducedMotion } from "@neyu703/react-lib/native";
 import { HistoryScreen } from "../screens/HistoryScreen";
 import { HomeScreen } from "../screens/HomeScreen";
 import { SettingsScreen } from "../screens/SettingsScreen";

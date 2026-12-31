@@ -1,6 +1,6 @@
+import { useReducedMotion } from "@neyu703/react-lib/native";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Animated, type StyleProp, type ViewStyle } from "react-native";
-import { useReducedMotion } from "./reducedMotion";
 import { EASE_OUT, NATIVE_DRIVER, OPEN_MS } from "./tokens";
 
 /** Lets its content glide in once when it appears. `fromX` and `fromY` say where it comes from. */

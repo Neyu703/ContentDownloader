@@ -1,8 +1,7 @@
 import { Text } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Button, Sheet } from "@neyu703/react-lib/native";
 import { useStyles } from "../styles/useStyles";
-import { Button } from "./Button";
-import { OverlayModal } from "./OverlayModal";
 
 /** Asks what a link to a video inside a playlist stands for. */
 export function PlaylistQuestion({
@@ -20,20 +19,18 @@ export function PlaylistQuestion({
   const styles = useStyles();
   const { t: translate } = useTranslation();
   return (
-    <OverlayModal visible={isOpen} onClose={onClose} title={translate("playlistQuestion.title")}>
+    <Sheet open={isOpen} onClose={onClose} title={translate("playlistQuestion.title")}>
       {videoTitle && (
         <Text style={styles.shareSheetLink} numberOfLines={2}>
           {videoTitle}
         </Text>
       )}
-      <Button icon="play" label={translate("playlistQuestion.video")} onPress={() => onChoose("video")} style={styles.shareSheetChoice} />
-      <Button
-        kind="tinted"
-        icon="list"
-        label={translate("playlistQuestion.playlist")}
-        onPress={() => onChoose("playlist")}
-        style={styles.shareSheetChoice}
-      />
-    </OverlayModal>
+      <Button variant="primary" icon="play" onClick={() => onChoose("video")} style={styles.shareSheetChoice}>
+        {translate("playlistQuestion.video")}
+      </Button>
+      <Button icon="list" onClick={() => onChoose("playlist")} style={styles.shareSheetChoice}>
+        {translate("playlistQuestion.playlist")}
+      </Button>
+    </Sheet>
   );
 }

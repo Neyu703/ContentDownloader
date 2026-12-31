@@ -12,6 +12,7 @@ import { loadIcons } from "./components/Icon";
 import { DisplayPreferencesProvider } from "./display/DisplayPreferencesContext";
 import { HistoryRecorder } from "./downloader/HistoryRecorder";
 import { RootTabs } from "./navigation/RootTabs";
+import { LibrarySettings } from "./theme/LibrarySettings";
 import { ThemeProvider } from "./theme/ThemeContext";
 import { BackgroundProvider } from "./backgrounds/BackgroundContext";
 import { BackgroundLayer } from "./components/BackgroundLayer";
@@ -41,6 +42,7 @@ export default function App() {
         <BackgroundProvider>
           <DisplayPreferencesProvider>
             <SafeAreaProvider>
+              <LibrarySettings />
               <BackgroundLayer />
               <HistoryRecorder />
               <NavigationContainer>

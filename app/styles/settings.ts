@@ -1,8 +1,7 @@
-import { Platform, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 import type { ThemeColors } from "../theme/colors";
 import { noSelect } from "./layout";
 
-const GROUP_RADIUS = 14;
 const FRAME_BORDER = 2;
 const FRAME_RADIUS = 12;
 const ROW_PADDING = 16;
@@ -71,9 +70,6 @@ export function makeSettingsStyles(colors: ThemeColors, isBackgroundActive: bool
       fontSize: 16,
       ...noSelect,
     },
-    settingsGroup: {
-      gap: 8,
-    },
     settingsGroupTitle: {
       color: colors.textSecondary,
       fontSize: 13,
@@ -85,11 +81,6 @@ export function makeSettingsStyles(colors: ThemeColors, isBackgroundActive: bool
       fontSize: 13,
       lineHeight: 18,
       paddingHorizontal: ROW_PADDING,
-    },
-    settingsGroupBody: {
-      backgroundColor: colors.surface,
-      borderRadius: GROUP_RADIUS,
-      overflow: "hidden",
     },
     settingsSeparator: {
       height: StyleSheet.hairlineWidth,
@@ -104,95 +95,9 @@ export function makeSettingsStyles(colors: ThemeColors, isBackgroundActive: bool
       paddingHorizontal: ROW_PADDING,
       paddingVertical: 8,
     },
-    settingsRowActive: {
-      backgroundColor: colors.accentSelected,
-    },
-    settingsRowDisabled: {
-      opacity: 0.5,
-    },
-    settingsIconTile: {
-      width: 30,
-      height: 30,
-      borderRadius: 8,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    settingsRowLabel: {
-      flexGrow: 1,
-      flexShrink: 1,
-      color: colors.textPrimary,
-      fontSize: 16,
-      ...noSelect,
-    },
-    settingsRowAction: {
-      color: colors.accentText,
-    },
-    settingsRowValue: {
-      flexShrink: 1,
-      maxWidth: "55%",
-      color: colors.textSecondary,
-      fontSize: 15,
-      ...noSelect,
-    },
     settingsPanel: {
       padding: ROW_PADDING,
       gap: 16,
-    },
-    toggleTrack: {
-      width: 50,
-      height: 30,
-      borderRadius: 15,
-      padding: 3,
-      // The muted text colour, not a hairline: an off switch has to be recognisable at 3:1.
-      borderWidth: 1,
-      borderColor: colors.textMuted,
-      backgroundColor: colors.surfaceVariant,
-    },
-    toggleTrackOn: {
-      backgroundColor: colors.accent,
-      borderColor: colors.accent,
-    },
-    toggleKnob: {
-      width: 22,
-      height: 22,
-      borderRadius: 11,
-      backgroundColor: colors.textMuted,
-    },
-    toggleKnobOn: {
-      backgroundColor: colors.onAccent,
-    },
-    segmented: {
-      flexDirection: "row",
-      padding: 3,
-      borderRadius: 11,
-      backgroundColor: colors.border,
-    },
-    segment: {
-      flex: 1,
-      minHeight: 40,
-      paddingHorizontal: 8,
-      borderRadius: 8,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    segmentMarker: {
-      position: "absolute",
-      top: 3,
-      bottom: 3,
-      left: 3,
-      borderRadius: 8,
-      backgroundColor: colors.accent,
-    },
-    segmentText: {
-      color: colors.textPrimary,
-      fontSize: 14,
-      // The marker reaches the new option a moment after the press.
-      ...Platform.select({ web: { transitionProperty: "color", transitionDuration: "200ms" }, default: {} }),
-      ...noSelect,
-    },
-    segmentTextChosen: {
-      color: colors.onAccent,
-      fontWeight: "600",
     },
     gallery: {
       flexDirection: "row",

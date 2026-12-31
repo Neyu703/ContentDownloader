@@ -1,19 +1,10 @@
-import { Pressable, Text } from "react-native";
-import { withFeedback } from "../styles/interactive";
-import { useStyles } from "../styles/useStyles";
-import { useTheme } from "../theme/ThemeContext";
-import { Icon } from "./Icon";
+import { Chip as LibraryChip } from "@neyu703/react-lib/native";
 
-/** An active filter; pressing it takes it away. */
+/** The library's chip under its former props, for History until it uses it directly. */
 export function Chip({ label, removeLabel, onRemove }: { label: string; removeLabel: string; onRemove: () => void }) {
-  const styles = useStyles();
-  const { colors } = useTheme();
   return (
-    <Pressable style={withFeedback(styles, styles.chip)} onPress={onRemove} accessibilityRole="button" accessibilityLabel={removeLabel} hitSlop={6}>
-      <Text style={styles.chipText} numberOfLines={1}>
-        {label}
-      </Text>
-      <Icon name="close" size={16} color={colors.accentText} />
-    </Pressable>
+    <LibraryChip removeLabel={removeLabel} onRemove={onRemove}>
+      {label}
+    </LibraryChip>
   );
 }
