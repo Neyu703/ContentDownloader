@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
-    "@neyu703/react-lib": "github:Neyu703/react-lib#e97c6655c3a83cde326248ff2ea230259471111c",
+    "@neyu703/react-lib": "github:Neyu703/react-lib#f7844db1fbba387d47bd1d31a5cb78261bb49576",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-navigation/bottom-tabs": "^7.24.0",
     "@react-navigation/native": "^7.5.5",
