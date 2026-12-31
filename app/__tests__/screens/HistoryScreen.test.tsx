@@ -325,6 +325,8 @@ describe("filters", () => {
     await fireEvent.press(screen.getByRole("radio", { name: "talks.test" }));
     await fireEvent.press(screen.getByLabelText("Schließen"));
     expect(titles()).toEqual(["Talk"]);
+    // The next sheet has a close button too.
+    await waitFor(() => expect(screen.queryByLabelText("Schließen")).toBeNull());
 
     await fireEvent.press(screen.getByLabelText("Exportieren, importieren, leeren"));
     expect(screen.queryByText("Verlauf leeren")).toBeNull();
