@@ -28,7 +28,7 @@ function MockGhostFibers(props: Record<string, unknown>) {
 jest.mock("../../backgrounds/ghostFibers/GhostFibers", () => ({ __esModule: true, default: MockGhostFibers }));
 
 describe("backgroundRegistry (web)", () => {
-  it("lists Aero Shards, Ghost Fibers, the daily one and the library's seven scenes", () => {
+  it("lists Aero Shards, Ghost Fibers, the daily one and the library's fifteen scenes", () => {
     const { backgroundRegistry } = require("../../backgrounds/registry.web");
     expect(backgroundRegistry.map((entry: { id: string }) => entry.id)).toEqual([
       "aeroShards",
@@ -41,6 +41,14 @@ describe("backgroundRegistry (web)", () => {
       "silk",
       "shards",
       "fibres",
+      "rain",
+      "tunnel",
+      "lava",
+      "circuit",
+      "crystal",
+      "deepsea",
+      "galaxy",
+      "ripples",
     ]);
   });
 

@@ -14,8 +14,8 @@ importers:
   app:
     dependencies:
       '@neyu703/react-lib':
-        specifier: github:Neyu703/react-lib#e97c6655c3a83cde326248ff2ea230259471111c
-        version: https://codeload.github.com/Neyu703/react-lib/tar.gz/e97c6655c3a83cde326248ff2ea230259471111c(@reduxjs/toolkit@2.17.0(@types/react@19.2.18)(react-redux@9.3.3(@types/react@19.2.18)(react@19.2.3)(redux@5.0.1))(react@19.2.3))(i18next@26.4.1(typescript@7.1.2))(react-i18next@17.0.13(i18next@26.4.1(typescript@7.1.2))(react-dom@19.2.3(react@19.2.3))(react-native@0.86.2(@babel/core@7.29.7)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)(typescript@7.1.2))(react-redux@9.3.3(@types/react@19.2.18)(react@19.2.3)(redux@5.0.1))(react@19.2.3)
+        specifier: github:Neyu703/react-lib#f7844db1fbba387d47bd1d31a5cb78261bb49576
+        version: https://codeload.github.com/Neyu703/react-lib/tar.gz/f7844db1fbba387d47bd1d31a5cb78261bb49576(@reduxjs/toolkit@2.17.0(@types/react@19.2.18)(react-redux@9.3.3(@types/react@19.2.18)(react@19.2.3)(redux@5.0.1))(react@19.2.3))(i18next@26.4.1(typescript@7.1.2))(react-i18next@17.0.13(i18next@26.4.1(typescript@7.1.2))(react-dom@19.2.3(react@19.2.3))(react-native@0.86.2(@babel/core@7.29.7)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)(typescript@7.1.2))(react-redux@9.3.3(@types/react@19.2.18)(react@19.2.3)(redux@5.0.1))(react@19.2.3)
       '@react-native-async-storage/async-storage':
         specifier: 2.2.0
         version: 2.2.0(react-native@0.86.2(@babel/core@7.29.7)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@types/react@19.2.18)(react@19.2.3))
@@ -1074,9 +1074,9 @@ packages:
       '@emnapi/core': ^1.7.1 || ^2.0.0-alpha.4
       '@emnapi/runtime': ^1.7.1 || ^2.0.0-alpha.4
 
-  '@neyu703/react-lib@https://codeload.github.com/Neyu703/react-lib/tar.gz/e97c6655c3a83cde326248ff2ea230259471111c':
-    resolution: {tarball: https://codeload.github.com/Neyu703/react-lib/tar.gz/e97c6655c3a83cde326248ff2ea230259471111c}
-    version: 0.14.0
+  '@neyu703/react-lib@https://codeload.github.com/Neyu703/react-lib/tar.gz/f7844db1fbba387d47bd1d31a5cb78261bb49576':
+    resolution: {tarball: https://codeload.github.com/Neyu703/react-lib/tar.gz/f7844db1fbba387d47bd1d31a5cb78261bb49576}
+    version: 0.15.0
     peerDependencies:
       '@reduxjs/toolkit': ^2.0.0
       '@testing-library/react': ^16.0.0
@@ -5759,7 +5759,7 @@ snapshots:
       '@tybys/wasm-util': 0.10.3
     optional: true
 
-  '@neyu703/react-lib@https://codeload.github.com/Neyu703/react-lib/tar.gz/e97c6655c3a83cde326248ff2ea230259471111c(@reduxjs/toolkit@2.17.0(@types/react@19.2.18)(react-redux@9.3.3(@types/react@19.2.18)(react@19.2.3)(redux@5.0.1))(react@19.2.3))(i18next@26.4.1(typescript@7.1.2))(react-i18next@17.0.13(i18next@26.4.1(typescript@7.1.2))(react-dom@19.2.3(react@19.2.3))(react-native@0.86.2(@babel/core@7.29.7)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)(typescript@7.1.2))(react-redux@9.3.3(@types/react@19.2.18)(react@19.2.3)(redux@5.0.1))(react@19.2.3)':
+  '@neyu703/react-lib@https://codeload.github.com/Neyu703/react-lib/tar.gz/f7844db1fbba387d47bd1d31a5cb78261bb49576(@reduxjs/toolkit@2.17.0(@types/react@19.2.18)(react-redux@9.3.3(@types/react@19.2.18)(react@19.2.3)(redux@5.0.1))(react@19.2.3))(i18next@26.4.1(typescript@7.1.2))(react-i18next@17.0.13(i18next@26.4.1(typescript@7.1.2))(react-dom@19.2.3(react@19.2.3))(react-native@0.86.2(@babel/core@7.29.7)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)(typescript@7.1.2))(react-redux@9.3.3(@types/react@19.2.18)(react@19.2.3)(redux@5.0.1))(react@19.2.3)':
     dependencies:
       '@reduxjs/toolkit': 2.17.0(@types/react@19.2.18)(react-redux@9.3.3(@types/react@19.2.18)(react@19.2.3)(redux@5.0.1))(react@19.2.3)
       react: 19.2.3
