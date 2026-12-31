@@ -131,7 +131,9 @@ export interface Downloader {
    * the job into an error) once the server no longer has it; rejects if the server can't be asked.
    */
   checkResult?(job: JobState): Promise<boolean>;
-  /** Web only (talks to the local server) — fetches title/duration/thumbnail for a preview before starting a download. */
+  /** Native only: prepares yt-dlp again after that has failed; the outcome arrives as setup state. */
+  retrySetup?(): Promise<void>;
+  /** Looks up title, channel, length and picture for a preview. Aborting `signal` stops the lookup. */
   getVideoInfo?(url: string, signal?: AbortSignal): Promise<VideoInfo>;
   /** Saves only the preview picture of a video, named after it. */
   saveThumbnail(video: ThumbnailSource): Promise<void>;

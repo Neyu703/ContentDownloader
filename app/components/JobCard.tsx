@@ -24,6 +24,7 @@ import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
 import { Button, IconButton } from "./Button";
 import { Icon } from "./Icon";
+import { JobError } from "./JobError";
 import { MediaActionsSheet } from "./MediaActionsSheet";
 import { Notice } from "./Notice";
 import { ProgressBar } from "./ProgressBar";
@@ -76,7 +77,6 @@ export function JobCard({
       : null;
   const etaLabel = job.etaSeconds != null && job.etaSeconds > 0 ? formatSecondsShort(job.etaSeconds) : null;
   const extLabel = (job.ext ?? "").toUpperCase();
-  const errorText = translate(job.errorKey ?? "errors.unknown", job.errorParams);
   const statusText = job.lastLineKey ? translate(job.lastLineKey, job.lastLineParams) : job.lastLine;
   // One entry per debug field — single source of truth for both "is there anything to show at
   // all" (hasDebugInfo below) and the actual rendered lines, instead of maintaining the same
@@ -234,7 +234,7 @@ export function JobCard({
         <Reveal isOpen={isFinished} startsOpen={isFinishedPhase(startPhase)}>
           <View style={styles.jobResult}>
             {job.phase === "error" ? (
-              <Notice kind="error" text={errorText} />
+              <JobError job={job} />
             ) : (
               <Pop isActive={job.phase === "done"} startsStill={startPhase === "done"}>
                 <Notice kind={job.phase === "done" ? "success" : "info"} text={savedLabel ?? phaseLabel} />

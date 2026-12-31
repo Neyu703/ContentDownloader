@@ -61,12 +61,14 @@ describe("describeError", () => {
   it("rewrites the sign-in-gate message to the sign-in-required key", () => {
     expect(youtube().describeError(new Error("Sign in to confirm you're not a bot"))).toEqual({
       key: "errors.signInRequired",
+      params: { raw: "Sign in to confirm you're not a bot" },
     });
   });
 
   it("matches the sign-in-gate pattern case-insensitively with a curly-apostrophe variant", () => {
     expect(youtube().describeError(new Error("SIGN IN TO CONFIRM YOU’RE NOT A BOT"))).toEqual({
       key: "errors.signInRequired",
+      params: { raw: "SIGN IN TO CONFIRM YOU’RE NOT A BOT" },
     });
   });
 

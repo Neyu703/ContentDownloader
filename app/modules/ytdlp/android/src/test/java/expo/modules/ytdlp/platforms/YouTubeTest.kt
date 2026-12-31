@@ -87,13 +87,13 @@ class YouTubeTest {
     // --- describeError ---
 
     @Test
-    fun `describeError returns the sign-in-required key with no params when the sign-in gate matches`() {
+    fun `describeError returns the sign-in-required key when the sign-in gate matches`() {
         val error = RuntimeException("ERROR: Sign in to confirm you're not a bot")
-        assertEquals("errors.signInRequired" to null, youtube().describeError(error))
+        assertEquals("errors.signInRequired" to mapOf("raw" to "Sign in to confirm you're not a bot"), youtube().describeError(error, false))
     }
 
     @Test
     fun `describeError wraps an unrelated message as errors raw with the raw text as a param`() {
-        assertEquals("errors.raw" to mapOf("raw" to "boom"), youtube().describeError(RuntimeException("boom")))
+        assertEquals("errors.raw" to mapOf("raw" to "boom"), youtube().describeError(RuntimeException("boom"), false))
     }
 }

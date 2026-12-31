@@ -14,7 +14,7 @@ export class Instagram extends BasePlatform {
 
   /** A slideshow post will never gain a video format on retry — every other failure is treated as transient. */
   override isRetryableError(err: unknown): boolean {
-    return !Instagram.isSlideshowError(err);
+    return !Instagram.isSlideshowError(err) && super.isRetryableError(err);
   }
 
   override describeError(err: unknown, fallbackRaw?: string): UserFacingError {

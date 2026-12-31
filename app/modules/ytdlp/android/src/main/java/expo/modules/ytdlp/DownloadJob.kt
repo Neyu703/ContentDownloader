@@ -15,8 +15,8 @@ enum class JobPhase(val jsName: String) {
         get() = this == DONE || this == ERROR || this == CANCELLED
 }
 
-/** Result of a Platform's fetchMetadata(): a job's resolved title and, if known, thumbnail URL and channel. */
-data class JobMetadata(val title: String, val thumbnail: String?, val uploader: String? = null)
+/** Result of a Platform's fetchMetadata(): the title and, if known, thumbnail URL, channel and length in seconds. */
+data class JobMetadata(val title: String, val thumbnail: String?, val uploader: String? = null, val duration: Double? = null)
 
 /** One-time preparation of the bundled binaries. Mirrored by `SetupPhase` in app/downloader/types.ts. */
 enum class SetupPhase(val jsName: String) {
@@ -47,6 +47,10 @@ class DownloadJob(
 
     @Volatile
     var uploader: String? = null
+
+    /** Length in seconds. */
+    @Volatile
+    var duration: Double? = null
 
     /** Percent 0..100, or null while unknown. */
     @Volatile
@@ -114,6 +118,7 @@ class DownloadJob(
         "title" to title,
         "thumbnail" to thumbnail,
         "uploader" to uploader,
+        "duration" to duration,
         "progress" to progress,
         "etaSeconds" to etaSeconds?.toDouble(),
         "lastLine" to lastLine,

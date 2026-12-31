@@ -13,6 +13,7 @@ const PREVIEW_DEBOUNCE_MS = 600;
 export function usePreview(link: string | null) {
   const [preview, setPreview] = useState<{ url: string; info: VideoInfo } | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+  const [hasPreviewError, setHasPreviewError] = useState(false);
   // Tracks the in-flight/last preview fetch so a download that starts before the debounce timer
   // fires can still patch title/duration/thumbnail onto the job once it resolves. `claimed` is set
   // by getPendingInfo() when a caller intends to reuse this fetch, so the cleanup below doesn't
@@ -22,6 +23,7 @@ export function usePreview(link: string | null) {
   );
 
   useEffect(() => {
+    setHasPreviewError(false);
     if (!downloader.getVideoInfo) return;
     if (!link || isPlaylistOnly(link)) {
       setPreview(null);
@@ -37,10 +39,9 @@ export function usePreview(link: string | null) {
       previewRequestRef.current = { url: link, promise, claimed: false };
       promise.then((info) => {
         if (cancelled) return;
-        // A failed fetch (unsupported url, network error, ...) must clear any stale preview from
-        // a previous url — otherwise the last successful preview keeps showing under a url that
-        // no longer matches it, with no indication anything went wrong.
+        // A failed fetch must clear the preview of the link before, which would otherwise keep showing.
         setPreview(info ? { url: link, info } : null);
+        setHasPreviewError(!info);
       }).finally(() => {
         if (!cancelled) setIsPreviewLoading(false);
       });
@@ -64,5 +65,5 @@ export function usePreview(link: string | null) {
     return pending.promise;
   }
 
-  return { preview, isPreviewLoading, getPendingInfo };
+  return { preview, isPreviewLoading, hasPreviewError, getPendingInfo };
 }

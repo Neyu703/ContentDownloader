@@ -515,11 +515,72 @@ class DownloadQueueTest {
 
     @Test
     fun `enqueue shows the title and picture known from the playlist until the download has its own`() {
-        val id = DownloadQueue.enqueue(context, "https://example.com/x", "audio", "320", "g", "List", "Known", "https://i/t.jpg")
+        val id = DownloadQueue.enqueue(context, "https://example.com/x", "audio", "320", "g", "List", JobMetadata("Known", "https://i/t.jpg", null, null))
         awaitEnqueuedJob(id)
 
         val job = (DownloadQueue.snapshot()["jobs"] as List<*>).single() as Map<*, *>
         assertEquals("Known" to "https://i/t.jpg", job["title"] to job["thumbnail"])
+    }
+
+    @Test
+    fun `a download whose title and channel are known from a preview skips the lookup`() = runTest {
+        every { engine.execute(any(), any(), any(), any()) } throws RuntimeException("no download needed here")
+        val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320").apply { title = "T"; uploader = "U" }
+
+        DownloadQueue.runJob(context, job)
+
+        verify(exactly = 0) { engine.execute(any(), any(), any(), null) }
+    }
+
+    @Test
+    fun `a full storage is named when the setup fails`() = runTest {
+        every { engine.init(any()) } throws RuntimeException("write failed: ENOSPC (No space left on device)")
+
+        runCatching { DownloadQueue.prepare(context) }
+
+        assertEquals(SetupPhase.FAILED to "errors.storageFull", DownloadQueue.setupPhase to DownloadQueue.setupMessage)
+    }
+
+    // --- getVideoInfo() ---
+
+    @Test
+    fun `getVideoInfo returns what the lookup found`() = runTest {
+        every { engine.execute(any(), "preview-1", any(), null) } returns
+            YoutubeDLResponse(emptyList(), 0, 0L, "Song|||https://i/t.jpg|||Band|||61.5", "")
+
+        assertEquals(
+            mapOf("title" to "Song", "thumbnail" to "https://i/t.jpg", "uploader" to "Band", "duration" to 61.5),
+            DownloadQueue.getVideoInfo(context, "https://youtu.be/x", "preview-1")
+        )
+    }
+
+    @Test
+    fun `getVideoInfo reports an unknown length as zero and refuses unsupported links`() = runTest {
+        every { engine.execute(any(), any(), any(), null) } returns YoutubeDLResponse(emptyList(), 0, 0L, "Song|||NA|||NA|||NA", "")
+
+        assertEquals(0.0, DownloadQueue.getVideoInfo(context, "https://youtu.be/x", "p")["duration"])
+        assertEquals(
+            "errors.invalidUrl",
+            runCatching { DownloadQueue.getVideoInfo(context, "https://example.com/x", "p") }.exceptionOrNull()?.message
+        )
+    }
+
+    @Test
+    fun `getVideoInfo fails for a video nothing is known about`() = runTest {
+        every { engine.execute(any(), any(), any(), null) } returns
+            YoutubeDLResponse(emptyList(), 0, 0L, "youtube video #abc|||NA|||NA|||NA", "")
+
+        assertEquals(
+            "errors.videoGone",
+            runCatching { DownloadQueue.getVideoInfo(context, "https://youtu.be/abc", "p") }.exceptionOrNull()?.message
+        )
+    }
+
+    @Test
+    fun `cancelLookup ends the running lookup`() {
+        DownloadQueue.cancelLookup("preview-1")
+
+        verify(timeout = 2000) { engine.destroyProcessById("preview-1") }
     }
 
     // --- runJob() ---
@@ -758,7 +819,7 @@ class DownloadQueueTest {
 
         assertEquals(JobPhase.ERROR, job.phase)
         assertEquals("errors.signInRequired", job.error)
-        assertNull(job.errorParams)
+        assertEquals(mapOf("raw" to "Sign in to confirm you're not a bot"), job.errorParams)
         verify(exactly = 1) { engine.execute(any(), any(), any(), isNull(inverse = true)) }
     }
 

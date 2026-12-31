@@ -4,6 +4,7 @@
    file (its only runtime line is the default export below), not an actual untested line. */
 import { NativeModule, requireNativeModule } from "expo-modules-core";
 import type { JobPhase, PlaylistEntry, PlaylistInfo, SetupPhase } from "../../shared-types";
+import type { VideoInfo } from "../../downloader/types";
 
 export type { JobPhase, SetupPhase };
 /** Native mirrors of the shared playlist types — same shape, kept under the "Native"-prefixed naming convention used throughout this file. */
@@ -29,6 +30,8 @@ export interface NativeJob {
   title: string | null;
   thumbnail: string | null;
   uploader: string | null;
+  /** Length in seconds. */
+  duration: number | null;
   progress: number | null;
   etaSeconds: number | null;
   /** Raw last yt-dlp output line — untranslated diagnostic text. */
@@ -54,6 +57,19 @@ export interface NativeJob {
   updatedAt: number;
 }
 
+export interface NativeRequest {
+  url: string;
+  format: "audio" | "video";
+  quality: string;
+  groupId: string | null;
+  groupTitle: string | null;
+  /** Known from a playlist or a preview. With title and channel the download does not look them up again. */
+  title: string | null;
+  thumbnail: string | null;
+  uploader: string | null;
+  duration: number | null;
+}
+
 export interface NativeState {
   setup: NativeSetupState;
   jobs: NativeJob[];
@@ -66,16 +82,10 @@ type YtdlpEvents = {
 declare class NativeYtdlp extends NativeModule<YtdlpEvents> {
   initialize(): Promise<void>;
   getState(): Promise<NativeState>;
-  enqueue(
-    url: string,
-    format: "audio" | "video",
-    quality: string,
-    groupId: string | null,
-    groupTitle: string | null,
-    /** Shown until the download has looked them up itself. */
-    title: string | null,
-    thumbnail: string | null
-  ): Promise<string>;
+  enqueue(request: NativeRequest): Promise<string>;
+  /** `requestId` names the lookup for cancelLookup(), which makes it fail. */
+  getVideoInfo(url: string, requestId: string): Promise<VideoInfo>;
+  cancelLookup(requestId: string): Promise<void>;
   getPlaylistInfo(url: string, start: number): Promise<NativePlaylistInfo>;
   cancel(id: string): Promise<void>;
   /** Dismisses a single finished (done/error/cancelled) job. No-op for an active job. */

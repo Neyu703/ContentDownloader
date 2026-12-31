@@ -10,5 +10,18 @@
       android:name="expo.modules.ytdlp.DownloadService"
       android:exported="false"
       android:foregroundServiceType="dataSync"/>
+    <receiver
+      android:name="expo.modules.ytdlp.NotificationActionReceiver"
+      android:exported="false"/>
+    <!-- Lets the apps chosen from a notification read that one finished file. -->
+    <provider
+      android:name="expo.modules.ytdlp.DownloadFileProvider"
+      android:authorities="${applicationId}.ytdlp.files"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/ytdlp_file_paths"/>
+    </provider>
   </application>
 </manifest>

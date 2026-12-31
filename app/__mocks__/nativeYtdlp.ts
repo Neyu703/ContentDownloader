@@ -7,6 +7,8 @@ export function createNativeYtdlpMock() {
       .mockResolvedValue({ setup: { phase: "ready", message: "", messageParams: null, ytdlpVersion: null }, jobs: [] }),
     enqueue: jest.fn().mockResolvedValue("native-job-id"),
     getPlaylistInfo: jest.fn().mockResolvedValue({ title: "", entries: [], totalCount: null }),
+    getVideoInfo: jest.fn().mockResolvedValue({ title: "Song", duration: 60, thumbnail: null, uploader: null }),
+    cancelLookup: jest.fn().mockResolvedValue(undefined),
     cancel: jest.fn().mockResolvedValue(undefined),
     removeIfFinished: jest.fn().mockResolvedValue(undefined),
     getDebugLogFile: jest.fn().mockResolvedValue("/cache/ytdlp-debug-log.txt"),

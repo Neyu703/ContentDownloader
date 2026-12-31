@@ -20,6 +20,7 @@ function toJobState(job: NativeJob): JobState {
     title: job.title,
     uploader: job.uploader,
     thumbnail: job.thumbnail,
+    duration: job.duration ?? undefined,
     progress: job.progress,
     etaSeconds: job.etaSeconds,
     lastLine: job.lastLine,
@@ -64,10 +65,15 @@ function toSetupState(state: NativeState["setup"]): SetupState {
 
 let initPromise: Promise<void> | null = null;
 let notificationRequested = false;
+let lookupCount = 0;
 
-/** Runs once per process: unpack Python/ffmpeg and pull the newest yt-dlp. Safe to call repeatedly. */
+/** Runs until it has worked once per process: unpack Python/ffmpeg and pull the newest yt-dlp. Safe to call repeatedly. */
 function ensureInitialized(): Promise<void> {
-  if (!initPromise) initPromise = Ytdlp.initialize();
+  initPromise ??= Ytdlp.initialize().catch((error) => {
+    // So that the next download, or the button beside the message, tries again.
+    initPromise = null;
+    throw error;
+  });
   return initPromise;
 }
 
@@ -113,15 +119,27 @@ export const downloader: Downloader = {
   async enqueue(request: DownloadRequest) {
     requestNotifications();
     await ensureInitialized();
-    return Ytdlp.enqueue(
-      request.url,
-      request.format,
-      request.quality,
-      request.groupId ?? null,
-      request.groupTitle ?? null,
-      request.title ?? null,
-      request.thumbnail ?? null
-    );
+    return Ytdlp.enqueue({
+      url: request.url,
+      format: request.format,
+      quality: request.quality,
+      groupId: request.groupId ?? null,
+      groupTitle: request.groupTitle ?? null,
+      title: request.title ?? null,
+      thumbnail: request.thumbnail ?? null,
+      uploader: request.uploader ?? null,
+      duration: request.durationSeconds ?? null,
+    });
+  },
+
+  async getVideoInfo(url: string, signal?: AbortSignal) {
+    const requestId = `preview-${++lookupCount}`;
+    // Ends yt-dlp as well, which would otherwise slow down whatever comes next.
+    signal?.addEventListener("abort", () => void Ytdlp.cancelLookup(requestId).catch(() => {}));
+    await ensureInitialized();
+    // React Native's signals have no throwIfAborted().
+    if (signal?.aborted) throw new Error("aborted");
+    return Ytdlp.getVideoInfo(url, requestId);
   },
 
   async getPlaylistInfo(url: string, start: number) {
@@ -133,6 +151,11 @@ export const downloader: Downloader = {
       if (String(err).includes("errors.lookupTimedOut")) throw new Error(i18n.t("errors.lookupTimedOut"));
       throw err;
     }
+  },
+
+  async retrySetup() {
+    // The outcome reaches the UI through the state events, as with the first try.
+    await ensureInitialized().catch(() => {});
   },
 
   cancel(id: string) {

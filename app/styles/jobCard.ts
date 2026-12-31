@@ -80,6 +80,21 @@ export function makeJobCardStyles(colors: ThemeColors, scale = 1) {
     jobResult: {
       gap: 12 * scale,
     },
+    jobError: {
+      gap: 4,
+    },
+    jobErrorDetails: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      lineHeight: 18,
+      paddingVertical: 4,
+    },
+    jobErrorActions: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      columnGap: 8,
+      marginLeft: -8,
+    },
     jobProgress: {
       gap: 6 * scale,
     },

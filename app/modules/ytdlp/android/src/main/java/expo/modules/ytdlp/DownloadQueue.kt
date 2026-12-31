@@ -11,6 +11,7 @@ import expo.modules.ytdlp.platforms.audioExt
 import expo.modules.ytdlp.platforms.buildRequestFrom
 import expo.modules.ytdlp.platforms.PlaylistCapablePlatform
 import expo.modules.ytdlp.platforms.describeErrorRaw
+import expo.modules.ytdlp.platforms.describeFailure
 import expo.modules.ytdlp.platforms.detectPlatform
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -39,7 +40,10 @@ private const val MAX_PARALLEL = 2
 
 private const val OUTPUT_DIR_NAME = "ytdlp"
 
-private val MIME_TYPES = mapOf(
+/** What yt-dlp calls a video that it found nothing about, usually because it does not exist. */
+private val PLACEHOLDER_TITLE = Regex("\\w+ video #\\S+")
+
+internal val MIME_TYPES = mapOf(
     "mp3" to "audio/mpeg",
     "m4a" to "audio/mp4",
     "opus" to "audio/ogg",
@@ -178,7 +182,8 @@ object DownloadQueue {
                 setSetup(SetupPhase.READY, "setup.ready", mapOf("version" to (ytdlpVersion ?: "?")))
             } catch (error: Throwable) {
                 DebugLog.addError("setup failed", error)
-                setSetup(SetupPhase.FAILED, "errors.raw", mapOf("raw" to describeErrorRaw(error)))
+                val (key, params) = describeFailure(error, hasCookies = false)
+                setSetup(SetupPhase.FAILED, key, params)
                 throw error
             }
         }
@@ -191,15 +196,13 @@ object DownloadQueue {
         quality: String,
         groupId: String? = null,
         groupTitle: String? = null,
-        title: String? = null,
-        thumbnail: String? = null
+        metadata: JobMetadata? = null
     ): String {
         val appContext = context.applicationContext
         restore(appContext)
         val job = DownloadJob(UUID.randomUUID().toString(), normalizeUrl(url), format, quality, groupId, groupTitle)
-        // Known from a playlist or a preview; replaced by what the download finds itself.
-        job.title = title
-        job.thumbnail = thumbnail
+        // Known from a playlist or a preview.
+        metadata?.let { applyMetadata(job, it) }
         synchronized(lock) { jobs.add(job) }
         persist()
         touch()
@@ -280,11 +283,9 @@ object DownloadQueue {
             val cookiesPath = CookiesStore.path(context)
             job.startedAt = System.currentTimeMillis()
             advance(job, JobPhase.FETCHING_INFO)
-            val metadata = platform.fetchMetadata(job, cookiesPath)
-            job.title = metadata.title
-            job.thumbnail = metadata.thumbnail
-            job.uploader = metadata.uploader
-            DebugLog.add("job ${job.id}: resolved title=\"${metadata.title}\"")
+            // Only a preview knows the channel too, and it has already asked everything there is to know.
+            if (job.title == null || job.uploader == null) applyMetadata(job, platform.fetchMetadata(job, cookiesPath))
+            DebugLog.add("job ${job.id}: title=\"${job.title}\"")
             if (job.phase == JobPhase.CANCELLED) return
 
             val ext = if (job.format == "audio") audioExt(job.quality) else "mp4"
@@ -300,7 +301,7 @@ object DownloadQueue {
             }
             saveAutomatically(context, job)
             advance(job, JobPhase.DONE)
-            announceFinished(context, job)
+            announceEnd(context, job)
             val sizeBytes = job.filePath?.let { runCatching { File(it).length() }.getOrNull() }
             DebugLog.add("=== RESULT job=${job.id}: SUCCESS after ${elapsedSeconds(startedAt)}s, file=${job.filePath} size=${sizeBytes ?: "unknown"} bytes ===")
         } catch (cancelled: YoutubeDL.CanceledException) {
@@ -312,11 +313,12 @@ object DownloadQueue {
             Log.e(TAG, "job ${job.id} failed", error)
             DebugLog.addError("job ${job.id} (${job.url}) failed", error)
             DebugLog.add("=== RESULT job=${job.id}: FAILED after ${elapsedSeconds(startedAt)}s ===")
-            val (key, params) = platform?.describeError(error)
+            val (key, params) = platform?.describeError(error, CookiesStore.path(context) != null)
                 ?: ("errors.raw" to mapOf("raw" to describeErrorRaw(error)))
             job.error = key
             job.errorParams = params
             advance(job, JobPhase.ERROR)
+            announceEnd(context, job)
         } finally {
             if (job.finishedAt == null) job.finishedAt = System.currentTimeMillis()
             synchronized(lock) { coroutines.remove(job.id) }
@@ -332,31 +334,68 @@ object DownloadQueue {
             ?.forEach { it.delete() }
     }
 
-    /** Saves the finished file like a tap on its save button would, if the user wants that for every download. */
     private fun saveAutomatically(context: Context, job: DownloadJob) {
-        if (!AutoSavePreference.get(context)) return
+        if (AutoSavePreference.get(context)) saveFile(context, job)
+    }
+
+    /** Saves the finished file like a tap on its save button would, and remembers whether it worked. */
+    internal fun saveFile(context: Context, job: DownloadJob) {
         try {
             val file = File(job.filePath!!)
             MediaStoreSaver.saveToDownloads(context, file.path, file.name, MIME_TYPES.getValue(file.extension))
+            job.saveError = null
+            job.saveErrorParams = null
             job.savedTo = mapOf("folder" to DownloadsFolderPreference.getUri(context)?.let { folderDisplayName(context, it) })
         } catch (error: Throwable) {
-            DebugLog.addError("job ${job.id}: not saved automatically", error)
+            DebugLog.addError("job ${job.id}: not saved", error)
             val raw = describeErrorRaw(error)
             val isKey = raw.startsWith("errors.")
             job.saveError = if (isKey) raw else "errors.raw"
             job.saveErrorParams = if (isKey) null else mapOf("raw" to raw)
         }
+        persist()
+        touch()
     }
 
-    /**
-     * Posts the "finished" notification unless the app is on screen. A playlist is announced once,
-     * when its last job has ended.
-     */
-    private fun announceFinished(context: Context, job: DownloadJob) {
+    /** Says that a download has ended unless the app is on screen. A playlist is announced once, when its last job has ended. */
+    private fun announceEnd(context: Context, job: DownloadJob) {
         if (isAppInForeground()) return
-        val groupStillRunning = job.groupId != null &&
-            synchronized(lock) { jobs.any { it.groupId == job.groupId && !it.phase.isFinished } }
-        if (!groupStillRunning) DownloadNotificationPresenter(context).notifyFinished(job)
+        val group = groupOf(job)
+        if (group.all { it.phase.isFinished }) EndNotification(context).show(group)
+    }
+
+    /** All downloads of the same playlist, or just this one. */
+    private fun groupOf(job: DownloadJob): List<DownloadJob> =
+        if (job.groupId == null) listOf(job) else synchronized(lock) { jobs.filter { it.groupId == job.groupId } }
+
+    /** The download with this id together with the rest of its playlist; empty if it is gone. */
+    internal fun findGroup(id: String): List<DownloadJob> =
+        synchronized(lock) { jobs.firstOrNull { it.id == id } }?.let(::groupOf).orEmpty()
+
+    private fun applyMetadata(job: DownloadJob, metadata: JobMetadata) {
+        job.title = metadata.title
+        job.thumbnail = metadata.thumbnail
+        job.uploader = metadata.uploader
+        job.duration = metadata.duration
+    }
+
+    /** Title, picture, channel and length of a video before its download; [cancelLookup] ends it early. */
+    suspend fun getVideoInfo(context: Context, url: String, requestId: String): Map<String, Any?> = withContext(Dispatchers.IO) {
+        val platform = detectPlatform(url) ?: throw IllegalArgumentException("errors.invalidUrl")
+        prepare(context.applicationContext)
+        val lookup = DownloadJob(requestId, normalizeUrl(url), "video", "best")
+        val metadata = platform.fetchMetadata(lookup, CookiesStore.path(context.applicationContext))
+        if (PLACEHOLDER_TITLE.matches(metadata.title.orEmpty())) throw IllegalStateException("errors.videoGone")
+        mapOf(
+            "title" to metadata.title,
+            "thumbnail" to metadata.thumbnail,
+            "uploader" to metadata.uploader,
+            "duration" to (metadata.duration ?: 0.0)
+        )
+    }
+
+    fun cancelLookup(requestId: String) {
+        scope.launch { runCatching { engine.destroyProcessById(requestId) } }
     }
 
     /** Formats an elapsed duration since `startedAt` (ms epoch) as e.g. "1.8", for a debug-log line. */

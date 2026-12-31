@@ -9,17 +9,25 @@ export function requestFinishedNotifications(): void {
   Notification.requestPermission()?.catch(() => {});
 }
 
+function endTitle(isPlaylist: boolean, done: number, failed: number): string {
+  if (!isPlaylist) return i18n.t(failed > 0 ? "notification.downloadFailed" : "notification.downloadFinished");
+  return failed > 0 ? i18n.t("notification.playlistPartlyFinished", { done, failed }) : i18n.t("notification.playlistFinished");
+}
+
 /**
- * Web only: tells the user that a download has finished while the page is in the background. A
+ * Web only: tells the user that a download has ended, well or not, while the page is in the background. A
  * playlist is announced once, when its last job has ended.
  */
-export function notifyFinished(job: JobState, allJobs: JobState[]): void {
+export function notifyEnded(job: JobState, allJobs: JobState[]): void {
   if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
   if (document.visibilityState !== "hidden") return;
-  if (job.groupId && allJobs.some((other) => other.groupId === job.groupId && !isFinishedPhase(other.phase))) return;
-  const title = i18n.t(job.groupId ? "notification.playlistFinished" : "notification.downloadFinished");
+  const group = job.groupId ? allJobs.filter((other) => other.groupId === job.groupId) : [job];
+  if (group.some((other) => !isFinishedPhase(other.phase))) return;
+  const failed = group.filter((other) => other.phase === "error").length;
+  const name = displayTitle(job.groupTitle ?? job.title) ?? job.url;
+  const reason = failed > 0 && !job.groupId ? i18n.t(job.errorKey ?? "errors.unknown", job.errorParams) : null;
   try {
-    new Notification(title, { body: displayTitle(job.groupTitle ?? job.title) ?? job.url, tag: job.groupId ?? job.id });
+    new Notification(endTitle(Boolean(job.groupId), group.length - failed, failed), { body: [name, reason].filter(Boolean).join("\n"), tag: job.groupId ?? job.id });
   } catch {
     // Chrome on Android only allows notifications through a service worker, which this app has none of.
   }

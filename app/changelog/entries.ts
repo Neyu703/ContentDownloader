@@ -9,6 +9,24 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.17.0",
+    date: "2026-12-31",
+    notes: {
+      de: [
+        "Schlägt ein Download fehl, steht da jetzt, warum und was hilft: privat, altersbeschränkt, im Land gesperrt, gelöscht, Speicher voll und mehr. Hilft eine Anmeldung, importierst du die Cookies direkt dort.",
+        "Android: Fertige Downloads speicherst, teilst und spielst du direkt aus der Benachrichtigung. Auch fehlgeschlagene werden gemeldet.",
+        "Android: Titel, Bild, Kanal und Länge stehen schon vor dem Download da.",
+        "Android: Scheitert die Einrichtung, zum Beispiel ohne Internet, startet ein Knopf sie neu.",
+      ],
+      en: [
+        "When a download fails, the app now says why and what helps: private, age-restricted, blocked in your country, deleted, storage full and more. If a login helps, you import the cookies right there.",
+        "Android: save, share and play finished downloads right from the notification. Failed ones are announced too.",
+        "Android: title, picture, channel and length show before the download.",
+        "Android: if the setup fails, for example without internet, a button starts it again.",
+      ],
+    },
+  },
+  {
     version: "1.16.0",
     date: "2026-12-31",
     notes: {

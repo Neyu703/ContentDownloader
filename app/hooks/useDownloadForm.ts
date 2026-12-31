@@ -56,7 +56,7 @@ export function useDownloadForm({
   const [ambiguousLink, setAmbiguousLink] = useState<string | null>(null);
   const urlLines = useMemo(() => parseLinkField(url), [url]);
   const singleLink = urlLines.length === 1 ? (videoOfPlaylistLink(urlLines[0]) ?? urlLines[0]) : null;
-  const { preview, isPreviewLoading, getPendingInfo } = usePreview(singleLink);
+  const { preview, isPreviewLoading, hasPreviewError, getPendingInfo } = usePreview(singleLink);
   const knownEntry = useKnownMedia(singleLink);
   const urlValidation = useMemo(() => classifySingleLineUrl(urlLines), [urlLines]);
   const isUrlInvalid = urlValidation !== null && urlValidation.platformId === null;
@@ -232,6 +232,7 @@ export function useDownloadForm({
     dismissAmbiguousLink: () => setAmbiguousLink(null),
     preview,
     isPreviewLoading,
+    hasPreviewError: hasPreviewError && !isUrlInvalid,
     format,
     qualities,
     changeFormat,

@@ -9,6 +9,7 @@ import { cachedInfo, hasCachedInfo } from "../infoCache.js";
 import { DOWNLOADS_DIR, getYtDlpVersion, isFfmpegAvailable } from "../environment.js";
 import { runYtDlp, runYtDlpQuery, YtDlpTimeoutError } from "../ytdlpProcess.js";
 import { parseProgressLine, type ProgressUpdate } from "../progress.js";
+import { describeFailure, isPermanentFailure } from "./failures.js";
 import { pickTitle } from "./titleQuality.js";
 import type { ConvertResult, MediaFormat, Platform, UserFacingError, VideoInfo } from "./Platform.js";
 
@@ -93,12 +94,12 @@ export abstract class BasePlatform implements Platform {
   }
 
   isRetryableError(err: unknown): boolean {
-    return true;
+    return !isPermanentFailure(err);
   }
 
   describeError(err: unknown, fallbackRaw?: string): UserFacingError {
     if (err instanceof YtDlpTimeoutError) return { key: "errors.lookupTimedOut" };
-    return { key: "errors.raw", params: { raw: errorMessage(err, fallbackRaw) } };
+    return describeFailure(err, fallbackRaw) ?? { key: "errors.raw", params: { raw: errorMessage(err, fallbackRaw) } };
   }
 
   /**

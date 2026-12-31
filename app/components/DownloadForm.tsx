@@ -123,14 +123,21 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
                 <Text style={styles.previewTitle} numberOfLines={2}>
                   {displayTitle(preview.info.title)}
                 </Text>
-                {hasPositiveDuration(preview.info.duration) && (
-                  <Text style={styles.previewMeta}>{formatDuration(preview.info.duration)}</Text>
-                )}
+                <Text style={styles.previewMeta}>
+                  {[preview.info.uploader, hasPositiveDuration(preview.info.duration) ? formatDuration(preview.info.duration) : null]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Text>
               </>
             ) : (
               <Text style={styles.previewMeta}>{translate("home.searchingVideo")}</Text>
             )}
           </View>
+        </View>
+      </Reveal>
+      <Reveal isOpen={form.hasPreviewError}>
+        <View style={styles.foldedBelow}>
+          <Notice kind="info" text={translate("home.previewFailed")} />
         </View>
       </Reveal>
       <Reveal isOpen={Boolean(preview?.info.thumbnail)}>

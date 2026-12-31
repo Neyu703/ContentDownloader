@@ -16,7 +16,26 @@
     <string name="phase_done">Done</string>
     <string name="phase_error">Failed</string>
     <string name="phase_cancelled">Cancelled</string>
-    <string name="notification_finished_channel_name">Finished downloads</string>
     <string name="notification_finished">Download finished</string>
     <string name="notification_playlist_finished">Playlist finished</string>
+    <string name="notification_finished_channel_name">End of downloads</string>
+    <string name="notification_playlist_partly_finished">Playlist finished: %1$d downloaded, %2$d failed</string>
+    <string name="notification_failed">Download failed</string>
+    <string name="notification_save">Save</string>
+    <string name="notification_save_all">Save all</string>
+    <string name="notification_share">Share</string>
+    <string name="notification_play">Play</string>
+    <string name="notification_saved">Saved</string>
+    <string name="notification_save_failed">Saving failed</string>
+    <string name="reason_login">This needs a login.</string>
+    <string name="reason_private">The video is private.</string>
+    <string name="reason_cookies">The cookies have probably expired.</string>
+    <string name="reason_region">Blocked in your country.</string>
+    <string name="reason_not_started">The video hasn\'t started yet.</string>
+    <string name="reason_drm">The video is copy-protected.</string>
+    <string name="reason_gone">The video no longer exists.</string>
+    <string name="reason_connection">No connection.</string>
+    <string name="reason_rate_limited">Too many requests, try again later.</string>
+    <string name="reason_storage">The storage is full.</string>
+    <string name="reason_unknown">Tap to see more.</string>
 </resources>
