@@ -275,7 +275,7 @@ export function HistoryScreen() {
       {lastRemoved && !isSelecting && (
         <View style={styles.historyUndo}>
           <Enter fromY={24} style={styles.historyUndoBar}>
-            <UndoBar count={lastRemoved.length} onUndo={handleUndo} />
+            <UndoBar text={translate("history.removed", { count: lastRemoved.length })} onUndo={handleUndo} />
           </Enter>
         </View>
       )}

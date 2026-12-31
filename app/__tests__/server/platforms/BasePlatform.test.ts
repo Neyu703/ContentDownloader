@@ -21,8 +21,13 @@ jest.mock("../../../server/cookies.js", () => ({
   withCookiesCopy: (args: string[], run: (args: string[]) => Promise<string>) => run(args),
 }));
 
+// Covered by connection.test.ts; here the site can always be reached unless a test says otherwise.
+jest.mock("../../../server/connection.js", () => ({ whenOnline: jest.fn((_url: string, attempt: () => unknown) => attempt()) }));
+
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import { whenOnline } from "../../../server/connection.js";
+import { DownloadPausedError } from "../../../server/downloadQueue.js";
 import { COOKIES_FILE } from "../../../server/cookies.js";
 import * as environment from "../../../server/environment.js";
 import { clearInfoCache } from "../../../server/infoCache.js";
@@ -56,7 +61,7 @@ async function resolveSpawn(child: ReturnType<typeof createFakeChild>, stdout: s
   if (stdout) child.stdout.emit("data", Buffer.from(stdout));
   child.emit("close", code);
   // Enough turns for the caller to get past the lookup's time limit wrapper and start the next step.
-  for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+  for (let turn = 0; turn < 10; turn++) await Promise.resolve();
 }
 
 /** Joins every line appended to the download log across all DownloadLogger calls made in a test. */
@@ -623,6 +628,45 @@ describe("download cancellation and cleanup", () => {
 
     await expect(promise).rejects.toThrow(/abort/i);
     expect(downloadChild.kill).toHaveBeenCalled();
+  });
+
+  it("keeps the files of a paused download and goes on with the same name", async () => {
+    const downloadChildren = [createKillableChild(), createKillableChild()];
+    const infoChild = createKillableChild();
+    mockNextSpawn(infoChild);
+    downloadChildren.forEach(mockNextSpawn);
+    setPlatform("linux");
+    const controller = new AbortController();
+    const paused = tiktok().download("audio", "320", jest.fn(), controller.signal, "job-1");
+    await resolveSpawn(infoChild, JSON.stringify({ title: "T" }));
+    controller.abort(new DownloadPausedError());
+    downloadChildren[0].emit("close", 1);
+    await expect(paused).rejects.toBeInstanceOf(DownloadPausedError);
+    expect(fs.unlinkSync).not.toHaveBeenCalled();
+
+    const onProgress = jest.fn();
+    const resumed = tiktok().download("audio", "320", onProgress, undefined, "job-1");
+    await resolveSpawn(createFakeChild(), "");
+    downloadChildren[1].stdout.emit("data", Buffer.from("[download] Unable to resume\n[download]   1.0% of 10.00MiB at 1.00MiB/s ETA 00:10\n"));
+    await resolveSpawn(downloadChildren[1], "");
+
+    await expect(resumed).resolves.toEqual({ id: "job-1", title: "T", ext: "mp3" });
+    expect(onProgress).toHaveBeenLastCalledWith(expect.objectContaining({ progress: 1, hasStartedOver: true }));
+  });
+
+  it("says that it waits for the connection", async () => {
+    jest.mocked(whenOnline).mockImplementationOnce(async (_url, attempt, onWaiting) => {
+      onWaiting();
+      return attempt();
+    });
+    const infoChild = createFakeChild();
+    mockNextSpawn(infoChild);
+    const onProgress = jest.fn();
+    const promise = tiktok().download("audio", "320", onProgress);
+    await resolveSpawn(infoChild, "", 1);
+
+    await expect(promise).rejects.toThrow();
+    expect(onProgress).toHaveBeenLastCalledWith({ stage: "waiting", messageKey: "job.waiting", progress: null });
   });
 
   it("removes the partial files of a download that failed for good", async () => {

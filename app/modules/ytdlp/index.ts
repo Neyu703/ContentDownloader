@@ -39,6 +39,8 @@ export interface NativeJob {
   /** Translation key for a higher-level status (e.g. a retry notice), overriding `lastLine` while set. */
   lastLineKey: string | null;
   lastLineParams: Record<string, unknown> | null;
+  /** The source could not go on where the download had stopped, so it loads everything again. */
+  hasStartedOver: boolean;
   filePath: string | null;
   ext: "mp3" | "m4a" | "opus" | "flac" | "mp4" | null;
   /** A translation key (e.g. "errors.signInRequired"), not display text, once set. */
@@ -88,6 +90,11 @@ declare class NativeYtdlp extends NativeModule<YtdlpEvents> {
   cancelLookup(requestId: string): Promise<void>;
   getPlaylistInfo(url: string, start: number): Promise<NativePlaylistInfo>;
   cancel(id: string): Promise<void>;
+  /** Stops a download but keeps what it has loaded. No-op while it is being converted. */
+  pause(id: string): Promise<void>;
+  resume(id: string): Promise<void>;
+  /** Makes a waiting download the next one to start. */
+  moveToFront(id: string): Promise<void>;
   /** Dismisses a single finished (done/error/cancelled) job. No-op for an active job. */
   removeIfFinished(id: string): Promise<void>;
   /** Writes the current log to a cache file and returns its absolute (non-URI) path. */

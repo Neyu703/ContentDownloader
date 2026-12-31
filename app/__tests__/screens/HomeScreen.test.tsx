@@ -1,4 +1,4 @@
-import { Animated, Dimensions, Platform, StyleSheet } from "react-native";
+import { Animated, AppState, Dimensions, Platform, StyleSheet } from "react-native";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Clipboard from "expo-clipboard";
@@ -76,6 +76,9 @@ function makeDownloader(overrides: Record<string, unknown> = {}) {
     },
     enqueue: jest.fn().mockResolvedValue("job-1"),
     cancel: jest.fn(),
+    pause: jest.fn().mockResolvedValue(undefined),
+    resume: jest.fn().mockResolvedValue(undefined),
+    moveToFront: jest.fn().mockResolvedValue(undefined),
     removeJob: jest.fn(),
     getPlaylistInfo: jest.fn(),
     ...overrides,
@@ -294,6 +297,17 @@ describe("preview debounce", () => {
     await waitFor(() => expect(screen.getByText("A Video")).toBeTruthy());
     await fireEvent.changeText(input, "");
     expect(screen.queryByText("A Video")).toBeNull();
+  });
+
+  it("says so when there is no connection for the preview", async () => {
+    const getVideoInfo = jest.fn().mockRejectedValue(new Error("Keine Verbindung zum Internet. Versuch es noch einmal, sobald du wieder online bist."));
+    mockDownloader = makeDownloader({ getVideoInfo });
+    await render(<HomeScreen />);
+    await fireEvent.changeText(screen.getByPlaceholderText("Link hier einfügen"), "https://youtu.be/abc");
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(600);
+    });
+    expect(screen.getByText(/Es geht los, sobald du wieder online bist/)).toBeTruthy();
   });
 
   it("does not show a preview when getVideoInfo rejects", async () => {
@@ -1395,6 +1409,97 @@ describe("retry", () => {
 
     expect(mockDownloader.removeJob).not.toHaveBeenCalled();
     await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("actions for the whole list", () => {
+  const running = [makeJob({ id: "a" }), makeJob({ id: "b", phase: "paused" }), makeJob({ id: "c", phase: "done" })];
+  let onAppState: (state: string) => void;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
+      onAppState = listener as typeof onAppState;
+      return { remove: jest.fn() } as never;
+    });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.mocked(AppState.addEventListener).mockRestore();
+  });
+
+  async function cancelAll() {
+    await render(<HomeScreen />);
+    await mockDownloader.push(running);
+    await fireEvent.press(screen.getByText("Alle abbrechen"));
+    expect(screen.getByText("2 Downloads abgebrochen")).toBeTruthy();
+  }
+
+  it("offers them only when several downloads are concerned", async () => {
+    await render(<HomeScreen />);
+    await mockDownloader.push([makeJob({ id: "a" }), makeJob({ id: "b", phase: "error" })]);
+    expect(screen.queryByText("Alle abbrechen")).toBeNull();
+    expect(screen.queryByText("Fehlgeschlagene wiederholen")).toBeNull();
+  });
+
+  it("cancels all only when the time to undo it is over", async () => {
+    await cancelAll();
+    expect(mockDownloader.cancel).not.toHaveBeenCalled();
+
+    await act(() => jest.advanceTimersByTime(8000));
+
+    expect(mockDownloader.cancel.mock.calls).toEqual([["a"], ["b"]]);
+  });
+
+  it("cancels nothing after undoing it", async () => {
+    await cancelAll();
+    await fireEvent.press(screen.getByText("Rückgängig"));
+    await act(() => jest.advanceTimersByTime(8000));
+    expect(mockDownloader.cancel).not.toHaveBeenCalled();
+  });
+
+  it("keeps a download that finishes in the meantime", async () => {
+    await cancelAll();
+    await mockDownloader.push([makeJob({ id: "a", phase: "done" }), running[1], running[2]]);
+    expect(screen.getByText("1 Download abgebrochen")).toBeTruthy();
+    await act(() => jest.advanceTimersByTime(8000));
+    expect(mockDownloader.cancel.mock.calls).toEqual([["b"]]);
+  });
+
+  it("does not wait any longer once the app goes to the background", async () => {
+    await cancelAll();
+    await act(() => onAppState("active"));
+    expect(mockDownloader.cancel).not.toHaveBeenCalled();
+    await act(() => onAppState("background"));
+    expect(mockDownloader.cancel).toHaveBeenCalledTimes(2);
+  });
+
+  it("starts each failed download once more", async () => {
+    await render(<HomeScreen />);
+    await mockDownloader.push([makeJob({ id: "a", phase: "error", url: "https://youtu.be/a" }), makeJob({ id: "b", phase: "error", url: "https://youtu.be/b" })]);
+    await fireEvent.press(screen.getByText("Fehlgeschlagene wiederholen"));
+    await act(() => jest.advanceTimersByTimeAsync(0));
+    expect(mockDownloader.enqueue.mock.calls.map(([request]) => request.url)).toEqual(["https://youtu.be/a", "https://youtu.be/b"]);
+    expect(mockDownloader.removeJob.mock.calls).toEqual([["a"], ["b"]]);
+  });
+});
+
+describe("pausing and order", () => {
+  it("passes the buttons on and shows what went wrong", async () => {
+    await render(<HomeScreen />);
+    await mockDownloader.push([
+      makeJob({ id: "a" }),
+      makeJob({ id: "b", phase: "paused" }),
+      makeJob({ id: "c", phase: "queued" }),
+      makeJob({ id: "d", phase: "queued" }),
+    ]);
+    await fireEvent.press(screen.getByLabelText(/^Anhalten/));
+    expect(mockDownloader.pause).toHaveBeenCalledWith("a");
+    await fireEvent.press(screen.getByLabelText(/^Als Nächstes laden/));
+    expect(mockDownloader.moveToFront).toHaveBeenCalledWith("d");
+    mockDownloader.resume.mockRejectedValueOnce(new Error("Server weg"));
+    await fireEvent.press(screen.getByLabelText(/^Fortsetzen/));
+    expect(await screen.findByText("Server weg")).toBeTruthy();
   });
 });
 

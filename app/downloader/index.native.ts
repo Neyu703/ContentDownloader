@@ -26,6 +26,7 @@ function toJobState(job: NativeJob): JobState {
     lastLine: job.lastLine,
     lastLineKey: job.lastLineKey ?? undefined,
     lastLineParams: toParams(job.lastLineParams),
+    hasStartedOver: job.hasStartedOver,
     result: job.filePath,
     ext: job.ext,
     errorKey: job.error ?? undefined,
@@ -61,6 +62,16 @@ function toSetupState(state: NativeState["setup"]): SetupState {
     message: state.message,
     messageParams: toParams(state.messageParams),
   };
+}
+
+/** Native calls reject with a message that holds a translation key; the ones in `keys` become their text. */
+async function withTranslatedErrors<T>(keys: string[], call: Promise<T>): Promise<T> {
+  try {
+    return await call;
+  } catch (err) {
+    const key = keys.find((candidate) => String(err).includes(candidate));
+    throw key ? new Error(i18n.t(key)) : err;
+  }
 }
 
 let initPromise: Promise<void> | null = null;
@@ -139,18 +150,12 @@ export const downloader: Downloader = {
     await ensureInitialized();
     // React Native's signals have no throwIfAborted().
     if (signal?.aborted) throw new Error("aborted");
-    return Ytdlp.getVideoInfo(url, requestId);
+    return withTranslatedErrors(["errors.noConnection"], Ytdlp.getVideoInfo(url, requestId));
   },
 
   async getPlaylistInfo(url: string, start: number) {
     await ensureInitialized();
-    try {
-      return await Ytdlp.getPlaylistInfo(url, start);
-    } catch (err) {
-      // A rejected native call only carries a message, which holds the translation key.
-      if (String(err).includes("errors.lookupTimedOut")) throw new Error(i18n.t("errors.lookupTimedOut"));
-      throw err;
-    }
+    return withTranslatedErrors(["errors.lookupTimedOut"], Ytdlp.getPlaylistInfo(url, start));
   },
 
   async retrySetup() {
@@ -163,6 +168,10 @@ export const downloader: Downloader = {
     // the onStateChange event above regardless.
     Ytdlp.cancel(id).catch(() => {});
   },
+
+  pause: (id: string) => Ytdlp.pause(id),
+  resume: (id: string) => Ytdlp.resume(id),
+  moveToFront: (id: string) => Ytdlp.moveToFront(id),
 
   removeJob(id: string) {
     // Same fire-and-forget reasoning as cancel() above.

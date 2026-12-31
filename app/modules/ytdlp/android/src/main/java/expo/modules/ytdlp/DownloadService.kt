@@ -19,7 +19,10 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 private const val NOTIFICATION_ID = 4711
+private const val PAUSED_NOTIFICATION_ID = 4712
 internal const val ACTION_CANCEL_ALL = "expo.modules.ytdlp.CANCEL_ALL"
+internal const val ACTION_PAUSE_ALL = "expo.modules.ytdlp.PAUSE_ALL"
+internal const val ACTION_RESUME_ALL = "expo.modules.ytdlp.RESUME_ALL"
 private val WAKELOCK_TIMEOUT_MS = TimeUnit.HOURS.toMillis(3)
 
 /**
@@ -47,8 +50,14 @@ class DownloadService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_CANCEL_ALL) {
-            DownloadQueue.cancelAll()
+        when (intent?.action) {
+            ACTION_CANCEL_ALL -> {
+                // The app may have been closed since; the paused ones then come from its store.
+                DownloadQueue.restore(this)
+                DownloadQueue.cancelAll()
+            }
+            ACTION_PAUSE_ALL -> DownloadQueue.pauseAll()
+            ACTION_RESUME_ALL -> DownloadQueue.resumeAll(this)
         }
 
         // Must happen before any stopSelf() path, otherwise Android kills the app for starting a
@@ -102,6 +111,7 @@ class DownloadService : Service() {
         try {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), type)
             inForeground = true
+            notificationManager().cancel(PAUSED_NOTIFICATION_ID)
         } catch (refused: IllegalStateException) {
             DebugLog.addError("download service refused", refused)
         }
@@ -111,7 +121,15 @@ class DownloadService : Service() {
     private fun finish() {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         inForeground = false
+        showPaused()
         stopSelf()
+    }
+
+    private fun showPaused() {
+        val paused = DownloadQueue.pausedJobs()
+        val isWorthShowing = paused.isNotEmpty() && !DownloadQueue.isAppInForeground()
+        if (isWorthShowing) notificationManager().notify(PAUSED_NOTIFICATION_ID, notificationPresenter.buildPaused(paused))
+        else notificationManager().cancel(PAUSED_NOTIFICATION_ID)
     }
 
     private fun buildNotification(): Notification =

@@ -36,6 +36,7 @@ function nativeJob(overrides: Partial<NativeJob> = {}): NativeJob {
     lastLine: "",
     lastLineKey: null,
     lastLineParams: null,
+    hasStartedOver: false,
     filePath: null,
     ext: null,
     error: null,
@@ -129,6 +130,7 @@ describe("subscribe", () => {
           lastLine: "",
           result: null,
           ext: null,
+          hasStartedOver: false,
           isFromLastRun: false,
           createdAt: 0,
           updatedAt: 0,
@@ -547,5 +549,17 @@ describe("saveThumbnail", () => {
   ])("names the picture after the title (%s)", async (title, filename) => {
     await freshDownloader().saveThumbnail({ url: "u", thumbnail: "https://i/x.jpg", title });
     expect(mockYtdlp.saveThumbnail).toHaveBeenLastCalledWith("https://i/x.jpg", filename);
+  });
+});
+
+describe("pause, resume and moveToFront", () => {
+  it("are passed on to the native queue", async () => {
+    const downloader = freshDownloader();
+    await downloader.pause("a");
+    await downloader.resume("b");
+    await downloader.moveToFront("c");
+    expect(mockYtdlp.pause).toHaveBeenCalledWith("a");
+    expect(mockYtdlp.resume).toHaveBeenCalledWith("b");
+    expect(mockYtdlp.moveToFront).toHaveBeenCalledWith("c");
   });
 });

@@ -9,6 +9,26 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.20.0",
+    date: "2026-12-31",
+    notes: {
+      de: [
+        "Halte einen Download an und setz ihn später dort fort, wo er stand. Auf Android geht das auch in der Benachrichtigung.",
+        "Ist das Internet weg, warten Downloads und laufen von selbst weiter, statt fehlzuschlagen.",
+        "Zieh einen wartenden Download mit dem Pfeil nach vorn.",
+        "Brich alle Downloads auf einmal ab, mit Rückgängig, oder starte alle fehlgeschlagenen neu.",
+        "Android: Wer einen Download beim automatischen Speichern abbricht, behält keine halbe Datei mehr.",
+      ],
+      en: [
+        "Pause a download and resume it later where it stopped. On Android the notification can do it too.",
+        "Without internet, downloads wait and go on by themselves instead of failing.",
+        "Move a waiting download to the front with the arrow.",
+        "Cancel all downloads at once, with undo, or start all failed ones again.",
+        "Android: cancelling a download while it is saved automatically leaves no file behind any more.",
+      ],
+    },
+  },
+  {
     version: "1.19.0",
     date: "2026-12-31",
     notes: {

@@ -137,7 +137,7 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
       </Reveal>
       <Reveal isOpen={form.hasPreviewError}>
         <View style={styles.foldedBelow}>
-          <Notice kind="info" text={translate("home.previewFailed")} />
+          <Notice kind="info" text={translate(form.isOffline ? "home.previewOffline" : "home.previewFailed")} />
         </View>
       </Reveal>
       <Reveal isOpen={Boolean(preview?.info.thumbnail)}>

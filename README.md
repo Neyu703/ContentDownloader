@@ -26,7 +26,10 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - A failed download says why and what helps, with yt-dlp's own words on request
 - Android: save, share or play a finished download from its notification
 - Cancel a running job (yt-dlp is stopped and its partial files are removed), clear finished jobs (with undo); edit a finished download's title before saving or sharing
-- At most two downloads run at once; the others wait in a queue
+- At most two downloads run at once; the others wait in a queue, and any of them can be moved to the front
+- Pause a download and resume it later from where it stopped (if the source allows it), on Android from the notification too
+- Without a connection a download waits and goes on by itself, instead of failing
+- Cancel all downloads at once (with undo) or retry all failed ones
 - Web: a finished file can be downloaded again for six hours, until you remove the job
 - YouTube cookie import (paste, upload, or drag-and-drop a `cookies.txt`) for age-restricted or login-only videos
 - Settings: language (de/en), 18 colour themes in light and dark, sizes, and (Android) the Downloads save folder

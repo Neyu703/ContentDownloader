@@ -31,6 +31,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 class DownloadQueueTest {
@@ -45,6 +46,8 @@ class DownloadQueueTest {
         tools = mockk(relaxed = true)
         DownloadQueue.engine = engine
         DownloadQueue.tools = tools
+        DownloadQueue.isOnline = { true }
+        DownloadQueue.connectionCheckDelayMs = 1L
         resetDownloadQueueState()
     }
 
@@ -52,6 +55,7 @@ class DownloadQueueTest {
     private fun resetDownloadQueueState() {
         (privateField("jobs").get(DownloadQueue) as MutableList<*>).clear()
         (privateField("coroutines").get(DownloadQueue) as MutableMap<*, *>).clear()
+        (privateField("runningIds").get(DownloadQueue) as MutableSet<*>).clear()
         privateField("storeContext").set(DownloadQueue, null)
         File(context.filesDir, "downloads.json").delete()
         AutoSavePreference.set(context, false)
@@ -93,6 +97,232 @@ class DownloadQueueTest {
     }
 
     private fun jobIds() = (DownloadQueue.snapshot()["jobs"] as List<*>).map { (it as Map<*, *>)["id"] }
+
+    private fun phasesById() = (DownloadQueue.snapshot()["jobs"] as List<*>).associate { (it as Map<*, *>)["id"] to it["phase"] }
+
+    /** Every download waits in here until it is let go, like a real one that takes its time. */
+    private inner class SlowDownloads {
+        private val gates = java.util.concurrent.ConcurrentHashMap<String, CountDownLatch>()
+        val started = java.util.concurrent.LinkedBlockingQueue<String>()
+
+        init {
+            every { engine.execute(any(), any(), any(), isNull(inverse = true)) } answers {
+                val id = secondArg<String>()
+                val gate = CountDownLatch(1)
+                gates[id] = gate
+                started.add(id)
+                gate.await(10, TimeUnit.SECONDS)
+                if (id in stopped) throw YoutubeDL.CanceledException()
+                File(firstArg<YoutubeDLRequest>().getOption("-o")!!.replace("%(ext)s", "mp3")).writeText("audio")
+                response("")
+            }
+            every { engine.destroyProcessById(any()) } answers {
+                stopped.add(firstArg())
+                gates[firstArg()]?.countDown()
+                true
+            }
+        }
+
+        private val stopped = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+        fun nextStarted(): String? = started.poll(5, TimeUnit.SECONDS)?.also { stopped.remove(it) }
+        fun finish(id: String) = gates.getValue(id).countDown()
+    }
+
+    private fun enqueueKnown(name: String) =
+        DownloadQueue.enqueue(context, "https://youtu.be/$name", "audio", "320", metadata = JobMetadata(name, null, "Band"))
+
+    private fun waitUntil(isTrue: () -> Boolean) {
+        val end = System.currentTimeMillis() + 5000
+        while (!isTrue() && System.currentTimeMillis() < end) Thread.sleep(5)
+        assertTrue(isTrue())
+    }
+
+    // --- pause, resume and order ---
+
+    @Test
+    fun `waiting downloads start in the order of the list, the one moved to the front first`() {
+        val downloads = SlowDownloads()
+        val ids = listOf("a", "b", "c", "d").map(::enqueueKnown)
+        assertEquals(ids.take(2).toSet(), setOf(downloads.nextStarted(), downloads.nextStarted()))
+
+        DownloadQueue.moveToFront(ids[3])
+        DownloadQueue.moveToFront(ids[0])
+        DownloadQueue.moveToFront("unknown")
+        assertEquals(listOf(ids[0], ids[1], ids[3], ids[2]), jobIds())
+
+        downloads.finish(ids[0])
+        assertEquals(ids[3], downloads.nextStarted())
+        downloads.finish(ids[1])
+        assertEquals(ids[2], downloads.nextStarted())
+        downloads.finish(ids[2])
+        downloads.finish(ids[3])
+        waitUntil { !DownloadQueue.hasPendingWork() }
+    }
+
+    @Test
+    fun `a paused download gives its slot away and goes on after resuming`() {
+        val downloads = SlowDownloads()
+        val ids = listOf("a", "b", "c").map(::enqueueKnown)
+        repeat(2) { downloads.nextStarted() }
+        val part = File(File(context.cacheDir, "ytdlp"), "${ids[0]}.webm.part").apply { writeText("x") }
+
+        DownloadQueue.pause(ids[0])
+        assertEquals("paused", phasesById()[ids[0]])
+        assertEquals(ids[2], downloads.nextStarted())
+        assertEquals("paused", phasesById()[ids[0]])
+        assertTrue(part.exists())
+        assertEquals(listOf(ids[0]), DownloadQueue.pausedJobs().map { it.id })
+
+        DownloadQueue.resume(context, ids[0])
+        DownloadQueue.resume(context, ids[0])
+        assertEquals("queued", phasesById()[ids[0]])
+        downloads.finish(ids[1])
+        assertEquals(ids[0], downloads.nextStarted())
+        downloads.finish(ids[0])
+        downloads.finish(ids[2])
+        waitUntil { phasesById().values.all { it == "done" } && !part.exists() }
+    }
+
+    @Test
+    fun `pausing all starts none of the waiting ones, resuming all brings them back`() {
+        val downloads = SlowDownloads()
+        val ids = listOf("a", "b", "c").map(::enqueueKnown)
+        repeat(2) { downloads.nextStarted() }
+
+        DownloadQueue.pauseAll()
+        waitUntil { (privateField("runningIds").get(DownloadQueue) as Set<*>).isEmpty() }
+        assertTrue(phasesById().values.all { it == "paused" })
+        assertFalse(DownloadQueue.hasPendingWork())
+        assertNull(DownloadQueue.activeJob())
+        assertTrue(downloads.started.isEmpty())
+
+        DownloadQueue.resumeAll(context)
+        assertEquals(ids.take(2).toSet(), setOf(downloads.nextStarted(), downloads.nextStarted()))
+        DownloadQueue.cancelAll()
+        waitUntil { (privateField("runningIds").get(DownloadQueue) as Set<*>).isEmpty() }
+        assertTrue(jobIds().isEmpty())
+    }
+
+    @Test
+    fun `only what can go on later is paused`() {
+        seedJob(DownloadJob("done", "https://youtu.be/x", "audio", "320").apply { phase = JobPhase.DONE })
+        seedJob(DownloadJob("converting", "https://youtu.be/y", "audio", "320").apply { phase = JobPhase.CONVERTING })
+        listOf("done", "converting", "unknown").forEach(DownloadQueue::pause)
+        assertEquals(mapOf<Any?, Any?>("done" to "done", "converting" to "converting"), phasesById())
+    }
+
+    @Test
+    fun `a paused download survives a restart with its files until it is cancelled`() {
+        val outputDir = File(context.cacheDir, "ytdlp").apply { mkdirs() }
+        val part = File(outputDir, "p.webm.part").apply { writeText("x") }
+        JobStore.save(context, listOf(DownloadJob("p", "https://youtu.be/p", "audio", "320").apply {
+            phase = JobPhase.PAUSED
+            progress = 40.0
+        }))
+
+        DownloadQueue.restore(context)
+        assertEquals(40.0, DownloadQueue.pausedJobs().single().progress)
+        assertTrue(part.exists())
+
+        DownloadQueue.cancel("p")
+        assertFalse(part.exists())
+    }
+
+    @Test
+    fun `a failure that comes from pausing is not shown`() = runTest {
+        val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320").apply { title = "T"; uploader = "U" }
+        seedJob(job)
+        every { engine.execute(any(), any(), any(), any()) } answers {
+            DownloadQueue.pause("id-1")
+            throw RuntimeException("killed")
+        }
+
+        DownloadQueue.runJob(context, job)
+
+        assertEquals(JobPhase.PAUSED, job.phase)
+        assertNull(job.error)
+        verify(exactly = 1) { engine.execute(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `output that still arrives does not undo a pause`() {
+        val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320").apply { phase = JobPhase.PAUSED; isPauseRequested = true }
+        DownloadQueue.onOutput(job, 50f, 3L, "[Merger] x")
+        DownloadQueue.advance(job, JobPhase.DOWNLOADING)
+        assertEquals(JobPhase.PAUSED to null, job.phase to job.progress)
+    }
+
+    @Test
+    fun `onOutput notes that the source could not go on`() {
+        val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320")
+        DownloadQueue.onOutput(job, 0f, 0L, "[download] Destination: x")
+        assertFalse(job.hasStartedOver)
+        DownloadQueue.onOutput(job, 0f, 0L, "[download] Unable to resume")
+        assertTrue(job.hasStartedOver)
+    }
+
+    // --- waiting for the connection ---
+
+    @Test
+    fun `a download without a connection waits and uses up no try`() = runTest {
+        val answers = ArrayDeque(listOf(false, false, true))
+        val phases = mutableListOf<JobPhase>()
+        val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320").apply { title = "T"; uploader = "U" }
+        DownloadQueue.isOnline = { answers.removeFirst().also { phases.add(job.phase) } }
+        var tries = 0
+        every { engine.execute(any(), any(), any(), any()) } answers {
+            if (tries++ == 0) throw RuntimeException("offline")
+            File(firstArg<YoutubeDLRequest>().getOption("-o")!!.replace("%(ext)s", "mp3")).writeText("audio")
+            response("")
+        }
+
+        DownloadQueue.runJob(context, job)
+
+        assertEquals(JobPhase.DONE, job.phase)
+        assertEquals(listOf(JobPhase.DOWNLOADING, JobPhase.WAITING, JobPhase.WAITING), phases)
+        assertFalse(DebugLog.snapshot().contains("attempt 2"))
+    }
+
+    @Test
+    fun `waiting for the connection ends with a pause`() = runTest {
+        val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320").apply { title = "T"; uploader = "U" }
+        seedJob(job)
+        every { engine.execute(any(), any(), any(), any()) } throws RuntimeException("offline")
+        DownloadQueue.isOnline = {
+            if (job.phase == JobPhase.WAITING) DownloadQueue.pause("id-1")
+            false
+        }
+
+        DownloadQueue.runJob(context, job)
+
+        assertEquals(JobPhase.PAUSED, job.phase)
+    }
+
+    @Test
+    fun `the next try does not start once the download is cancelled`() = runTest {
+        val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320").apply { title = "T"; uploader = "U" }
+        every { engine.execute(any(), any(), any(), any()) } throws RuntimeException("HTTP Error 403")
+        DownloadQueue.isOnline = {
+            job.phase = JobPhase.CANCELLED
+            true
+        }
+        DownloadQueue.runJob(context, job)
+        verify(exactly = 1) { engine.execute(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `getVideoInfo names a missing connection`() = runTest {
+        every { engine.execute(any(), any(), any(), null) } throws RuntimeException("resolve failed")
+        assertEquals("resolve failed", runCatching { DownloadQueue.getVideoInfo(context, "https://youtu.be/x", "r") }.exceptionOrNull()?.message)
+        DownloadQueue.isOnline = { false }
+        assertEquals("errors.noConnection", runCatching { DownloadQueue.getVideoInfo(context, "https://youtu.be/x", "r") }.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun `canReach is false for a site that does not answer`() {
+        assertFalse(canReach("https://no-such-site.invalid/x"))
+    }
 
     // --- restore() ---
 

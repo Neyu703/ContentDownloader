@@ -55,6 +55,15 @@ object JobStore {
         job.finishedAt = job.updatedAt
         job.isFromLastRun = true
 
+        // Its own file name marks what it has loaded so far, see DownloadQueue.restore().
+        if (json.getString("phase") == JobPhase.PAUSED.jsName) {
+            job.phase = JobPhase.PAUSED
+            job.progress = if (json.isNull("progress")) null else json.getDouble("progress")
+            job.finishedAt = null
+            job.isFromLastRun = false
+            return job
+        }
+
         val phase = JobPhase.entries.first { it.jsName == json.getString("phase") }
         val isFileThere = job.filePath?.let { File(it).exists() } ?: false
         when {

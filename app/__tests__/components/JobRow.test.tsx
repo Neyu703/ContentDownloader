@@ -14,12 +14,12 @@ jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock")
 );
 
-const actions: JobRowActions = { onCancel: jest.fn(), onRetry: jest.fn(), onShare: jest.fn(), onSave: jest.fn() };
+const actions: JobRowActions = { onCancel: jest.fn(), onPause: jest.fn(), onResume: jest.fn(), onMoveToFront: jest.fn(), onRetry: jest.fn(), onShare: jest.fn(), onSave: jest.fn() };
 const job = (phase: JobState["phase"]) => ({ id: "a", phase }) as JobState;
 const row = (forJob: JobState, now: number, isSharing = false) => (
   <>
     <Text>{now}</Text>
-    <JobRow job={forJob} now={now} isFirst isDismissed={false} startsOpen isSharing={isSharing} canSave={false} actions={actions} />
+    <JobRow job={forJob} now={now} isFirst canMoveToFront={false} isDismissed={false} startsOpen isSharing={isSharing} canSave={false} actions={actions} />
   </>
 );
 

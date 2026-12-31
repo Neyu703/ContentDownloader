@@ -1,36 +1,74 @@
 import { useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
 import { downloader } from "../downloader";
 import type { JobState, SetupState } from "../downloader/types";
 import { isFinishedPhase } from "../lib/format";
+
+/** How long "cancel all" can be taken back. */
+export const UNDO_CANCEL_MS = 8000;
+
+const NONE: ReadonlySet<string> = new Set();
 
 /** The downloads as the downloader reports them, and which of them the user has cleared away. */
 export function useJobList() {
   const [jobs, setJobs] = useState<JobState[]>([]);
   const [setup, setSetup] = useState<SetupState>({ phase: "ready", message: "" });
   // Cleared jobs are only hidden, so that this can be undone; they are removed with the next download.
-  const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(new Set());
+  const [clearedIds, setClearedIds] = useState(NONE);
+  // Hidden as well, but really cancelled only when the time to undo it is over.
+  const [cancelling, setCancelling] = useState({ ids: NONE, canUndo: false });
+  const latestJobs = useRef(jobs);
   // Downloads that were already there when this screen opened are just shown, later ones fold in.
   const initialJobIds = useRef<ReadonlySet<string> | null>(null);
 
   useEffect(() => {
     return downloader.subscribe((nextJobs, nextSetup) => {
       initialJobIds.current ??= new Set(nextJobs.map((job) => job.id));
+      latestJobs.current = nextJobs;
       setJobs(nextJobs);
       setSetup(nextSetup);
     });
   }, []);
 
+  // One that has finished in the meantime is worth keeping.
+  const isCancelling = (job: JobState): boolean => cancelling.ids.has(job.id) && !isFinishedPhase(job.phase);
+
+  useEffect(() => {
+    if (!cancelling.canUndo) return;
+    const cancelNow = () => {
+      latestJobs.current.filter(isCancelling).forEach((job) => downloader.cancel(job.id));
+      // The ids stay, or the cards would show up again until the downloader has reported them gone.
+      setCancelling({ ids: cancelling.ids, canUndo: false });
+    };
+    const timer = setTimeout(cancelNow, UNDO_CANCEL_MS);
+    // In the background the timer may come late or never.
+    const appState = AppState.addEventListener("change", (next) => {
+      if (next !== "active") cancelNow();
+    });
+    return () => {
+      clearTimeout(timer);
+      appState.remove();
+    };
+  }, [cancelling]);
+
+  const cancelledJobs = jobs.filter(isCancelling);
+
   return {
     jobs,
     setup,
-    dismissedIds,
+    dismissedIds: new Set([...clearedIds, ...cancelledJobs.map((job) => job.id)]) as ReadonlySet<string>,
+    clearedCount: jobs.filter((job) => clearedIds.has(job.id)).length,
+    cancelledCount: cancelling.canUndo ? cancelledJobs.length : 0,
     wasThereAtStart: (id: string) => Boolean(initialJobIds.current?.has(id)),
-    clearFinished: () => setDismissedIds(new Set(jobs.filter((job) => isFinishedPhase(job.phase)).map((job) => job.id))),
-    undoClear: () => setDismissedIds(new Set()),
+    clearFinished: () => setClearedIds(new Set(jobs.filter((job) => isFinishedPhase(job.phase)).map((job) => job.id))),
+    undoClear: () => setClearedIds(NONE),
     removeDismissed: () => {
-      dismissedIds.forEach((id) => downloader.removeJob(id));
-      setDismissedIds(new Set());
+      clearedIds.forEach((id) => downloader.removeJob(id));
+      setClearedIds(NONE);
     },
+    cancelAll: () => 
+      setCancelling({ ids: new Set(jobs.filter((job) => !isFinishedPhase(job.phase)).map((job) => job.id)), canUndo: true }),
+    undoCancelAll: () => setCancelling({ ids: NONE, canUndo: false }),
   };
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { downloader } from "../downloader";
 import type { VideoInfo } from "../downloader/types";
+import i18n from "../i18n";
 import { isPlaylistOnly } from "../lib/links";
 
 // Waits for typing to pause before asking the server for a preview, so every keystroke doesn't fire a request.
@@ -14,6 +15,7 @@ export function usePreview(link: string | null) {
   const [preview, setPreview] = useState<{ url: string; info: VideoInfo } | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [hasPreviewError, setHasPreviewError] = useState(false);
+  const [isOffline, setIsOffline] = useState(false);
   // Tracks the in-flight/last preview fetch so a download that starts before the debounce timer
   // fires can still patch title/duration/thumbnail onto the job once it resolves. `claimed` is set
   // by getPendingInfo() when a caller intends to reuse this fetch, so the cleanup below doesn't
@@ -35,7 +37,10 @@ export function usePreview(link: string | null) {
     const controller = new AbortController();
     setIsPreviewLoading(true);
     const timer = setTimeout(() => {
-      const promise = downloader.getVideoInfo!(link, controller.signal).catch(() => null);
+      const promise = downloader.getVideoInfo!(link, controller.signal).catch((err: unknown) => {
+        setIsOffline(String(err).includes(i18n.t("errors.noConnection")));
+        return null;
+      });
       previewRequestRef.current = { url: link, promise, claimed: false };
       promise.then((info) => {
         if (cancelled) return;
@@ -65,5 +70,5 @@ export function usePreview(link: string | null) {
     return pending.promise;
   }
 
-  return { preview, isPreviewLoading, hasPreviewError, getPendingInfo };
+  return { preview, isPreviewLoading, hasPreviewError, isOffline, getPendingInfo };
 }

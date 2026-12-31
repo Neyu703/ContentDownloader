@@ -5,6 +5,14 @@
     <string name="notification_preparing">Wird vorbereitet…</string>
     <string name="notification_updating">Suche nach yt-dlp-Update…</string>
     <string name="notification_please_wait">Bitte warten</string>
+    <string name="notification_pause">Anhalten</string>
+    <string name="notification_resume">Fortsetzen</string>
+    <plurals name="notification_paused">
+        <item quantity="one">Download angehalten</item>
+        <item quantity="other">%1$d Downloads angehalten</item>
+    </plurals>
+    <string name="phase_waiting">Wartet auf eine Verbindung</string>
+    <string name="phase_paused">Angehalten</string>
     <string name="notification_cancel_all">Alle abbrechen</string>
     <string name="notification_queue_suffix">+%1$d in der Warteschlange</string>
     <string name="notification_eta_suffix">noch %1$s</string>

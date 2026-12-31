@@ -45,6 +45,11 @@ export function sanitizeFilename(name: string): string {
   return name.replace(/[\\/:*?"<>|]/g, "").trim() || "download";
 }
 
+/** Neither ended nor paused, so there may be news any moment. */
+export function isActivePhase(phase: JobPhase): boolean {
+  return phase !== "paused" && !isFinishedPhase(phase);
+}
+
 export function isFinishedPhase(phase: JobPhase): boolean {
   return phase === "done" || phase === "error" || phase === "cancelled";
 }

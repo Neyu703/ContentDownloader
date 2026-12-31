@@ -1,5 +1,5 @@
 import i18n from "../i18n";
-import { imageExtension, isFinishedPhase, sanitizeFilename } from "../lib/format";
+import { imageExtension, isActivePhase, isFinishedPhase, sanitizeFilename } from "../lib/format";
 import { saveBlob } from "../lib/saveBlob.web";
 import { serverKeySetting } from "../lib/serverKey";
 import { startBrowserDownload } from "../lib/startBrowserDownload.web";
@@ -28,7 +28,7 @@ const MAX_POLLED_JOBS = 4;
 const PING_TIMEOUT_MS = CONFIGURED_SERVER_URL ? 120_000 : 2000;
 
 interface ServerJob {
-  stage: "starting" | "fetching_info" | "downloading" | "converting" | "done" | "error";
+  stage: "starting" | "fetching_info" | "waiting" | "paused" | "downloading" | "converting" | "done" | "error";
   messageKey: string;
   messageParams?: Record<string, string | number>;
   progress: number | null;
@@ -36,6 +36,7 @@ interface ServerJob {
   totalMB?: number;
   speedMBs?: number;
   eta?: string;
+  hasStartedOver?: boolean;
   resultId?: string;
   title?: string;
   ext?: string;
@@ -46,6 +47,8 @@ interface ServerJob {
 const STAGE_TO_PHASE: Record<ServerJob["stage"], JobPhase> = {
   starting: "queued",
   fetching_info: "fetching_info",
+  waiting: "waiting",
+  paused: "paused",
   downloading: "downloading",
   converting: "converting",
   done: "done",
@@ -134,8 +137,11 @@ function postJson<T>(path: string, body: unknown): Promise<T> {
 
 const READY_SETUP: SetupState = { phase: "ready", message: "" };
 
+// Jobs from before 1.20 have no position of their own.
+const positionOf = (job: JobState): number => job.position ?? job.createdAt;
+
 function sortedJobs(): JobState[] {
-  return Array.from(jobs.values()).sort((a, b) => a.createdAt - b.createdAt);
+  return Array.from(jobs.values()).sort((a, b) => positionOf(a) - positionOf(b));
 }
 
 function notify() {
@@ -206,9 +212,25 @@ async function deleteServerJob(id: string): Promise<void> {
 
 /** Asks the server for the job once and applies the answer. */
 async function pollOnce(id: string): Promise<void> {
-  const res = await serverFetch(`/api/job/${id}`);
+  await applyAnswer(id, await serverFetch(`/api/job/${id}`));
+}
+
+/** Has the server do something with the job; it answers with the state after that. */
+async function changeServerJob(id: string, action: "pause" | "resume" | "front"): Promise<void> {
+  let res: Response;
+  try {
+    res = await serverFetch(`/api/job/${id}/${action}`, { method: "POST" });
+  } catch {
+    throw new Error(i18n.t("errors.serverUnreachable", { serverUrl: SERVER_URL }));
+  }
+  await applyAnswer(id, res);
+}
+
+async function applyAnswer(id: string, res: Response): Promise<void> {
   if (!res.ok) {
     const { errorKey, errorParams } = await parseErrorKeyParams(res);
+    // Servers before 1.20 have no address for pausing and moving.
+    if (errorKey === "errors.notFound") throw new Error(i18n.t("errors.serverOutdated"));
     // The server was restarted meanwhile and knows nothing of the download any more.
     const isLost = errorKey === "errors.jobNotFound";
     patchJob(id, { phase: "error", errorKey: isLost ? "errors.interrupted" : errorKey, errorParams });
@@ -244,10 +266,11 @@ async function pollOnce(id: string): Promise<void> {
     lastLine: "",
     lastLineKey: job.messageKey,
     lastLineParams: job.messageParams,
+    hasStartedOver: job.hasStartedOver,
   });
 }
 
-const runningJobs = () => sortedJobs().filter((job) => !isFinishedPhase(job.phase));
+const runningJobs = () => sortedJobs().filter((job) => isActivePhase(job.phase));
 
 let isPolling = false;
 
@@ -287,6 +310,7 @@ export const downloader: Downloader = {
 
     const { jobId } = await postJson<{ jobId: string }>("/api/convert", request);
     const now = Date.now();
+    const lastPosition = Math.max(0, ...Array.from(jobs.values(), positionOf));
     const job: JobState = {
       id: jobId,
       url: request.url,
@@ -303,6 +327,8 @@ export const downloader: Downloader = {
       result: null,
       ext: null,
       createdAt: now,
+      // Never the same as another one's, or the two could not change places.
+      position: Math.max(now, lastPosition + 1),
       updatedAt: now,
       groupId: request.groupId ?? null,
       groupTitle: request.groupTitle ?? null,
@@ -415,6 +441,29 @@ export const downloader: Downloader = {
     // "Fertige entfernen" is clicked; the server stops yt-dlp in the background.
     if (jobs.delete(id)) void deleteServerJob(id);
     forgetJob(id);
+    notify();
+  },
+
+  pause: (id: string) => changeServerJob(id, "pause"),
+
+  async resume(id: string) {
+    await changeServerJob(id, "resume");
+    schedulePoll();
+  },
+
+  async moveToFront(id: string) {
+    await changeServerJob(id, "front");
+    const moved = jobs.get(id);
+    if (moved?.phase !== "queued") return;
+    const waiting = sortedJobs().filter((job) => job.phase === "queued");
+    const positions = waiting.map(positionOf);
+    // The waiting ones share out the places they already have.
+    const inNewOrder = [moved, ...waiting.filter((job) => job !== moved)];
+    inNewOrder.forEach((job, index) => {
+      const placed = { ...job, position: positions[index] };
+      jobs.set(job.id, placed);
+      storeJob(placed);
+    });
     notify();
   },
 

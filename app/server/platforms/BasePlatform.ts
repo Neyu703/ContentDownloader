@@ -2,8 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { delay, errorMessage, isHttpOrHttps } from "../utils.js";
+import { whenOnline } from "../connection.js";
 import { cookiesArgs } from "../cookies.js";
 import { deleteDownloadFiles } from "../downloadFiles.js";
+import { DownloadPausedError } from "../downloadQueue.js";
 import { DownloadLogger } from "../downloadLog.js";
 import { cachedInfo, hasCachedInfo } from "../infoCache.js";
 import { DOWNLOADS_DIR, getYtDlpVersion, isFfmpegAvailable } from "../environment.js";
@@ -16,6 +18,8 @@ import type { ConvertResult, MediaFormat, Platform, UserFacingError, VideoInfo }
 /** Total download attempts per job (including the first try) before a transient failure gives up. */
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 2000;
+/** What yt-dlp says when the source refuses to go on in the middle of a file; it then starts from the beginning. */
+const UNABLE_TO_RESUME_PATTERN = /unable to resume/i;
 
 /** A numeric audio quality is an MP3 bitrate, every other one names the codec itself. */
 function audioExt(quality: string): "mp3" | "m4a" | "opus" | "flac" {
@@ -129,10 +133,10 @@ export abstract class BasePlatform implements Platform {
     format: MediaFormat,
     quality: string,
     onProgress: (update: ProgressUpdate) => void,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    id: string = randomUUID()
   ): Promise<ConvertResult> {
     signal?.throwIfAborted();
-    const id = randomUUID();
     const logger = new DownloadLogger(id);
     const startedAt = Date.now();
 
@@ -146,7 +150,7 @@ export abstract class BasePlatform implements Platform {
       if (hasCachedInfo(this.url)) logger.line("metadata reused from an earlier lookup");
       else logger.command(this.infoArgs());
       const infoStartedAt = Date.now();
-      const info = await this.lookUpInfo();
+      const info = await this.whenOnline(() => this.lookUpInfo(), onProgress, logger, signal);
       signal?.throwIfAborted();
       logger.line(`resolved in ${BasePlatform.elapsedSince(infoStartedAt)}`);
       logger.line(
@@ -173,11 +177,29 @@ export abstract class BasePlatform implements Platform {
       logger.line(`SUCCESS after ${BasePlatform.elapsedSince(startedAt)} total, file=${filePath} size=${sizeMB}MB`);
       return { id, title: info.title, ext };
     } catch (err) {
-      deleteDownloadFiles(id);
       logger.section("RESULT");
+      if (signal?.reason instanceof DownloadPausedError) {
+        logger.line(`PAUSED after ${BasePlatform.elapsedSince(startedAt)}`);
+        throw signal.reason;
+      }
+      deleteDownloadFiles(id);
       logger.line(`FAILED after ${BasePlatform.elapsedSince(startedAt)} total: ${errorMessage(err)}`);
       throw err;
     }
+  }
+
+  /** Runs `attempt`, waiting for the connection as long as the site can't be reached. */
+  private whenOnline<T>(
+    attempt: () => Promise<T>,
+    onProgress: (update: ProgressUpdate) => void,
+    logger: DownloadLogger,
+    signal?: AbortSignal
+  ): Promise<T> {
+    const reportWaiting = () => {
+      logger.line("no connection, waiting for it");
+      onProgress({ stage: "waiting", messageKey: "job.waiting", progress: null });
+    };
+    return whenOnline(this.url, attempt, reportWaiting, signal);
   }
 
   /**
@@ -193,37 +215,38 @@ export abstract class BasePlatform implements Platform {
     logger: DownloadLogger,
     signal?: AbortSignal
   ): Promise<void> {
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-      logger.section(`DOWNLOAD ATTEMPT ${attempt}/${MAX_ATTEMPTS}`);
-      logger.command(downloadArgs);
-      onProgress(
-        attempt === 1
-          ? { stage: "downloading", messageKey: "job.downloadingTitled", messageParams: { title }, progress: 0 }
-          : {
-              stage: "downloading",
-              messageKey: "job.retrying",
-              messageParams: { attempt, maxAttempts: MAX_ATTEMPTS },
-              progress: null,
-            }
-      );
+    let hasStartedOver = false;
+    const handleLine = (line: string) => {
+      logger.line(line);
+      hasStartedOver ||= UNABLE_TO_RESUME_PATTERN.test(line);
+      const update = parseProgressLine(line, format);
+      if (update) onProgress(hasStartedOver ? { ...update, hasStartedOver } : update);
+    };
 
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       const attemptStartedAt = Date.now();
-      try {
-        await runYtDlp(
-          downloadArgs,
-          (line) => {
-            logger.line(line);
-            const update = parseProgressLine(line, format);
-            if (update) onProgress(update);
-          },
-          signal
+      const runAttempt = () => {
+        logger.section(`DOWNLOAD ATTEMPT ${attempt}/${MAX_ATTEMPTS}`);
+        logger.command(downloadArgs);
+        onProgress(
+          attempt === 1
+            ? { stage: "downloading", messageKey: "job.downloadingTitled", messageParams: { title }, progress: 0 }
+            : {
+                stage: "downloading",
+                messageKey: "job.retrying",
+                messageParams: { attempt, maxAttempts: MAX_ATTEMPTS },
+                progress: null,
+              }
         );
+        return runYtDlp(downloadArgs, handleLine, signal);
+      };
+      try {
+        await this.whenOnline(runAttempt, onProgress, logger, signal);
         return;
       } catch (err) {
         logger.line(`attempt ${attempt}/${MAX_ATTEMPTS} failed after ${BasePlatform.elapsedSince(attemptStartedAt)}: ${errorMessage(err)}`);
         if (signal?.aborted || attempt >= MAX_ATTEMPTS || !this.isRetryableError(err)) throw err;
-        await delay(RETRY_DELAY_MS);
-        signal?.throwIfAborted();
+        await delay(RETRY_DELAY_MS, signal);
       }
     }
   }
