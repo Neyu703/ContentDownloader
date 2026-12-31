@@ -42,7 +42,7 @@ export interface JobState {
   /** Translatable status message (e.g. a retry notice), rendered via `translate(lastLineKey, lastLineParams)`. */
   lastLineKey?: string;
   lastLineParams?: Record<string, string | number>;
-  /** Web: carried over from the preview fetched before submit. Native: resolved by the job itself once fetched. */
+  /** Carried over from the preview or the playlist; a native job replaces it with what it finds itself. */
   thumbnail?: string | null;
   /** Local file path (native) or download URL (web) once phase is "done". */
   result: string | null;
@@ -67,7 +67,7 @@ export interface DownloadRequest {
   url: string;
   format: MediaFormat;
   quality: string;
-  /** Web only — title/duration/thumbnail already fetched for the preview, carried into the job so JobCard can show them immediately instead of just the raw URL. */
+  /** Already known from the preview or the playlist, so that JobCard shows it instead of the raw URL. Native only takes title and thumbnail. */
   title?: string | null;
   durationSeconds?: number | null;
   thumbnail?: string | null;

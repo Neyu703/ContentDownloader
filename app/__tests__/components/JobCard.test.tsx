@@ -529,7 +529,7 @@ describe("JobCard — save flow", () => {
       <JobCard job={{ ...BASE_JOB, phase: "done", ext: "mp3" }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} onSave={onSave} />
     );
     await fireEvent.press(screen.getByText("MP3 speichern"));
-    await screen.findByText("Speichern fehlgeschlagen.");
+    await screen.findByText("Speichern fehlgeschlagen: disk full");
   });
 
   it("ignores a press while already saving", async () => {
@@ -634,6 +634,6 @@ describe("JobCard — errors are announced", () => {
       />
     );
     await fireEvent.press(screen.getByText("MP3 speichern"));
-    expect((await screen.findByRole("alert")).props.children).toBe("Speichern fehlgeschlagen.");
+    expect((await screen.findByRole("alert")).props.children).toBe("Speichern fehlgeschlagen: full");
   });
 });

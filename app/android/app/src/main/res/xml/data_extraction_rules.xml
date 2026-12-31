@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From Android 12. Imported cookies are login sessions and stay on the device. -->
+<data-extraction-rules>
+  <cloud-backup>
+    <exclude domain="file" path="cookies.txt"/>
+  </cloud-backup>
+  <device-transfer>
+    <exclude domain="file" path="cookies.txt"/>
+  </device-transfer>
+</data-extraction-rules>

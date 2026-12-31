@@ -9,7 +9,7 @@ import expo.modules.ytdlp.normalizeUrl
  * platform's host list matches (or the URL doesn't parse as http/https at all). An explicit
  * `when` naming each class directly instead of looping over a class list — a stack trace or
  * "go to definition" then points straight at the concrete platform being constructed. Mirrors
- * server/src/platforms/registry.ts.
+ * server/platforms/registry.ts.
  */
 fun detectPlatform(rawUrl: String): Platform? {
     val normalizedUrl = normalizeUrl(rawUrl)

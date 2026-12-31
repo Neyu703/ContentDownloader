@@ -53,16 +53,19 @@ class DownloadService : Service() {
 
         // Must happen before any stopSelf() path, otherwise Android kills the app for starting a
         // foreground service without calling startForeground().
-        goForeground()
+        if (!goForeground()) {
+            finish()
+            return START_NOT_STICKY
+        }
 
         if (!observing) {
             observing = true
             scope.launch {
                 DownloadQueue.revision.collect {
-                    if (DownloadQueue.hasPendingWork()) {
-                        notificationManager().notify(NOTIFICATION_ID, buildNotification())
-                    } else {
+                    if (!DownloadQueue.hasPendingWork()) {
                         finish()
+                    } else if (inForeground) {
+                        notificationManager().notify(NOTIFICATION_ID, buildNotification())
                     }
                 }
             }
@@ -72,6 +75,15 @@ class DownloadService : Service() {
         return START_NOT_STICKY
     }
 
+    /**
+     * Android 15 allows a data sync service six hours a day in the background and kills the app if it goes on.
+     * The queue keeps running, it just loses the process protection.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        DebugLog.add("download service reached Android's time limit")
+        finish()
+    }
+
     override fun onDestroy() {
         scope.cancel()
         wakeLock?.let { if (it.isHeld) it.release() }
@@ -79,15 +91,21 @@ class DownloadService : Service() {
         super.onDestroy()
     }
 
-    internal fun goForeground() {
-        if (inForeground) return
+    /** Returns false when Android refuses, for example once the time limit of [onTimeout] is used up. */
+    internal fun goForeground(): Boolean {
+        if (inForeground) return true
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         } else {
             0
         }
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), type)
-        inForeground = true
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), type)
+            inForeground = true
+        } catch (refused: IllegalStateException) {
+            DebugLog.addError("download service refused", refused)
+        }
+        return inForeground
     }
 
     private fun finish() {

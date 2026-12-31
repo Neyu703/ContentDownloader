@@ -82,10 +82,11 @@ export abstract class BasePlatform implements Platform {
       ];
     }
 
-    const heightFilter = quality === "best" ? "" : `[height<=${quality}]`;
+    // Sorted by "res", the shorter side, instead of filtered by height: a portrait video is higher than its quality says.
     return [
       "-f",
-      `bestvideo${heightFilter}+bestaudio/best${heightFilter}/best${heightFilter}`,
+      "bestvideo*+bestaudio/best",
+      ...(quality === "best" ? [] : ["-S", `res:${quality}`]),
       "--merge-output-format",
       "mp4",
     ];
@@ -169,7 +170,7 @@ export abstract class BasePlatform implements Platform {
       const sizeMB = BasePlatform.fileSizeMB(filePath);
       logger.section("RESULT");
       logger.line(`SUCCESS after ${BasePlatform.elapsedSince(startedAt)} total, file=${filePath} size=${sizeMB}MB`);
-      return { id, filePath, title: info.title, ext };
+      return { id, title: info.title, ext };
     } catch (err) {
       deleteDownloadFiles(id);
       logger.section("RESULT");

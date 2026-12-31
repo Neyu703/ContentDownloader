@@ -20,6 +20,9 @@ const POLL_INTERVAL_MS = 600;
 // A short network hiccup must not fail a download that goes on in the server, so only more than
 // this many failed polls in a row (about 6 s) count as the server being gone.
 const MAX_FAILED_POLLS = 10;
+// The server runs two downloads at once in the order they came in, so only the oldest can have news. Asking for
+// every entry of a long playlist would flood it.
+const MAX_POLLED_JOBS = 4;
 // A public page calling localhost stays pending while the browser asks the user for permission, so
 // the Pages build waits much longer. A server that isn't running still fails at once.
 const PING_TIMEOUT_MS = CONFIGURED_SERVER_URL ? 120_000 : 2000;
@@ -57,7 +60,6 @@ function parseEtaToSeconds(eta: string): number | null {
 }
 
 const jobs = new Map<string, JobState>();
-const pollers = new Map<string, ReturnType<typeof setTimeout>>();
 const listeners = new Set<(jobs: JobState[], setup: SetupState) => void>();
 
 // The web build talks to the local Express server; without a bounded timeout a dropped connection
@@ -166,9 +168,9 @@ function restoreJobs(): void {
   for (const job of loadJobs()) {
     const isFromLastRun = isFinishedPhase(job.phase);
     jobs.set(job.id, { ...job, isFromLastRun });
-    if (!isFromLastRun) pollJob(job.id);
-    else if (job.phase === "done") finished.push(job);
+    if (job.phase === "done") finished.push(job);
   }
+  schedulePoll();
   void markExpiredFiles(finished);
 }
 
@@ -184,14 +186,6 @@ async function markExpiredFiles(finished: JobState[]): Promise<void> {
   }
 }
 
-function stopPolling(id: string) {
-  const timer = pollers.get(id);
-  if (timer) {
-    clearTimeout(timer);
-    pollers.delete(id);
-  }
-}
-
 /** Has the server cancel the job or discard its file. Fire-and-forget: the list is already updated. */
 async function deleteServerJob(id: string): Promise<void> {
   try {
@@ -201,21 +195,19 @@ async function deleteServerJob(id: string): Promise<void> {
   }
 }
 
-/** Asks the server for the job once and applies the answer; false once the job has ended. */
-async function pollOnce(id: string): Promise<boolean> {
+/** Asks the server for the job once and applies the answer. */
+async function pollOnce(id: string): Promise<void> {
   const res = await serverFetch(`/api/job/${id}`);
   if (!res.ok) {
-    stopPolling(id);
     const { errorKey, errorParams } = await parseErrorKeyParams(res);
     // The server was restarted meanwhile and knows nothing of the download any more.
     const isLost = errorKey === "errors.jobNotFound";
     patchJob(id, { phase: "error", errorKey: isLost ? "errors.interrupted" : errorKey, errorParams });
-    return false;
+    return;
   }
   const job: ServerJob = await res.json();
 
   if (job.stage === "done" && job.resultId && job.title && job.ext) {
-    stopPolling(id);
     patchJob(id, {
       phase: "done",
       title: job.title,
@@ -223,16 +215,15 @@ async function pollOnce(id: string): Promise<boolean> {
       progress: 100,
       result: `${SERVER_URL}/api/download/${job.resultId}?name=${encodeURIComponent(displayTitle(job.title))}`,
     });
-    return false;
+    return;
   }
   if (job.stage === "error") {
-    stopPolling(id);
     patchJob(id, {
       phase: "error",
       errorKey: job.errorKey ?? "errors.unknown",
       errorParams: job.errorParams,
     });
-    return false;
+    return;
   }
   patchJob(id, {
     phase: STAGE_TO_PHASE[job.stage],
@@ -245,31 +236,28 @@ async function pollOnce(id: string): Promise<boolean> {
     lastLineKey: job.messageKey,
     lastLineParams: job.messageParams,
   });
-  return true;
 }
 
-/** Polls until the job ends or is removed, starting each request only after the previous one ended. */
-function pollJob(id: string, failedPolls = 0) {
-  const timer = setTimeout(async () => {
-    let isRunning = true;
-    let failuresInARow = 0;
-    try {
-      isRunning = await pollOnce(id);
-    } catch {
-      failuresInARow = failedPolls + 1;
-      if (failuresInARow > MAX_FAILED_POLLS) {
-        stopPolling(id);
-        patchJob(id, {
-          phase: "error",
-          errorKey: "errors.serverUnreachable",
-          errorParams: { serverUrl: SERVER_URL },
-        });
-        return;
+const runningJobs = () => sortedJobs().filter((job) => !isFinishedPhase(job.phase));
+
+let isPolling = false;
+
+/** Asks for the running downloads until none is left, starting each round only after the previous one ended. */
+function schedulePoll(failedPolls = 0): void {
+  if (isPolling || runningJobs().length === 0) return;
+  isPolling = true;
+  setTimeout(async () => {
+    const polls = await Promise.allSettled(runningJobs().slice(0, MAX_POLLED_JOBS).map((job) => pollOnce(job.id)));
+    const hasFailed = polls.length > 0 && polls.every((poll) => poll.status === "rejected");
+    const failuresInARow = hasFailed ? failedPolls + 1 : 0;
+    if (failuresInARow > MAX_FAILED_POLLS) {
+      for (const job of runningJobs()) {
+        patchJob(job.id, { phase: "error", errorKey: "errors.serverUnreachable", errorParams: { serverUrl: SERVER_URL } });
       }
     }
-    if (isRunning && jobs.has(id)) pollJob(id, failuresInARow);
+    isPolling = false;
+    schedulePoll(failuresInARow);
   }, POLL_INTERVAL_MS);
-  pollers.set(id, timer);
 }
 
 export const downloader: Downloader = {
@@ -317,7 +305,7 @@ export const downloader: Downloader = {
     jobs.set(jobId, job);
     storeJob(job);
     notify();
-    pollJob(jobId);
+    schedulePoll();
     return jobId;
   },
 
@@ -406,7 +394,6 @@ export const downloader: Downloader = {
   cancel(id: string) {
     // The job is removed immediately rather than left sitting in the list as "Abgebrochen" until
     // "Fertige entfernen" is clicked; the server stops yt-dlp in the background.
-    stopPolling(id);
     if (jobs.delete(id)) void deleteServerJob(id);
     forgetJob(id);
     notify();
@@ -415,7 +402,6 @@ export const downloader: Downloader = {
   removeJob(id: string) {
     const job = jobs.get(id);
     if (!job || !isFinishedPhase(job.phase)) return;
-    stopPolling(id);
     jobs.delete(id);
     forgetJob(id);
     void deleteServerJob(id);

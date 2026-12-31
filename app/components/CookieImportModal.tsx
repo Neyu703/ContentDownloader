@@ -5,6 +5,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { useTranslation } from "react-i18next";
 import { downloader } from "../downloader";
 import { looksLikeNetscapeCookiesFile } from "../lib/cookies";
+import { errorText } from "../lib/errorText";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
 import { Button, IconButton } from "./Button";
@@ -126,9 +127,14 @@ export function CookieImportModal({ visible, onClose }: { visible: boolean; onCl
   }
 
   async function handleClear() {
-    await downloader.clearCookies();
-    setStatus(await downloader.getCookiesStatus());
+    setErrorMessage(null);
     setSuccessMessage(null);
+    try {
+      await downloader.clearCookies();
+      setStatus(await downloader.getCookiesStatus());
+    } catch (err) {
+      setErrorMessage(errorText(err));
+    }
   }
 
   const steps = translate("cookieImport.steps", { returnObjects: true }) as unknown as string[];

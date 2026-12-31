@@ -1,26 +1,60 @@
 package expo.modules.ytdlp
 
 import android.content.Context
+import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
+import java.util.UUID
 
 private const val COOKIES_FILE_NAME = "cookies.txt"
+private const val COPY_PREFIX = "ytdlp-cookies-"
+private const val COOKIES_OPTION = "--cookies"
 
 /**
  * Persists a user-imported Netscape-format cookies.txt in app-private storage, read by every
- * yt-dlp invocation via --cookies once present. Mirrors server/src/cookies.ts.
+ * yt-dlp invocation via --cookies once present. Mirrors server/cookies.ts.
  */
 object CookiesStore {
     private fun file(context: Context): File = File(context.filesDir, COOKIES_FILE_NAME)
 
     /** Writes the cookies file, replacing whatever was stored before. */
-    fun save(context: Context, cookiesText: String) {
+    fun save(context: Context, cookiesText: String) = synchronized(this) {
         file(context).writeText(cookiesText)
     }
 
-    /** Removes the stored cookies file, if any. */
-    fun clear(context: Context) {
+    /** Removes the stored cookies file, if any, and copies a killed app left behind. */
+    fun clear(context: Context) = synchronized(this) {
         file(context).delete()
+        copyDir().listFiles { file -> file.name.startsWith(COPY_PREFIX) }?.forEach { it.delete() }
+        Unit
     }
+
+    /** The app's own cache folder, which no backup contains. */
+    private fun copyDir() = File(checkNotNull(System.getProperty("java.io.tmpdir")))
+
+    /**
+     * Calls [run] with the cookies file of [request] swapped for a copy of its own. yt-dlp rewrites its
+     * cookies file when it exits, which would bring back cookies that were removed or replaced in the
+     * meantime. What it refreshed is only kept while the stored cookies are still the ones it started with.
+     */
+    fun <T> withCopy(request: YoutubeDLRequest, run: () -> T): T {
+        val stored = File(request.getOption(COOKIES_OPTION) ?: return run())
+        val copy = File(copyDir(), "$COPY_PREFIX${UUID.randomUUID()}.txt")
+        val original = synchronized(this) { stored.readIfPresent()?.also(copy::writeText) }
+        // yt-dlp uses the last value of an option given twice.
+        request.addOption(COOKIES_OPTION, copy.path)
+        try {
+            val result = run()
+            val refreshed = copy.readIfPresent()
+            synchronized(this) {
+                if (!refreshed.isNullOrEmpty() && original != null && stored.readIfPresent() == original) stored.writeText(refreshed)
+            }
+            return result
+        } finally {
+            copy.delete()
+        }
+    }
+
+    private fun File.readIfPresent(): String? = takeIf { it.exists() }?.readText()
 
     /** The stored cookies file's absolute path, or null if none is stored. */
     fun path(context: Context): String? = file(context).takeIf { it.exists() }?.absolutePath

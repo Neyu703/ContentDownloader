@@ -15,6 +15,12 @@ jest.mock("node:fs", () => ({
   },
 }));
 
+// Covered by cookies.test.ts; here every run gets the stored path itself.
+jest.mock("../../../server/cookies.js", () => ({
+  ...jest.requireActual("../../../server/cookies.js"),
+  withCookiesCopy: (args: string[], run: (args: string[]) => Promise<string>) => run(args),
+}));
+
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { COOKIES_FILE } from "../../../server/cookies.js";
@@ -156,7 +162,6 @@ describe("download / parseProgressLine / buildFormatArgs (via download)", () => 
     const result = await promise;
     expect(result).toEqual({
       id: expect.any(String),
-      filePath: expect.stringContaining(`.mp3`),
       title: "My Song",
       ext: "mp3",
     });
@@ -212,10 +217,10 @@ describe("download / parseProgressLine / buildFormatArgs (via download)", () => 
     expect(updates.at(-1)).toMatchObject({ stage: "converting", messageKey: "job.merging" });
 
     const downloadArgs = jest.mocked(spawn).mock.calls[1][1] as string[];
-    expect(downloadArgs).toEqual(expect.arrayContaining(["-f", "bestvideo[height<=720]+bestaudio/best[height<=720]/best[height<=720]"]));
+    expect(downloadArgs).toEqual(expect.arrayContaining(["-f", "bestvideo*+bestaudio/best", "-S", "res:720"]));
   });
 
-  it("uses no height filter for video quality 'best'", async () => {
+  it("leaves the order to yt-dlp for video quality 'best'", async () => {
     const infoChild = createFakeChild();
     const downloadChild = createFakeChild();
     mockNextSpawn(infoChild);
@@ -225,7 +230,8 @@ describe("download / parseProgressLine / buildFormatArgs (via download)", () => 
     downloadChild.emit("close", 0);
     await promise;
     const downloadArgs = jest.mocked(spawn).mock.calls[1][1] as string[];
-    expect(downloadArgs).toEqual(expect.arrayContaining(["-f", "bestvideo+bestaudio/best/best"]));
+    expect(downloadArgs).toEqual(expect.arrayContaining(["-f", "bestvideo*+bestaudio/best"]));
+    expect(downloadArgs).not.toContain("-S");
   });
 
   it("ignores a line that matches none of the progress patterns", async () => {

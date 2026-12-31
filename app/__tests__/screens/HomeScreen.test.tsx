@@ -1148,6 +1148,17 @@ describe("handleShare", () => {
     expect(location.href).toBe("");
   });
 
+  it("shows why sharing failed", async () => {
+    (Sharing.isAvailableAsync as jest.Mock).mockResolvedValue(true);
+    (Sharing.shareAsync as jest.Mock).mockRejectedValue(new Error("Call failed\n→ Caused by: no such file"));
+    await render(<HomeScreen />);
+    await mockDownloader.push([finishedJob()]);
+
+    await fireEvent.press(screen.getByText("MP3 herunterladen"));
+
+    expect(await screen.findByText("no such file")).toBeTruthy();
+  });
+
   it("shares a file:// prefixed path unchanged when sharing is available", async () => {
     (Sharing.isAvailableAsync as jest.Mock).mockResolvedValue(true);
     (Sharing.shareAsync as jest.Mock).mockResolvedValue(undefined);

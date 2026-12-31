@@ -58,6 +58,12 @@ class FileNamingTest {
     }
 
     @Test
+    fun `sanitizeFilename keeps a long title below the limit without cutting a character in half`() {
+        assertEquals("é".repeat(120), FileNaming.sanitizeFilename("é".repeat(200)))
+        assertEquals("a" + "🎬".repeat(59), FileNaming.sanitizeFilename("a" + "🎬".repeat(100)))
+    }
+
+    @Test
     fun `renameToTitledFile leaves the file in place when the candidate already equals the source`() {
         val dir = File(context.cacheDir, "rename-test-${System.nanoTime()}").apply { mkdirs() }
         val source = File(dir, "My Video.mp3").apply { writeText("x") }
@@ -70,15 +76,8 @@ class FileNamingTest {
 
     @Test
     fun `renameToTitledFile returns the original source unchanged when the rename itself fails`() {
-        val dir = File(context.cacheDir, "rename-test-${System.nanoTime()}").apply { mkdirs() }
-        val source = File(dir, "job-id.mp3").apply { writeText("x") }
-        // Windows refuses to rename a file that's still open elsewhere; holding a stream open on
-        // it here is a reliable, portable-enough way to make source.renameTo(candidate) fail.
-        source.inputStream().use {
-            val result = FileNaming.renameToTitledFile(source, "My Video", "mp3")
+        val missing = File(context.cacheDir, "missing-${System.nanoTime()}.mp3")
 
-            assertEquals(source.absolutePath, result.absolutePath)
-            assertTrue(source.exists())
-        }
+        assertEquals(missing, FileNaming.renameToTitledFile(missing, "My Video", "mp3"))
     }
 }

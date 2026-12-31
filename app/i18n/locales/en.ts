@@ -100,7 +100,7 @@ export const en: typeof de = {
     defaultFolder: "Downloads",
     savedByBrowser: "Done, downloaded by the browser",
     autoSaveFailed: "Couldn't save it automatically: {{reason}}",
-    saveFailed: "Saving failed.",
+    saveFailed: "Couldn't save it: {{reason}}",
     stalledSuffix: " · still running, the source is responding slowly right now",
   },
   platforms: {
@@ -356,7 +356,6 @@ export const en: typeof de = {
     invalidDownloadId: "Invalid id.",
     fileNotFound: "File not found.",
     fileExpired: "This file is no longer on the server. Try again to download it once more.",
-    videoInfoFailed: "Couldn't load video information.",
     playlistInfoFailed: "Couldn't load the playlist.",
     signInRequired: "This video requires signing in to YouTube and can't be downloaded.",
     instagramSlideshowNotSupported:

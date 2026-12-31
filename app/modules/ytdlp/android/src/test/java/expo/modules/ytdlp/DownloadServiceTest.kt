@@ -11,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -40,6 +41,8 @@ class DownloadServiceTest {
 
     @After
     fun tearDown() {
+        // Otherwise the service keeps watching the queue, and posts notifications during the next tests.
+        controller.get().onDestroy()
         resetDownloadQueueState()
     }
 
@@ -162,6 +165,36 @@ class DownloadServiceTest {
         controller.get().onStartCommand(null, 0, 2)
 
         assertTrue(observerJobField.getBoolean(controller.get()))
+    }
+
+    // --- Android's time limit ---
+
+    @Test
+    fun `onTimeout stops the service but not the queue, and posts no further notification`() {
+        seedJob(DownloadJob("id-1", "https://youtu.be/x", "audio", "320"))
+        controller.create()
+        controller.get().onStartCommand(null, 0, 1)
+
+        controller.get().onTimeout(1, 1)
+        val before = shadowOf(notificationManager).getNotification(NOTIFICATION_ID)
+        DownloadQueue.touch()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        assertTrue(shadowOf(controller.get()).isStoppedBySelf)
+        assertTrue(DownloadQueue.hasPendingWork())
+        assertSame(before, shadowOf(notificationManager).getNotification(NOTIFICATION_ID))
+    }
+
+    @Test
+    fun `onStartCommand stops the service when Android refuses the foreground start`() {
+        seedJob(DownloadJob("id-1", "https://youtu.be/x", "audio", "320"))
+        controller.create()
+        shadowOf(controller.get()).setThrowInStartForeground(IllegalStateException("Time limit already exhausted"))
+
+        controller.get().onStartCommand(null, 0, 1)
+
+        assertTrue(shadowOf(controller.get()).isStoppedBySelf)
+        assertTrue(DownloadQueue.hasPendingWork())
     }
 
     // --- buildNotification() content, exercised via the foreground call in onStartCommand ---

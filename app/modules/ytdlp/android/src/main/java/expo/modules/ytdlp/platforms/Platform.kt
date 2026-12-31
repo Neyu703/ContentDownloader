@@ -5,7 +5,7 @@ import expo.modules.ytdlp.DownloadJob
 import expo.modules.ytdlp.JobMetadata
 
 /**
- * One supported content source (YouTube, TikTok, ...). Mirrors server/src/platforms/Platform.ts —
+ * One supported content source (YouTube, TikTok, ...). Mirrors server/platforms/Platform.ts —
  * each method here used to be a function directly on DownloadQueue, keyed off the job's URL.
  */
 interface Platform {
@@ -13,11 +13,9 @@ interface Platform {
     fun checkAvailability()
     /** [cookiesPath] is the imported cookies.txt's absolute path (see CookiesStore), or null if none is stored. */
     fun fetchMetadata(job: DownloadJob, cookiesPath: String? = null): JobMetadata
-    fun buildRequest(job: DownloadJob, outputTemplate: String, cookiesPath: String? = null): YoutubeDLRequest
     /**
-     * The same options buildRequest() applies, as (flag, value) pairs — value is null for a bare
-     * flag. The single source both buildRequest() and DownloadQueue's reproducible command log
-     * draw from, so the two can never drift apart.
+     * The options of the download as (flag, value) pairs, value is null for a bare flag. Both the
+     * request and DownloadQueue's reproducible command log draw from them.
      */
     fun requestOptions(job: DownloadJob, outputTemplate: String, cookiesPath: String? = null): List<Pair<String, String?>>
     /** Whether a failed download attempt is worth retrying, or is a known-permanent failure. */
@@ -32,11 +30,11 @@ fun buildRequestFrom(url: String, options: List<Pair<String, String?>>): Youtube
     return request
 }
 
-/** Appends --cookies <path> when a cookies file is stored; a no-op otherwise. Mirrors cookiesArgs() in server/src/cookies.ts. */
+/** Appends --cookies <path> when a cookies file is stored; a no-op otherwise. Mirrors cookiesArgs() in server/cookies.ts. */
 fun YoutubeDLRequest.withCookies(cookiesPath: String?): YoutubeDLRequest =
     if (cookiesPath != null) addOption("--cookies", cookiesPath) else this
 
-/** How many playlist entries fetchPlaylistInfo() lists per call — mirrors PLAYLIST_PAGE_SIZE in server/src/environment.ts. */
+/** How many playlist entries fetchPlaylistInfo() lists per call — mirrors PLAYLIST_PAGE_SIZE in server/environment.ts. */
 const val PLAYLIST_PAGE_SIZE = 50
 
 /** A platform that can also list a playlist's entries — not every platform has this concept. */

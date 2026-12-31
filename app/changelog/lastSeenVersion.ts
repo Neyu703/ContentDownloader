@@ -21,6 +21,7 @@ export const setLastSeenVersion = (version: string): Promise<void> => lastSeenVe
  */
 export async function checkForVersionUpdate(currentVersion: string): Promise<boolean> {
   const stored = await getLastSeenVersion();
-  await setLastSeenVersion(currentVersion);
+  // Blocked storage must not keep the app from starting.
+  await setLastSeenVersion(currentVersion).catch(() => undefined);
   return stored !== null && stored !== currentVersion;
 }

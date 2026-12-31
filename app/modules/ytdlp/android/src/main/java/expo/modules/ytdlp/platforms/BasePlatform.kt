@@ -27,7 +27,7 @@ fun audioExt(quality: String): String = if (quality in AUDIO_CODECS) quality els
 /**
  * Generic yt-dlp behavior shared by every platform: metadata lookup, request building, and
  * generic error classification. Concrete platforms only override what actually differs (see
- * YouTube). Mirrors server/src/platforms/BasePlatform.ts.
+ * YouTube). Mirrors server/platforms/BasePlatform.ts.
  */
 abstract class BasePlatform(protected val url: String) : Platform {
     /** Time limit for one lookup as a whole, overridden by tests. */
@@ -71,7 +71,7 @@ abstract class BasePlatform(protected val url: String) : Platform {
      * Only reached when the fast title lookup above returned a low-quality placeholder (Instagram's
      * "Video by X", a bare TikTok hashtag). Pays for one extra --dump-json call to pull the caption/
      * uploader/upload date needed for a better fallback — mirrors fetchInfo() in
-     * server/src/platforms/BasePlatform.ts, but only for this minority case, keeping the common-case
+     * server/platforms/BasePlatform.ts, but only for this minority case, keeping the common-case
      * metadata lookup as cheap as before.
      */
     private fun resolveBetterTitle(job: DownloadJob, fallbackTitle: String, cookiesPath: String?, deadline: Long): String {
@@ -94,9 +94,6 @@ abstract class BasePlatform(protected val url: String) : Platform {
         )
     }
 
-    override fun buildRequest(job: DownloadJob, outputTemplate: String, cookiesPath: String?): YoutubeDLRequest =
-        buildRequestFrom(job.url, requestOptions(job, outputTemplate, cookiesPath))
-
     override fun requestOptions(job: DownloadJob, outputTemplate: String, cookiesPath: String?): List<Pair<String, String?>> {
         val options = mutableListOf<Pair<String, String?>>()
         if (job.format == "audio") {
@@ -106,8 +103,9 @@ abstract class BasePlatform(protected val url: String) : Platform {
             options += "--audio-format" to ext
             options += "--audio-quality" to if (ext == "mp3") "${job.quality}K" else "0"
         } else {
-            val heightFilter = if (job.quality == "best") "" else "[height<=${job.quality}]"
-            options += "-f" to "bestvideo$heightFilter+bestaudio/best$heightFilter/best$heightFilter"
+            options += "-f" to "bestvideo*+bestaudio/best"
+            // Sorted by "res", the shorter side, instead of filtered by height: a portrait video is higher than its quality says.
+            if (job.quality != "best") options += "-S" to "res:${job.quality}"
             options += "--merge-output-format" to "mp4"
         }
         options += "--no-playlist" to null

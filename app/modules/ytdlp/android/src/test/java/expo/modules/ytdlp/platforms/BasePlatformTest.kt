@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 /**
  * BasePlatform's behavior is generic across every non-playlist platform — exercised here through
  * TikTok (a plain BasePlatform subclass with no overrides) to prove that it really is generic and
- * not accidentally YouTube-specific. Mirrors server/src/platforms/BasePlatform.test.ts.
+ * not accidentally YouTube-specific. Mirrors __tests__/server/platforms/BasePlatform.test.ts.
  *
  * org.json.JSONObject (used inside fetchMetadata's low-quality-title fallback) is a stub on the
  * plain JVM; Robolectric provides a working shadow.
@@ -123,7 +123,7 @@ class BasePlatformTest {
     // --- requestOptions ---
 
     @Test
-    fun `requestOptions and buildRequest agree on the audio options`() {
+    fun `requestOptions builds the audio extraction options`() {
         val job = DownloadJob("id-1", "https://www.tiktok.com/@someuser/video/123", "audio", "192")
 
         val options = tiktok().requestOptions(job, "/out/%(ext)s")
@@ -143,40 +143,24 @@ class BasePlatformTest {
         )
     }
 
-    // --- buildRequest ---
+    private fun videoOptions(quality: String) =
+        tiktok().requestOptions(DownloadJob("id-1", "https://www.tiktok.com/@someuser/video/123", "video", quality), "/out/%(ext)s")
 
     @Test
-    fun `buildRequest builds the audio extraction options`() {
-        val job = DownloadJob("id-1", "https://www.tiktok.com/@someuser/video/123", "audio", "192")
+    fun `requestOptions sorts by the shorter side for a specific video quality, so portrait videos match too`() {
+        val options = videoOptions("720")
 
-        val request = tiktok().buildRequest(job, "/out/%(ext)s")
-
-        assertEquals("bestaudio/best", request.getOption("-f"))
-        assertTrue(request.hasOption("-x"))
-        assertEquals("mp3", request.getOption("--audio-format"))
-        assertEquals("192K", request.getOption("--audio-quality"))
+        assertEquals("bestvideo*+bestaudio/best", options.toMap()["-f"])
+        assertEquals("res:720", options.toMap()["-S"])
+        assertEquals("mp4", options.toMap()["--merge-output-format"])
     }
 
     @Test
-    fun `buildRequest applies a height filter for a specific video quality`() {
-        val job = DownloadJob("id-1", "https://www.tiktok.com/@someuser/video/123", "video", "720")
+    fun `requestOptions leaves the order to yt-dlp for the best video quality`() {
+        val options = videoOptions("best")
 
-        val request = tiktok().buildRequest(job, "/out/%(ext)s")
-
-        assertEquals(
-            "bestvideo[height<=720]+bestaudio/best[height<=720]/best[height<=720]",
-            request.getOption("-f")
-        )
-        assertEquals("mp4", request.getOption("--merge-output-format"))
-    }
-
-    @Test
-    fun `buildRequest omits the height filter for the best video quality`() {
-        val job = DownloadJob("id-1", "https://www.tiktok.com/@someuser/video/123", "video", "best")
-
-        val request = tiktok().buildRequest(job, "/out/%(ext)s")
-
-        assertEquals("bestvideo+bestaudio/best/best", request.getOption("-f"))
+        assertEquals("bestvideo*+bestaudio/best", options.toMap()["-f"])
+        assertTrue(options.none { it.first == "-S" })
     }
 
     // --- cookies ---
@@ -207,15 +191,6 @@ class BasePlatformTest {
         val options = tiktok().requestOptions(job, "/out/%(ext)s", cookiesPath = "/data/cookies.txt")
 
         assertEquals("/data/cookies.txt", options.find { it.first == "--cookies" }?.second)
-    }
-
-    @Test
-    fun `buildRequest applies --cookies when a cookies path is given`() {
-        val job = DownloadJob("id-1", "https://www.tiktok.com/@someuser/video/123", "audio", "192")
-
-        val request = tiktok().buildRequest(job, "/out/%(ext)s", cookiesPath = "/data/cookies.txt")
-
-        assertEquals("/data/cookies.txt", request.getOption("--cookies"))
     }
 
     // --- isRetryableError / describeError ---

@@ -134,7 +134,7 @@ class DownloadQueueTest {
         assertEquals(listOf("b", "c"), stored())
         DownloadQueue.cancel("c")
         assertEquals(listOf("b"), stored())
-        DownloadQueue.clearFinished()
+        DownloadQueue.removeIfFinished("b")
         assertTrue(stored().isEmpty())
     }
 
@@ -482,44 +482,44 @@ class DownloadQueueTest {
         assertTrue((DownloadQueue.snapshot()["jobs"] as List<*>).isEmpty())
     }
 
-    // --- clearFinished() ---
+    // --- partial files ---
 
-    @Test
-    fun `clearFinished removes finished jobs and deletes their files`() {
-        val file = File.createTempFile("clear-finished-test", ".mp3")
-        val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320").apply {
-            phase = JobPhase.DONE
-            filePath = file.absolutePath
+    private fun outputFiles() = File(context.cacheDir, "ytdlp").listFiles()!!.filter { it.isFile }.map { it.name }
+
+    /** Lets the download itself leave a partial file behind and then end with [failure]. */
+    private suspend fun runInterruptedJob(failure: Throwable): DownloadJob {
+        File(context.cacheDir, "ytdlp").deleteRecursively()
+        val job = DownloadJob("id-1", "https://www.youtube.com/watch?v=x", "audio", "320")
+        every { engine.execute(any(), any(), any(), null) } returns response("Song|||NA")
+        every { engine.execute(any(), any(), any(), isNull(inverse = true)) } answers {
+            val outputDir = File(firstArg<YoutubeDLRequest>().getOption("-o")!!).parentFile!!
+            File(outputDir, "id-1.webm.part").writeText("half")
+            File(outputDir, "other.webm.part").writeText("half")
+            throw failure
         }
-        seedJob(job)
-
-        DownloadQueue.clearFinished()
-
-        assertTrue((DownloadQueue.snapshot()["jobs"] as List<*>).isEmpty())
-        assertFalse(file.exists())
+        DownloadQueue.runJob(context, job)
+        return job
     }
 
     @Test
-    fun `clearFinished tolerates a job whose file is already gone`() {
-        val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320").apply {
-            phase = JobPhase.DONE
-            filePath = File(context.cacheDir, "already-deleted.mp3").absolutePath
-        }
-        seedJob(job)
-
-        DownloadQueue.clearFinished()
-
-        assertTrue((DownloadQueue.snapshot()["jobs"] as List<*>).isEmpty())
+    fun `a cancelled download leaves no partial files behind and keeps those of others`() = runTest {
+        assertEquals(JobPhase.CANCELLED, runInterruptedJob(YoutubeDL.CanceledException()).phase)
+        assertEquals(listOf("other.webm.part"), outputFiles())
     }
 
     @Test
-    fun `clearFinished leaves active jobs untouched`() {
-        val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320")
-        seedJob(job)
+    fun `a failed download leaves no partial files behind`() = runTest {
+        assertEquals(JobPhase.ERROR, runInterruptedJob(RuntimeException("Sign in to confirm you're not a bot")).phase)
+        assertEquals(listOf("other.webm.part"), outputFiles())
+    }
 
-        DownloadQueue.clearFinished()
+    @Test
+    fun `enqueue shows the title and picture known from the playlist until the download has its own`() {
+        val id = DownloadQueue.enqueue(context, "https://example.com/x", "audio", "320", "g", "List", "Known", "https://i/t.jpg")
+        awaitEnqueuedJob(id)
 
-        assertEquals(1, (DownloadQueue.snapshot()["jobs"] as List<*>).size)
+        val job = (DownloadQueue.snapshot()["jobs"] as List<*>).single() as Map<*, *>
+        assertEquals("Known" to "https://i/t.jpg", job["title"] to job["thumbnail"])
     }
 
     // --- runJob() ---

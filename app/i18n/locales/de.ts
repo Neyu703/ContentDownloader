@@ -97,7 +97,7 @@ export const de = {
     speedLabel: "Geschwindigkeit: {{speed}} MB/s",
     etaLabel: "ETA: {{eta}}",
     runningSinceLabel: "Läuft seit: {{elapsed}}",
-    saveFailed: "Speichern fehlgeschlagen.",
+    saveFailed: "Speichern fehlgeschlagen: {{reason}}",
     savedToFolder: "Fertig, gespeichert in „{{folder}}“",
     defaultFolder: "Downloads",
     savedByBrowser: "Fertig, im Browser heruntergeladen",
@@ -357,7 +357,6 @@ export const de = {
     invalidDownloadId: "Ungültige ID.",
     fileNotFound: "Datei nicht gefunden.",
     fileExpired: "Die Datei liegt nicht mehr auf dem Server. Erneut versuchen lädt sie noch einmal.",
-    videoInfoFailed: "Video-Informationen konnten nicht geladen werden.",
     playlistInfoFailed: "Playlist konnte nicht geladen werden.",
     signInRequired: "Dieses Video verlangt eine YouTube-Anmeldung und kann nicht heruntergeladen werden.",
     instagramSlideshowNotSupported:

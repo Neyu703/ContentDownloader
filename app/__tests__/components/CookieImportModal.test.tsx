@@ -158,6 +158,17 @@ describe("CookieImportModal", () => {
     await waitFor(() => expect(screen.getByText("Keine Cookies hinterlegt")).toBeTruthy());
   });
 
+  it("says why the cookies could not be removed", async () => {
+    mockDownloader.getCookiesStatus.mockResolvedValue({ present: true, updatedAt: null });
+    mockDownloader.clearCookies.mockRejectedValue(new Error("Server weg"));
+    await renderModal();
+
+    await fireEvent.press(screen.getByText("Entfernen"));
+
+    expect(await screen.findByText("Server weg")).toBeTruthy();
+    expect(screen.getByText("Entfernen")).toBeTruthy();
+  });
+
   it("hides the remove button while no cookies are stored", async () => {
     await renderModal();
     expect(screen.queryByText("Entfernen")).toBeNull();

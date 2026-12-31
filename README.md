@@ -4,10 +4,10 @@ A multi-platform audio/video downloader. Paste a link, pick audio (MP3) or video
 
 > Formerly ContentDownloader. Not affiliated with or related to [REAPER](https://www.reaper.fm/), the digital audio workstation by Cockos.
 
-The project is a single [Expo](https://expo.dev)/React Native app that runs both as an Android app and in the browser, backed by two different download engines depending on platform:
+The Android app is the main product. The web version with its own server is maintained alongside it. Both come from a single [Expo](https://expo.dev)/React Native app, backed by two different download engines depending on platform:
 
 - **Android** — downloads run on-device via a custom native module (`app/modules/ytdlp`) that wraps [yt-dlp](https://github.com/yt-dlp/yt-dlp) directly, no server required.
-- **Web** — the browser build talks to a plain Node `http` API (`app/server/`, no framework, run via `tsx`) that runs yt-dlp/ffmpeg and streams the finished file back. In production this same process also serves the exported Expo web build, so "web" ships as one process, one port, one Docker container.
+- **Web** — the browser build talks to a plain Node `http` API (`app/server/`, no framework, run via `tsx`) that runs yt-dlp/ffmpeg and streams the finished file back. In production this same process also serves the exported Expo web build, so "web" ships as one process on one port.
 
 Each supported platform is implemented once per side (`app/server/platforms/` in TypeScript, `app/modules/ytdlp/android/.../platforms/` in Kotlin), kept in sync by hand.
 
@@ -132,7 +132,7 @@ make build-web      # export the Expo web app into app/server/public/
 make start-server   # serve API + web UI together on one port
 ```
 
-Or the containerized equivalent: `docker compose build web && docker compose up`. There is no hot reload here — this is the actual deployable artifact: one Node process, one port, API and UI together.
+There is no hot reload here — this is the actual deployable artifact: one Node process, one port, API and UI together. The Docker container is for development only.
 
 ## Building the Android APK
 

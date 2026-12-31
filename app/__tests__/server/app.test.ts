@@ -258,7 +258,7 @@ describe("POST /api/convert", () => {
         onProgress({ stage: "fetching_info", messageKey: "job.fetchingInfo", progress: null });
         // Long enough that the "fetching_info" intermediate check below reliably runs first —
         // Jest's per-request overhead (vs. vitest's) made a 5ms window flaky in practice.
-        setTimeout(() => resolve({ id: "file-id", filePath: "/x", title: "Song", ext: "mp3" }), 50);
+        setTimeout(() => resolve({ id: "file-id", title: "Song", ext: "mp3" }), 50);
       });
     });
 
@@ -284,7 +284,7 @@ describe("POST /api/convert", () => {
   it("evicts a finished job from the map after the TTL elapses", async () => {
     jest.useFakeTimers();
     try {
-      platform.download.mockResolvedValueOnce({ id: "x", filePath: "/x", title: "T", ext: "mp3" });
+      platform.download.mockResolvedValueOnce({ id: "x", title: "T", ext: "mp3" });
       const startRes = await request(app)
         .post("/api/convert")
         .send({ url: VALID_URL, format: "audio", quality: "320" });
@@ -375,7 +375,7 @@ describe("download queue and DELETE /api/job/:jobId", () => {
     expect(running).toHaveLength(2);
     expect((await request(app).get(`/api/job/${third}`)).body.stage).toBe("starting");
 
-    running[0].resolve({ id: "x", filePath: "/x", title: "T", ext: "mp3" });
+    running[0].resolve({ id: "x", title: "T", ext: "mp3" });
     await flush();
 
     expect(running).toHaveLength(3);
@@ -408,7 +408,7 @@ describe("download queue and DELETE /api/job/:jobId", () => {
     const queued = await convert();
     await request(app).delete(`/api/job/${queued}`);
 
-    running[0].resolve({ id: "x", filePath: "/x", title: "T", ext: "mp3" });
+    running[0].resolve({ id: "x", title: "T", ext: "mp3" });
     await flush();
 
     expect(platform.download).toHaveBeenCalledTimes(2);
@@ -420,7 +420,7 @@ describe("download queue and DELETE /api/job/:jobId", () => {
     const filePath = path.join(DOWNLOADS_DIR, `${resultId}.mp3`);
     fs.writeFileSync(filePath, "audio");
     const jobId = await convert();
-    running[0].resolve({ id: resultId, filePath, title: "T", ext: "mp3" });
+    running[0].resolve({ id: resultId, title: "T", ext: "mp3" });
     await flush();
 
     const res = await request(app).delete(`/api/job/${jobId}`);

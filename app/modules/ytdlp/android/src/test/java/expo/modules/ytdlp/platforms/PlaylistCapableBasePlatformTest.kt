@@ -22,7 +22,7 @@ import org.robolectric.RobolectricTestRunner
  * it — exercised here through SoundCloud (no overrides) to prove that it really is generic. The
  * i.ytimg.com fallback thumbnail is YouTube-specific and tested separately in YouTubeTest.kt;
  * here, a missing thumbnail defaults to null (BasePlatform.defaultThumbnail()'s default). Mirrors
- * server/src/platforms/PlaylistCapableBasePlatform.test.ts.
+ * __tests__/server/platforms/PlaylistCapableBasePlatform.test.ts.
  *
  * org.json.JSONObject is a stub on the plain JVM; Robolectric provides a working shadow.
  */
