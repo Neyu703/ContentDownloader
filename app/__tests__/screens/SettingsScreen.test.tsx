@@ -18,6 +18,8 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 // guard in SettingsScreen) — default to none present, so most tests render without that section,
 // matching the web build. Individual tests below opt in by reassigning mockDownloader.
 let mockDownloader: {
+  getAutoSave: jest.Mock;
+  setAutoSave: jest.Mock;
   getDownloadsFolderName?: jest.Mock;
   pickDownloadsFolder?: jest.Mock;
   resetDownloadsFolder?: jest.Mock;
@@ -42,8 +44,13 @@ jest.mock("../../backgrounds/registry", () => ({
 const mockDimensions = jest.fn(() => ({ width: 390, height: 844, scale: 1, fontScale: 1 }));
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({ __esModule: true, default: () => mockDimensions() }));
 
+function makeDownloader(overrides: Record<string, jest.Mock> = {}) {
+  return { getAutoSave: jest.fn().mockResolvedValue(false), setAutoSave: jest.fn().mockResolvedValue(undefined), ...overrides };
+}
+
 function makeDownloaderWithFolderPicker(overrides: Record<string, jest.Mock> = {}) {
   return {
+    ...makeDownloader(),
     getDownloadsFolderName: jest.fn().mockResolvedValue(null),
     pickDownloadsFolder: jest.fn().mockResolvedValue(null),
     resetDownloadsFolder: jest.fn().mockResolvedValue(undefined),
@@ -65,12 +72,24 @@ function renderSettings() {
 
 beforeEach(async () => {
   await AsyncStorage.clear();
-  mockDownloader = {};
+  mockDownloader = makeDownloader();
   mockDimensions.mockReturnValue({ width: 390, height: 844, scale: 1, fontScale: 1 });
 });
 
 afterEach(async () => {
   await i18n.changeLanguage("de");
+});
+
+describe("SettingsScreen saving without a tap", () => {
+  it("shows the stored choice and stores a new one", async () => {
+    mockDownloader = makeDownloader({ getAutoSave: jest.fn().mockResolvedValue(true) });
+    await renderSettings();
+    const row = screen.getByRole("switch", { name: /Automatisch speichern/ });
+    await waitFor(() => expect(row).toBeChecked());
+    await fireEvent.press(row);
+    expect(row).not.toBeChecked();
+    expect(mockDownloader.setAutoSave).toHaveBeenCalledWith(false);
+  });
 });
 
 describe("SettingsScreen", () => {
@@ -240,7 +259,7 @@ describe("SettingsScreen", () => {
   });
 
   it("opens and closes the cookie import modal", async () => {
-    mockDownloader = { getCookiesStatus: jest.fn().mockResolvedValue({ present: false, updatedAt: null }) };
+    mockDownloader = { ...makeDownloader(), getCookiesStatus: jest.fn().mockResolvedValue({ present: false, updatedAt: null }) };
     await renderSettings();
     expect(screen.queryByText("Keine Cookies hinterlegt")).toBeNull();
 
@@ -302,7 +321,7 @@ describe("SettingsScreen on Android", () => {
 
 describe("SettingsScreen server key", () => {
   it("is offered only where the downloader takes a key, and opens its dialog", async () => {
-    mockDownloader = { getServerKey: jest.fn().mockResolvedValue(""), setServerKey: jest.fn() };
+    mockDownloader = { ...makeDownloader(), getServerKey: jest.fn().mockResolvedValue(""), setServerKey: jest.fn() };
     await render(
       <ThemeProvider>
         <SettingsScreen />

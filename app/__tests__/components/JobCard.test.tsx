@@ -477,6 +477,38 @@ describe("JobCard — finishing while on screen", () => {
   });
 });
 
+describe("JobCard — saved without a tap", () => {
+  const show = (job: Partial<JobState>, onSave?: () => Promise<void>) =>
+    render(
+      <JobCard job={{ ...BASE_JOB, phase: "done", ext: "mp3", ...job }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} onSave={onSave} />
+    );
+
+  it("names the folder on Android, and the button counts as pressed", async () => {
+    await show({ savedTo: { folder: "Musik" } }, jest.fn());
+    expect(screen.getByText("Fertig, gespeichert in „Musik“")).toBeTruthy();
+    expect(screen.getByText("Gespeichert")).toBeTruthy();
+  });
+
+  it("names the default folder", async () => {
+    await show({ savedTo: { folder: null } }, jest.fn());
+    expect(screen.getByText("Fertig, gespeichert in „Downloads“")).toBeTruthy();
+  });
+
+  it("says that the browser has the file", async () => {
+    await show({ savedTo: { folder: null } });
+    expect(screen.getByText("Fertig, im Browser heruntergeladen")).toBeTruthy();
+    expect(screen.getByText("MP3 herunterladen")).toBeTruthy();
+  });
+
+  it("says why it failed until the file is saved by hand", async () => {
+    await show({ saveErrorKey: "errors.raw", saveErrorParams: { raw: "disk full" } }, jest.fn().mockResolvedValue(undefined));
+    expect(screen.getByText("Automatisch speichern ging nicht: disk full")).toBeTruthy();
+    await fireEvent.press(screen.getByText("MP3 speichern"));
+    await screen.findByText("Gespeichert");
+    expect(screen.queryByText(/Automatisch speichern ging nicht/)).toBeNull();
+  });
+});
+
 describe("JobCard — save flow", () => {
   it("saves successfully: saving -> saved label transition", async () => {
     let resolveSave: () => void = () => {};
@@ -487,7 +519,7 @@ describe("JobCard — save flow", () => {
     fireEvent.press(screen.getByText("MP3 speichern"));
     await screen.findByText("Speichert…");
     resolveSave();
-    await screen.findByText("In Downloads gespeichert");
+    await screen.findByText("Gespeichert");
     expect(onSave).toHaveBeenCalledTimes(1);
   });
 
@@ -511,7 +543,7 @@ describe("JobCard — save flow", () => {
     await fireEvent.press(screen.getByText("Speichert…"));
     expect(onSave).toHaveBeenCalledTimes(1);
     resolveSave();
-    await screen.findByText("In Downloads gespeichert");
+    await screen.findByText("Gespeichert");
   });
 
   it("does nothing on handleSavePress when onSave is absent", async () => {
@@ -532,8 +564,8 @@ describe("JobCard — save flow", () => {
       <JobCard job={{ ...BASE_JOB, phase: "done", ext: "mp3" }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} onSave={onSave} />
     );
     await fireEvent.press(screen.getByText("MP3 speichern"));
-    await screen.findByText("In Downloads gespeichert");
-    await fireEvent.press(screen.getByText("In Downloads gespeichert"));
+    await screen.findByText("Gespeichert");
+    await fireEvent.press(screen.getByText("Gespeichert"));
     expect(alertSpy).toHaveBeenCalled();
     expect(onSave).toHaveBeenCalledTimes(1);
     alertSpy.mockRestore();
@@ -549,8 +581,8 @@ describe("JobCard — save flow", () => {
       <JobCard job={{ ...BASE_JOB, phase: "done", ext: "mp3" }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} onSave={onSave} />
     );
     await fireEvent.press(screen.getByText("MP3 speichern"));
-    await screen.findByText("In Downloads gespeichert");
-    await fireEvent.press(screen.getByText("In Downloads gespeichert"));
+    await screen.findByText("Gespeichert");
+    await fireEvent.press(screen.getByText("Gespeichert"));
     expect(onSave).toHaveBeenCalledTimes(2);
     alertSpy.mockRestore();
   });

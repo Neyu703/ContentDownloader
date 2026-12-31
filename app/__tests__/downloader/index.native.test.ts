@@ -39,6 +39,10 @@ function nativeJob(overrides: Partial<NativeJob> = {}): NativeJob {
     ext: null,
     error: null,
     errorParams: null,
+    savedTo: null,
+    saveError: null,
+    saveErrorParams: null,
+    isFromLastRun: false,
     createdAt: 0,
     startedAt: null,
     finishedAt: null,
@@ -124,6 +128,7 @@ describe("subscribe", () => {
           lastLine: "",
           result: null,
           ext: null,
+          isFromLastRun: false,
           createdAt: 0,
           updatedAt: 0,
           groupId: null,
@@ -417,6 +422,33 @@ describe("notification permission", () => {
     await downloader.enqueue({ url: "u2", format: "audio", quality: "320" });
 
     expect(mockYtdlp.requestNotificationPermission).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("saving without a tap", () => {
+  it("is switched in the native module, which does the saving", async () => {
+    const downloader = freshDownloader();
+    mockYtdlp.getAutoSave.mockResolvedValueOnce(true);
+    await expect(downloader.getAutoSave()).resolves.toBe(true);
+    await downloader.setAutoSave(false);
+    expect(mockYtdlp.setAutoSave).toHaveBeenCalledWith(false);
+  });
+
+  it("passes on where a file went, or why it could not be saved", async () => {
+    mockYtdlp.getState.mockResolvedValueOnce({
+      setup: { phase: "ready", message: "", messageParams: null, ytdlpVersion: null },
+      jobs: [
+        nativeJob({ id: "a", savedTo: { folder: "Musik" } }),
+        nativeJob({ id: "b", saveError: "errors.raw", saveErrorParams: { raw: "disk full" } }),
+      ],
+    });
+    const listener = jest.fn();
+    freshDownloader().subscribe(listener);
+    await flushPromises();
+    expect(listener.mock.calls[0][0]).toMatchObject([
+      { savedTo: { folder: "Musik" } },
+      { saveErrorKey: "errors.raw", saveErrorParams: { raw: "disk full" } },
+    ]);
   });
 });
 

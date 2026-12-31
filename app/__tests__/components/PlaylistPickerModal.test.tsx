@@ -21,7 +21,11 @@ function makePicker(overrides: Partial<PlaylistPickerViewState> = {}): PlaylistP
   return {
     info: { title: "My Playlist", entries: ENTRIES, totalCount: null },
     selected: new Set([0, 1]),
+    isRestSelected: true,
     isLoadingMore: false,
+    hasLoadError: false,
+    isConfirming: false,
+    noMorePages: false,
     ...overrides,
   };
 }
@@ -86,6 +90,24 @@ describe("PlaylistPickerModal", () => {
   it("shows the loading footer while isLoadingMore", async () => {
     await render(<PlaylistPickerModal picker={makePicker({ isLoadingMore: true })} format="audio" {...NOOP_HANDLERS} />);
     expect(screen.getByText("Lädt weitere Videos…")).toBeTruthy();
+  });
+
+  it("offers another try after a page failed, and leaves scrolling alone until then", async () => {
+    const onLoadMore = jest.fn();
+    await render(<PlaylistPickerModal picker={makePicker({ hasLoadError: true })} format="audio" {...NOOP_HANDLERS} onLoadMore={onLoadMore} />);
+    expect(screen.getByText("Der Rest der Playlist lädt gerade nicht.")).toBeTruthy();
+    expect(screen.getByTestId("playlist-entry-list").props.onEndReached).toBeUndefined();
+    await fireEvent.press(screen.getByText("Erneut laden"));
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows how far the rest has loaded and locks the selection meanwhile", async () => {
+    const onToggleEntry = jest.fn();
+    const picker = makePicker({ isConfirming: true, info: { ...makePicker().info, totalCount: 300 } });
+    await render(<PlaylistPickerModal picker={picker} format="audio" {...NOOP_HANDLERS} onToggleEntry={onToggleEntry} />);
+    expect(screen.getByText("Lädt Playlist: 2 von 300")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Video A"));
+    expect(onToggleEntry).not.toHaveBeenCalled();
   });
 
   it("shows no loading footer otherwise", async () => {

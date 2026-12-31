@@ -13,7 +13,8 @@ export function startHistoryRecording(): () => void {
   const recordedIds = new Set<string>();
 
   return downloader.subscribe((jobs: JobState[]) => {
-    const newlyDone = jobs.filter((job) => job.phase === "done" && !recordedIds.has(job.id));
+    // What ended in an earlier run was recorded back then, and may have been deleted since.
+    const newlyDone = jobs.filter((job) => job.phase === "done" && !job.isFromLastRun && !recordedIds.has(job.id));
     if (newlyDone.length === 0) return;
     for (const job of newlyDone) recordedIds.add(job.id);
     appendHistoryEntries(

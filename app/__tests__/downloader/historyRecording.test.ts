@@ -47,6 +47,13 @@ function makeJob(overrides: Partial<JobState> = {}): JobState {
   };
 }
 
+it("leaves out what already ended in an earlier run", () => {
+  mockDownloader = makeDownloader();
+  startHistoryRecording();
+  mockDownloader.push([makeJob({ phase: "done", isFromLastRun: true })]);
+  expect(appendHistoryEntries).not.toHaveBeenCalled();
+});
+
 beforeEach(() => {
   mockDownloader = makeDownloader();
 });

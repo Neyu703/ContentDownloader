@@ -33,7 +33,8 @@ class DownloadJob(
     val format: String,
     val quality: String,
     val groupId: String? = null,
-    val groupTitle: String? = null
+    val groupTitle: String? = null,
+    val createdAt: Long = System.currentTimeMillis()
 ) {
     @Volatile
     var phase: JobPhase = JobPhase.QUEUED
@@ -78,7 +79,19 @@ class DownloadJob(
     @Volatile
     var errorParams: Map<String, Any?>? = null
 
-    val createdAt: Long = System.currentTimeMillis()
+    /** Set once the file was saved without a tap: `folder` names the picked folder, null means the public Downloads. */
+    @Volatile
+    var savedTo: Map<String, Any?>? = null
+
+    /** Translation key of why saving without a tap failed. The file itself stays available. */
+    @Volatile
+    var saveError: String? = null
+
+    @Volatile
+    var saveErrorParams: Map<String, Any?>? = null
+
+    /** Taken over from an earlier run of the app, see [JobStore]. */
+    var isFromLastRun: Boolean = false
 
     @Volatile
     var startedAt: Long? = null
@@ -110,6 +123,10 @@ class DownloadJob(
         "ext" to ext,
         "error" to error,
         "errorParams" to errorParams,
+        "savedTo" to savedTo,
+        "saveError" to saveError,
+        "saveErrorParams" to saveErrorParams,
+        "isFromLastRun" to isFromLastRun,
         "createdAt" to createdAt.toDouble(),
         "startedAt" to startedAt?.toDouble(),
         "finishedAt" to finishedAt?.toDouble(),

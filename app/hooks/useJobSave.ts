@@ -3,9 +3,11 @@ import { Alert } from "react-native";
 import { useTranslation } from "react-i18next";
 
 /** Drives a finished job's save button: save state plus the "already saved — overwrite?" guard. */
-export function useJobSave(onSave: ((filenameOverride?: string) => Promise<void>) | undefined, customName: string | null) {
+export function useJobSave(onSave: ((filenameOverride?: string) => Promise<void>) | undefined, customName: string | null, isAlreadySaved: boolean) {
   const { t: translate } = useTranslation();
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [ownState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  // Saved without a tap, which can also happen after the card appeared.
+  const saveState = ownState === "idle" && isAlreadySaved ? "saved" : ownState;
 
   // Only ever called while the save button is mounted, which itself requires `onSave` — see the
   // `job.phase === "done" && onSave && (...)` guard around that button in JobCard.

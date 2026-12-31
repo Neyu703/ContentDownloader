@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { downloader } from "../downloader";
 import type { MediaFormat, PlaylistInfo, PreviewPatch } from "../downloader/types";
-import { generateGroupId, isAllPlaylistEntriesSelected } from "../lib/format";
+import { countUnloadedEntries, generateGroupId, isAllPlaylistEntriesSelected } from "../lib/format";
 
 /** State backing the playlist-selection picker; url is only needed to fetch further pages. */
 export interface PlaylistPickerState {
@@ -11,7 +11,13 @@ export interface PlaylistPickerState {
   /** Keyed by entry index, not entry.id — the same video (and thus the same id) can legitimately
    *  appear twice in one playlist (re-added), and an id-keyed Set would conflate the two. */
   selected: Set<number>;
+  /** Whether the entries that are not loaded yet are selected too. */
+  isRestSelected: boolean;
   isLoadingMore: boolean;
+  /** The last page failed to load; the picker offers to try again. */
+  hasLoadError: boolean;
+  /** Confirmed, but the selected rest still has to load before the downloads can start. */
+  isConfirming: boolean;
   /** Set once a page comes back empty — stops further paging even if totalCount is missing/never reached. */
   noMorePages: boolean;
 }
@@ -38,20 +44,30 @@ export function usePlaylistPicker(params: {
   const { format, quality, submit, setSubmitError, onUrlConsumed, translate } = params;
   const [playlistPicker, setPlaylistPicker] = useState<PlaylistPickerState | null>(null);
   const [isPlaylistLoading, setIsPlaylistLoading] = useState(false);
-  // Guards loadMorePlaylistEntries() re-entry synchronously — the isLoadingMore *state* flag can't,
-  // since two onEndReached calls can both read it before React commits the update from the first.
-  const isLoadingMoreRef = useRef(false);
+  // The picker as it is right now, for the loop that loads the rest across many renders.
+  const pickerRef = useRef<PlaylistPickerState | null>(null);
+  // The page on its way, shared by everyone who asks for more meanwhile: two onEndReached calls can come
+  // before React commits the isLoadingMore flag of the first.
+  const pendingPage = useRef<Promise<void> | null>(null);
+
+  function showPicker(next: PlaylistPickerState | null) {
+    pickerRef.current = next;
+    setPlaylistPicker(next);
+  }
 
   async function startPlaylistFetch(url: string) {
     setSubmitError(null);
     setIsPlaylistLoading(true);
     try {
       const info = await downloader.getPlaylistInfo(url, 1);
-      setPlaylistPicker({
+      showPicker({
         url,
         info,
         selected: new Set(info.entries.map((_, index) => index)),
+        isRestSelected: true,
         isLoadingMore: false,
+        hasLoadError: false,
+        isConfirming: false,
         noMorePages: info.entries.length === 0,
       });
     } catch (err) {
@@ -64,7 +80,7 @@ export function usePlaylistPicker(params: {
   // Applies `update` only while the picker is still open — it can fire after the user already
   // closed it (e.g. a slow loadMorePlaylistEntries() page arriving after Abbrechen).
   function updatePlaylistPicker(update: (current: PlaylistPickerState) => PlaylistPickerState) {
-    setPlaylistPicker((current) => (current ? update(current) : current));
+    if (pickerRef.current) showPicker(update(pickerRef.current));
   }
 
   function togglePlaylistEntry(index: number) {
@@ -78,30 +94,36 @@ export function usePlaylistPicker(params: {
 
   function togglePlaylistSelectAll() {
     updatePlaylistPicker((current) => {
-      const selected = isAllPlaylistEntriesSelected(current)
-        ? new Set<number>()
-        : new Set(current.info.entries.map((_, index) => index));
-      return { ...current, selected };
+      const isRestSelected = !isAllPlaylistEntriesSelected(current);
+      const selected = new Set(isRestSelected ? current.info.entries.map((_, index) => index) : []);
+      return { ...current, selected, isRestSelected };
     });
   }
 
-  async function loadMorePlaylistEntries() {
-    if (!playlistPicker || isLoadingMoreRef.current || playlistPicker.noMorePages) return;
-    const { url: playlistUrl, info } = playlistPicker;
+  function loadMorePlaylistEntries(): Promise<void> {
+    pendingPage.current ??= loadNextPage().finally(() => {
+      pendingPage.current = null;
+    });
+    return pendingPage.current;
+  }
+
+  async function loadNextPage() {
+    const picker = pickerRef.current;
+    if (!picker || picker.noMorePages) return;
+    const { url: playlistUrl, info } = picker;
     if (info.totalCount != null && info.entries.length >= info.totalCount) return;
 
-    isLoadingMoreRef.current = true;
-    updatePlaylistPicker((current) => ({ ...current, isLoadingMore: true }));
+    updatePlaylistPicker((current) => ({ ...current, isLoadingMore: true, hasLoadError: false }));
     try {
       const nextPage = await downloader.getPlaylistInfo(playlistUrl, info.entries.length + 1);
       updatePlaylistPicker((current) => {
-        // New entries arrive pre-selected, matching the initial page's default.
+        // Closed and opened again with another playlist while this page was on its way.
+        if (current.info !== info) return current;
         const selected = new Set(current.selected);
-        const firstNewIndex = current.info.entries.length;
-        nextPage.entries.forEach((_, offset) => selected.add(firstNewIndex + offset));
+        if (current.isRestSelected) nextPage.entries.forEach((_, offset) => selected.add(info.entries.length + offset));
         return {
           ...current,
-          info: { ...current.info, entries: [...current.info.entries, ...nextPage.entries] },
+          info: { ...info, entries: [...info.entries, ...nextPage.entries] },
           selected,
           isLoadingMore: false,
           // Guards against endlessly re-fetching empty pages if totalCount is ever missing or the
@@ -110,23 +132,35 @@ export function usePlaylistPicker(params: {
         };
       });
     } catch {
-      // Silently stop paging on error — the entries already loaded stay usable, and the user can
-      // still confirm with whatever loaded so far.
-      updatePlaylistPicker((current) => ({ ...current, isLoadingMore: false }));
-    } finally {
-      isLoadingMoreRef.current = false;
+      // What has loaded stays usable; the picker offers another try.
+      updatePlaylistPicker((current) =>
+        current.info === info ? { ...current, isLoadingMore: false, hasLoadError: true, isConfirming: false } : current
+      );
     }
   }
 
+  /** Loads page after page until nothing selected is missing; false if that failed or the picker was closed. */
+  async function loadSelectedRest(): Promise<boolean> {
+    const playlistUrl = pickerRef.current?.url;
+    while (pickerRef.current && pickerRef.current.isRestSelected && countUnloadedEntries(pickerRef.current) > 0) {
+      await loadMorePlaylistEntries();
+      if (!pickerRef.current?.isConfirming || pickerRef.current.url !== playlistUrl) return false;
+    }
+    return true;
+  }
+
   async function confirmPlaylistDownload() {
+    // Unlocks the buttons again through hasLoadError if a page fails.
+    updatePlaylistPicker((current) => ({ ...current, isConfirming: true, hasLoadError: false }));
+    if (!(await loadSelectedRest())) return;
     // Defensive only: onConfirm is wired from PlaylistPickerModal, which renders nothing (and thus
     // never calls onConfirm) while its `picker` prop — this same playlistPicker — is null.
     /* istanbul ignore next */
-    if (!playlistPicker) return;
-    const { info, selected } = playlistPicker;
+    if (!pickerRef.current) return;
+    const { info, selected } = pickerRef.current;
     const entries = info.entries.filter((_, index) => selected.has(index));
     const groupId = generateGroupId();
-    setPlaylistPicker(null);
+    showPicker(null);
     setSubmitError(null);
     onUrlConsumed();
 
@@ -151,6 +185,6 @@ export function usePlaylistPicker(params: {
     togglePlaylistSelectAll,
     loadMorePlaylistEntries,
     confirmPlaylistDownload,
-    closePlaylistPicker: () => setPlaylistPicker(null),
+    closePlaylistPicker: () => showPicker(null),
   };
 }

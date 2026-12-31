@@ -41,6 +41,13 @@ export interface NativeJob {
   /** A translation key (e.g. "errors.signInRequired"), not display text, once set. */
   error: string | null;
   errorParams: Record<string, unknown> | null;
+  /** Set once the file was saved without a tap; `folder` is null for the public Downloads folder. */
+  savedTo: { folder: string | null } | null;
+  /** Why saving it without a tap failed, as a translation key. */
+  saveError: string | null;
+  saveErrorParams: Record<string, unknown> | null;
+  /** Had already ended when the app was started. */
+  isFromLastRun: boolean;
   createdAt: number;
   startedAt: number | null;
   finishedAt: number | null;
@@ -78,6 +85,9 @@ declare class NativeYtdlp extends NativeModule<YtdlpEvents> {
   saveToDownloads(filePath: string, filename: string, mimeType: string): Promise<string>;
   /** Downloads a picture and saves it like saveToDownloads(), named `baseName` plus the matching extension. */
   saveThumbnail(imageUrl: string, baseName: string): Promise<string>;
+  /** Whether finished files are saved like saveToDownloads() without a tap. */
+  getAutoSave(): Promise<boolean>;
+  setAutoSave(isOn: boolean): Promise<void>;
   /** Opens the Storage Access Framework folder picker; returns the picked folder's display name, or null if cancelled. */
   pickDownloadsFolder(): Promise<string | null>;
   /** The currently picked folder's display name, or null when using the default public Downloads folder. */

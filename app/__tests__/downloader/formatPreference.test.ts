@@ -1,55 +1,48 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { loadFormatPreference, saveFormatPreference } from "../../downloader/formatPreference";
+import { DEFAULT_FORMAT_PREFERENCE, loadFormatPreference, saveFormatPreference } from "../../downloader/formatPreference";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock")
 );
 
-const STORAGE_KEY = "contentdownloader.formatPreference";
+const store = (value: unknown) => AsyncStorage.setItem("contentdownloader.formatPreference", JSON.stringify(value));
 
-afterEach(() => {
-  jest.clearAllMocks();
+beforeEach(async () => {
+  await AsyncStorage.clear();
 });
 
-describe("loadFormatPreference", () => {
-  it("returns null when nothing was ever saved", async () => {
-    await expect(loadFormatPreference()).resolves.toBeNull();
+describe("format preference", () => {
+  it("starts with MP3 320 and the best video quality", async () => {
+    await expect(loadFormatPreference()).resolves.toEqual({ format: "audio", qualities: { audio: "320", video: "best" } });
   });
 
-  it("returns the stored preference when it's valid", async () => {
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ format: "video", quality: "720" }));
-    await expect(loadFormatPreference()).resolves.toEqual({ format: "video", quality: "720" });
+  it("keeps a quality for each format", async () => {
+    const preference = { format: "video", qualities: { audio: "opus", video: "720" } } as const;
+    await saveFormatPreference(preference);
+    await expect(loadFormatPreference()).resolves.toEqual(preference);
   });
 
-  it("returns null for malformed JSON", async () => {
-    await AsyncStorage.setItem(STORAGE_KEY, "not json");
-    await expect(loadFormatPreference()).resolves.toBeNull();
+  it("takes over what versions up to 1.14.14 stored", async () => {
+    await store({ format: "video", quality: "720" });
+    await expect(loadFormatPreference()).resolves.toEqual({ format: "video", qualities: { audio: "320", video: "720" } });
   });
 
-  it("returns null when the stored JSON parses to a non-object", async () => {
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(42));
-    await expect(loadFormatPreference()).resolves.toBeNull();
+  it.each([
+    ["an unknown quality", { format: "audio", qualities: { audio: "720", video: "480" } }, { audio: "320", video: "480" }],
+    ["a quality of the wrong type", { format: "audio", quality: 3 }, { audio: "320", video: "best" }],
+    ["unusable qualities", { format: "audio", qualities: null }, { audio: "320", video: "best" }],
+  ])("replaces %s with the default", async (_description, stored, qualities) => {
+    await store(stored);
+    await expect(loadFormatPreference()).resolves.toEqual({ format: "audio", qualities });
   });
 
-  it("returns null when format is neither 'audio' nor 'video'", async () => {
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ format: "pdf", quality: "320" }));
-    await expect(loadFormatPreference()).resolves.toBeNull();
+  it.each([42, null, { format: "pdf", quality: "320" }])("falls back completely for %j", async (stored) => {
+    await store(stored);
+    await expect(loadFormatPreference()).resolves.toEqual(DEFAULT_FORMAT_PREFERENCE);
   });
 
-  it("returns null when quality isn't valid for the stored format", async () => {
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ format: "audio", quality: "720" }));
-    await expect(loadFormatPreference()).resolves.toBeNull();
-  });
-
-  it("returns null when quality is missing", async () => {
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ format: "audio" }));
-    await expect(loadFormatPreference()).resolves.toBeNull();
-  });
-});
-
-describe("saveFormatPreference", () => {
-  it("persists the preference under the expected key", async () => {
-    await saveFormatPreference({ format: "audio", quality: "192" });
-    await expect(loadFormatPreference()).resolves.toEqual({ format: "audio", quality: "192" });
+  it("falls back for something that is no JSON", async () => {
+    await AsyncStorage.setItem("contentdownloader.formatPreference", "not json");
+    await expect(loadFormatPreference()).resolves.toEqual(DEFAULT_FORMAT_PREFERENCE);
   });
 });

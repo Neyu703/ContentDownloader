@@ -24,7 +24,11 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 );
 
 let mockIsFocused = true;
-jest.mock("@react-navigation/native", () => ({ useIsFocused: () => mockIsFocused }));
+const mockNavigate = jest.fn();
+jest.mock("@react-navigation/native", () => ({
+  useIsFocused: () => mockIsFocused,
+  useNavigation: () => ({ navigate: mockNavigate }),
+}));
 
 // The tests run without a DOM; this is the little of it that pasting and dropping need.
 const listeners = new Map<string, (event: unknown) => void>();
@@ -108,10 +112,10 @@ function makeJob(overrides: Partial<JobState> = {}): JobState {
 const URL_PLACEHOLDER = "Link hier einfügen";
 
 /** Sets what expo-share-intent's hook reports for the next render; defaults to "nothing shared". */
-function mockShareIntent(webUrl: string | null = null) {
+function mockShareIntent(webUrl: string | null = null, title?: string) {
   const resetShareIntent = jest.fn();
   (useShareIntent as jest.Mock).mockReturnValue({
-    shareIntent: { text: webUrl, webUrl, files: null, type: webUrl ? "weburl" : null },
+    shareIntent: { text: webUrl, webUrl, files: null, type: webUrl ? "weburl" : null, meta: title ? { title } : null },
     resetShareIntent,
   });
   return resetShareIntent;
@@ -184,7 +188,7 @@ describe("format/quality selection", () => {
     await fireEvent.press(screen.getByText("Video (MP4)"));
     await waitFor(async () => {
       const stored = await AsyncStorage.getItem("contentdownloader.formatPreference");
-      expect(stored && JSON.parse(stored)).toEqual({ format: "video", quality: "best" });
+      expect(stored && JSON.parse(stored)).toEqual({ format: "video", qualities: { audio: "320", video: "best" } });
     });
   });
 
@@ -194,7 +198,7 @@ describe("format/quality selection", () => {
     await fireEvent.press(screen.getByText("MP3 192 kbps · Gut"));
     await waitFor(async () => {
       const stored = await AsyncStorage.getItem("contentdownloader.formatPreference");
-      expect(stored && JSON.parse(stored)).toEqual({ format: "audio", quality: "192" });
+      expect(stored && JSON.parse(stored)).toEqual({ format: "audio", qualities: { audio: "192", video: "best" } });
     });
   });
 });
@@ -797,7 +801,91 @@ describe("playlist picker interactions", () => {
     expect(getPlaylistInfo).toHaveBeenCalledTimes(2);
   });
 
-  it("silently stops paging and keeps already-loaded entries when loading more fails", async () => {
+  describe("with more entries than have loaded", () => {
+    const entry = (id: string, title: string) => ({ id, url: `https://youtube.com/watch?v=${id}`, title, thumbnail: null, duration: 30 });
+    const page = (entries: PlaylistInfo["entries"], totalCount = 4) => makePlaylistInfo({ entries, totalCount });
+    const firstPage = () => page([entry("e1", "Video 1"), entry("e2", "Video 2")]);
+    const enqueuedIds = () => mockDownloader.enqueue.mock.calls.map(([request]: [{ url: string }]) => request.url.split("=")[1]);
+
+    it("loads the rest before it starts all of them", async () => {
+      const getPlaylistInfo = jest
+        .fn()
+        .mockResolvedValueOnce(firstPage())
+        .mockResolvedValueOnce(page([entry("e3", "Video 3")]))
+        .mockResolvedValueOnce(page([entry("e4", "Video 4")]));
+      await openPicker(getPlaylistInfo);
+      await fireEvent.press(screen.getByText("4 Audios herunterladen"));
+      await waitFor(() => expect(enqueuedIds()).toEqual(["e1", "e2", "e3", "e4"]));
+      expect(getPlaylistInfo.mock.calls.map(([, start]) => start)).toEqual([1, 3, 4]);
+    });
+
+    it("leaves the rest out once everything was deselected", async () => {
+      const getPlaylistInfo = jest.fn().mockResolvedValueOnce(firstPage()).mockResolvedValueOnce(page([entry("e3", "Video 3")]));
+      await openPicker(getPlaylistInfo);
+      await fireEvent.press(screen.getByText("Alle abwählen"));
+      await fireEvent(screen.getByTestId("playlist-entry-list"), "endReached");
+      await screen.findByText("Video 3");
+      await fireEvent.press(screen.getByText("Video 2"));
+      await fireEvent.press(screen.getByText("1 Audio herunterladen"));
+      await waitFor(() => expect(enqueuedIds()).toEqual(["e2"]));
+      expect(getPlaylistInfo).toHaveBeenCalledTimes(2);
+    });
+
+    it("starts nothing if a page fails, and goes on after another try", async () => {
+      const getPlaylistInfo = jest
+        .fn()
+        .mockResolvedValueOnce(firstPage())
+        .mockRejectedValueOnce(new Error("boom"))
+        .mockResolvedValueOnce(page([entry("e3", "Video 3"), entry("e4", "Video 4")]));
+      await openPicker(getPlaylistInfo);
+      await fireEvent.press(screen.getByText("4 Audios herunterladen"));
+      await screen.findByText("Der Rest der Playlist lädt gerade nicht.");
+      expect(mockDownloader.enqueue).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByText("Erneut laden"));
+      await screen.findByText("Video 4");
+      await fireEvent.press(screen.getByText("4 Audios herunterladen"));
+      await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledTimes(4));
+    });
+
+    it("drops a run whose picker was closed for another playlist", async () => {
+      let resolveOld!: (info: PlaylistInfo) => void;
+      const getPlaylistInfo = jest
+        .fn()
+        .mockResolvedValueOnce(firstPage())
+        .mockReturnValueOnce(new Promise<PlaylistInfo>((resolve) => (resolveOld = resolve)))
+        .mockResolvedValueOnce(page([entry("n1", "Neu 1")], 2))
+        .mockResolvedValueOnce(page([entry("n2", "Neu 2")], 2));
+      await openPicker(getPlaylistInfo);
+      await fireEvent.press(screen.getByText("4 Audios herunterladen"));
+      await waitFor(() => expect(getPlaylistInfo).toHaveBeenCalledTimes(2));
+      await fireEvent.press(screen.getByLabelText("Schließen"));
+      await fireEvent.changeText(screen.getByPlaceholderText(URL_PLACEHOLDER), "https://youtube.com/playlist?list=PL2");
+      await fireEvent.press(screen.getByText("Herunterladen"));
+      await screen.findByText("Neu 1");
+      await fireEvent.press(screen.getByText("2 Audios herunterladen"));
+      await act(async () => resolveOld(page([entry("e3", "Video 3")])));
+      await waitFor(() => expect(enqueuedIds()).toEqual(["n1", "n2"]));
+    });
+
+    it("forgets a failure that arrives for a playlist closed meanwhile", async () => {
+      let rejectOld!: (error: Error) => void;
+      const getPlaylistInfo = jest
+        .fn()
+        .mockResolvedValueOnce(firstPage())
+        .mockReturnValueOnce(new Promise<PlaylistInfo>((_resolve, reject) => (rejectOld = reject)))
+        .mockResolvedValueOnce(page([entry("n1", "Neu 1")], 1));
+      await openPicker(getPlaylistInfo);
+      await fireEvent(screen.getByTestId("playlist-entry-list"), "endReached");
+      await waitFor(() => expect(getPlaylistInfo).toHaveBeenCalledTimes(2));
+      await fireEvent.press(screen.getByLabelText("Schließen"));
+      await fireEvent.press(screen.getByText("Herunterladen"));
+      await screen.findByText("Neu 1");
+      await act(async () => rejectOld(new Error("boom")));
+      expect(screen.queryByText("Der Rest der Playlist lädt gerade nicht.")).toBeNull();
+    });
+  });
+
+  it("keeps already-loaded entries when loading more fails", async () => {
     const getPlaylistInfo = jest
       .fn()
       .mockResolvedValueOnce(makePlaylistInfo({ totalCount: null }))
@@ -1447,6 +1535,44 @@ describe("share-intent prefill", () => {
     expect(screen.getByPlaceholderText(URL_PLACEHOLDER).props.value).toBe(sharedUrl);
     expect(mockDownloader.enqueue).not.toHaveBeenCalled();
     expect(mockDownloader.getPlaylistInfo).not.toHaveBeenCalled();
+  });
+});
+
+describe("sheet after sharing a link", () => {
+  it("shows the title and starts with the chosen format in its own quality", async () => {
+    await AsyncStorage.setItem(
+      "contentdownloader.formatPreference",
+      JSON.stringify({ format: "audio", qualities: { audio: "192", video: "720" } })
+    );
+    mockShareIntent("https://youtu.be/shared", "Ein Lied");
+    await render(<HomeScreen />);
+    expect(await screen.findByText("Ein Lied")).toBeTruthy();
+    expect(mockNavigate).toHaveBeenCalledWith("Home");
+    await screen.findByText("Audio: MP3 192 kbps · Gut");
+    await fireEvent.press(screen.getByText("Video: 720p"));
+    await waitFor(() =>
+      expect(mockDownloader.enqueue).toHaveBeenCalledWith(
+        expect.objectContaining({ url: "https://youtu.be/shared", format: "video", quality: "720" })
+      )
+    );
+    expect(screen.getByPlaceholderText(URL_PLACEHOLDER).props.value).toBe("");
+  });
+
+  it("leaves the link in the field when it is closed", async () => {
+    mockShareIntent("https://youtu.be/shared");
+    await render(<HomeScreen />);
+    await screen.findByText("Herunterladen als");
+    await fireEvent.press(screen.getByLabelText("Schließen"));
+    await waitFor(() => expect(screen.queryByText("Herunterladen als")).toBeNull());
+    expect(screen.getByPlaceholderText(URL_PLACEHOLDER).props.value).toBe("https://youtu.be/shared");
+    expect(mockDownloader.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("stays away for a link no platform knows", async () => {
+    mockShareIntent("https://example.com/unsupported");
+    await render(<HomeScreen />);
+    await screen.findByText("Nicht unterstützte Plattform");
+    expect(screen.queryByText("Herunterladen als")).toBeNull();
   });
 });
 
