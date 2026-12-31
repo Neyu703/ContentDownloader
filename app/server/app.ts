@@ -10,6 +10,8 @@ import { AUDIO_QUALITIES, DOWNLOADS_DIR, VIDEO_QUALITIES } from "./environment.j
 import { createJob, finishJob, getJob, removeJob, updateJob } from "./jobStore.js";
 import { detectPlatform } from "./platforms/registry.js";
 import { isHttpOrHttps } from "./utils.js";
+import { getWifiStatus, isWifiAccessAvailable, setWifiAccess } from "./wifi/access.js";
+import { isPaired, pairDevice, removeDevice } from "./wifi/devices.js";
 import { isPlaylistCapable, type MediaFormat, type Platform } from "./platforms/Platform.js";
 
 fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
@@ -17,6 +19,7 @@ fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
 const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 // The hosted web app on GitHub Pages; compared as a whole string.
 const PAGES_ORIGIN = "https://neyu703.github.io";
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const DOWNLOAD_ID_PATTERN = /^[0-9a-f-]{36}$/i;
 // Every request body is a handful of short fields or a cookies.txt export (at most tens of KB) —
 // a generous but bounded limit blocks abuse without risking a legitimate request.
@@ -40,6 +43,9 @@ const MIME_TYPES: Record<string, string> = {
   ".woff2": "font/woff2",
   ".txt": "text/plain; charset=utf-8",
 };
+
+/** Where a request comes in: on this computer itself, or from the home network (see wifi/access.ts). */
+type Listener = "local" | "wifi";
 
 class PayloadTooLargeError extends Error {}
 
@@ -124,10 +130,27 @@ function respondWithPlatformError(res: ServerResponse, platform: Platform, err: 
   sendJson(res, 502, { errorKey: key, errorParams: params });
 }
 
+/**
+ * Whether the page was opened under an address of this very server. A foreign site can point its own name at a
+ * computer in the home network, and its pages would then pass for ours; only the Host header gives them away.
+ */
+function hasOwnHost(req: IncomingMessage, listensTo: Listener): boolean {
+  const { hostname } = new URL(`http://${req.headers.host}`);
+  if (listensTo === "wifi") return hostname === req.socket.localAddress;
+  // Behind HOST there may be a proxy or a name of the user's own.
+  return Boolean(process.env.HOST) || LOCAL_HOSTS.has(hostname);
+}
+
 /** Mirrors the old `cors()` middleware: reflects a localhost or the Pages Origin, 500s for anything else, passes through with none. */
-function applyCors(req: IncomingMessage, res: ServerResponse): boolean {
-  const origin = req.headers.origin;
+function applyCors(req: IncomingMessage, res: ServerResponse, listensTo: Listener): boolean {
+  const { origin } = req.headers;
   if (!origin) return true;
+  // The page served from here; nothing else has any business in the home network's access.
+  if (listensTo === "wifi" && origin === `http://${req.headers.host}`) return true;
+  if (listensTo === "wifi") {
+    sendJson(res, 403, { errorKey: "errors.corsRejected" });
+    return false;
+  }
   if (LOCAL_ORIGIN.test(origin) || origin === PAGES_ORIGIN) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     return true;
@@ -148,8 +171,40 @@ function handlePreflight(req: IncomingMessage, res: ServerResponse): void {
   res.end();
 }
 
-async function handlePing(res: ServerResponse): Promise<void> {
-  sendJson(res, 200, { ok: true, service: "content-downloader-server" });
+/** `access` tells the page whether it may use the server, and whether it may manage it. */
+async function handlePing(req: IncomingMessage, res: ServerResponse, listensTo: Listener): Promise<void> {
+  const local = isWifiAccessAvailable() ? "local" : "unmanaged";
+  const access = listensTo === "local" ? local : isPaired(req) ? "paired" : "pairingRequired";
+  sendJson(res, 200, { ok: true, service: "content-downloader-server", access });
+}
+
+async function handlePair(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  await withJsonBody(req, res, (body) => {
+    const result = pairDevice(String(body?.code ?? ""), req.headers["user-agent"]);
+    if ("errorKey" in result) {
+      sendJson(res, result.errorKey === "errors.tooManyCodes" ? 429 : 403, result);
+      return;
+    }
+    res.setHeader("Set-Cookie", result.cookie);
+    sendJson(res, 200, { ok: true });
+  });
+}
+
+async function handleGetWifi(res: ServerResponse): Promise<void> {
+  if (isWifiAccessAvailable()) sendJson(res, 200, await getWifiStatus());
+  else sendJson(res, 404, { errorKey: "errors.notFound" });
+}
+
+async function handlePostWifi(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  await withJsonBody(req, res, async (body) => {
+    await setWifiAccess(body?.isOn === true);
+    await handleGetWifi(res);
+  });
+}
+
+async function handleDeleteDevice(res: ServerResponse, id: string): Promise<void> {
+  removeDevice(id);
+  await handleGetWifi(res);
 }
 
 async function handleInfo(res: ServerResponse, query: URLSearchParams): Promise<void> {
@@ -396,9 +451,36 @@ function needsKey(pathname: string): boolean {
   return pathname.startsWith("/api/") && pathname !== "/api/ping" && !pathname.startsWith("/api/download/");
 }
 
-export const app = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+/** Writes the refusal and returns false unless the request may go on. */
+function isAllowed(req: IncomingMessage, res: ServerResponse, pathname: string, listensTo: Listener): boolean {
+  if (listensTo === "local") {
+    if (!needsKey(pathname) || hasValidKey(req)) return true;
+    sendJson(res, 401, { errorKey: "errors.serverKeyRequired" });
+    return false;
+  }
+  // The page itself holds nothing secret and has to load before a code can be entered in it.
+  if (!pathname.startsWith("/api/") || pathname === "/api/ping" || pathname === "/api/pair") return true;
+  if (!isPaired(req)) {
+    sendJson(res, 401, { errorKey: "errors.pairingRequired" });
+    return false;
+  }
+  if (!isManagement(req.method, pathname)) return true;
+  sendJson(res, 403, { errorKey: "errors.localOnly" });
+  return false;
+}
+
+/** What only this computer may do: open the access to others and change the stored login. */
+function isManagement(method: string | undefined, pathname: string): boolean {
+  return pathname.startsWith("/api/wifi") || (pathname === "/api/cookies" && method !== "GET");
+}
+
+const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
   try {
-    if (!applyCors(req, res)) return;
+    if (!hasOwnHost(req, listensTo)) {
+      sendJson(res, 403, { errorKey: "errors.corsRejected" });
+      return;
+    }
+    if (!applyCors(req, res, listensTo)) return;
     if (req.method === "OPTIONS") {
       handlePreflight(req, res);
       return;
@@ -409,12 +491,12 @@ export const app = async (req: IncomingMessage, res: ServerResponse): Promise<vo
     const { pathname, searchParams } = new URL(req.url!, "http://internal");
     const method = req.method!;
 
-    if (needsKey(pathname) && !hasValidKey(req)) {
-      sendJson(res, 401, { errorKey: "errors.serverKeyRequired" });
-      return;
-    }
+    if (!isAllowed(req, res, pathname, listensTo)) return;
 
-    if (method === "GET" && pathname === "/api/ping") return await handlePing(res);
+    if (method === "GET" && pathname === "/api/ping") return await handlePing(req, res, listensTo);
+    if (method === "POST" && pathname === "/api/pair") return await handlePair(req, res);
+    if (method === "GET" && pathname === "/api/wifi") return await handleGetWifi(res);
+    if (method === "POST" && pathname === "/api/wifi") return await handlePostWifi(req, res);
     if (method === "GET" && pathname === "/api/info") return await handleInfo(res, searchParams);
     if (method === "GET" && pathname === "/api/thumbnail") return await handleThumbnail(res, searchParams);
     if (method === "GET" && pathname === "/api/playlist-info") return await handlePlaylistInfo(res, searchParams);
@@ -428,6 +510,9 @@ export const app = async (req: IncomingMessage, res: ServerResponse): Promise<vo
 
     const deleteJobMatch = method === "DELETE" ? pathname.match(/^\/api\/job\/([^/]+)$/) : null;
     if (deleteJobMatch) return await handleDeleteJob(res, decodeURIComponent(deleteJobMatch[1]));
+
+    const deviceMatch = method === "DELETE" ? pathname.match(/^\/api\/wifi\/devices\/([^/]+)$/) : null;
+    if (deviceMatch) return await handleDeleteDevice(res, decodeURIComponent(deviceMatch[1]));
 
     const downloadMatch =
       method === "GET" || method === "HEAD" ? pathname.match(/^\/api\/download\/([^/]+)$/) : null;
@@ -446,5 +531,11 @@ export const app = async (req: IncomingMessage, res: ServerResponse): Promise<vo
     else res.end();
   }
 };
+
+/** For requests from this computer. */
+export const app = createApp("local");
+
+/** For requests from the home network: everything but the page itself needs a paired device. */
+export const wifiApp = createApp("wifi");
 
 export default app;

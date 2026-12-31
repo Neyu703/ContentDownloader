@@ -12,6 +12,7 @@ import { JobList } from "../components/JobList";
 import type { JobRowActions } from "../components/JobRow";
 import { Notice } from "../components/Notice";
 import { PlaylistPickerModal } from "../components/PlaylistPickerModal";
+import { PairingSheet } from "../components/PairingSheet";
 import { PlaylistQuestion } from "../components/PlaylistQuestion";
 import { ShareSheet, type SharedLink } from "../components/ShareSheet";
 import { UpdateNotice } from "../components/UpdateNotice";
@@ -142,6 +143,7 @@ export function HomeScreen() {
         onChoose={handleShareChoice}
         onClose={() => setSharedLink(null)}
       />
+      {downloader.pairDevice && <PairingSheet />}
       <PlaylistQuestion
         isOpen={form.ambiguousLink !== null}
         videoTitle={form.preview ? displayTitle(form.preview.info.title) : null}

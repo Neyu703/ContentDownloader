@@ -113,11 +113,29 @@ Browser limits:
 - **Chrome and Edge** (142 or newer) ask once whether the site may access apps on your device ([Local Network Access](https://developer.chrome.com/blog/local-network-access)). Allow it; if you blocked it, change it in the site settings.
 - **Firefox** asks for the same permission ([enabled for all users since Firefox 153](https://www.mozilla.org/en-US/firefox/153.0/releasenotes/)).
 - **Safari** treats `http://localhost` as mixed content and blocks it ([WebKit bug 171934](https://bugs.webkit.org/show_bug.cgi?id=171934)).
-- A phone cannot use it this way, because `localhost` is the phone itself. On Android, use the APK.
+- A phone cannot use it this way, because `localhost` is the phone itself. On Android, use the APK; for other devices see [below](#use-it-on-your-phone-or-tablet-home-network).
+
+## Use it on your phone or tablet (home network)
+
+By default only the computer itself reaches the server. To open Reaper on other devices at home:
+
+1. Export the web app once, so that the server can hand it out: `pnpm build:web`. Repeat this after an update.
+2. Start the server with `pnpm dev:server` and open <http://localhost:3001> on the computer.
+3. Switch on **Settings → Access on your Wi-Fi → Allow other devices** and scan the QR code with the phone. Or open the shown address and type the code. The server prints both in its terminal too.
+
+How the access is protected:
+
+- It is off until you switch it on, and it only listens on addresses of private networks. Reaper changes neither firewall nor router, so nothing is reachable from the internet.
+- Without the code a device gets the empty page and nothing else: no lookups, no downloads, no finished files. Each code works once, and five wrong ones block further tries for a minute.
+- A connected device gets a token of its own, which is stored for 180 days as a cookie. You can remove every device under **Connected devices**, which shuts it out at once.
+- Connected devices can download, but they can neither read, replace nor delete the stored cookies, nor let in other devices.
+- **The connection is not encrypted.** Someone who can read the traffic in your Wi-Fi can also read what is downloaded and copy a device's token. So only use it in a network you trust.
+
+If the page doesn't load on the phone, the computer's firewall is usually blocking the port. Allow Node.js for private networks there.
 
 ## Protect the server
 
-By default the server is open to everything that can reach its port, including other devices in your network. Start it with a key to change that:
+`SERVER_KEY` makes other programs and pages on the computer need a key as well:
 
 ```powershell
 $env:SERVER_KEY = "a-long-random-key"; pnpm dev:server   # PowerShell
@@ -127,7 +145,9 @@ $env:SERVER_KEY = "a-long-random-key"; pnpm dev:server   # PowerShell
 SERVER_KEY=a-long-random-key pnpm dev:server            # bash; `docker compose` passes it through too
 ```
 
-Then enter the same key in the web app under **Settings → Server key**; it is stored in that browser only and is not part of any build. Every API request needs it, except `/api/ping` and the download links: a browser opens those itself and can't add a header, and their random id is only handed out to requests that had the key. The key travels unencrypted over `http`, so it keeps others in your network out of the server but doesn't protect against someone who reads your traffic.
+Then enter the same key in the web app under **Settings → Server key**; it is stored in that browser only and is not part of any build. Every API request needs it, except `/api/ping` and the download links: a browser opens those itself and can't add a header, and their random id is only handed out to requests that had the key.
+
+With `HOST` (for example `HOST=0.0.0.0` in a container) the server listens on that address for everyone who reaches it. Set `SERVER_KEY` then; the access described above is not available in this case.
 
 ## Production build ("web")
 

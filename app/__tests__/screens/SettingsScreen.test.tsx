@@ -33,6 +33,8 @@ let mockDownloader: {
   clearCookies?: jest.Mock;
   getServerKey?: jest.Mock;
   setServerKey?: jest.Mock;
+  getServerAccess?: jest.Mock;
+  getWifiStatus?: jest.Mock;
 };
 jest.mock("../../downloader", () => ({
   get downloader() {
@@ -325,6 +327,23 @@ describe("SettingsScreen on Android", () => {
 });
 
 describe("SettingsScreen server key", () => {
+  it("opens the access for the home network on the computer itself", async () => {
+    mockDownloader = makeDownloader({ getServerAccess: jest.fn().mockResolvedValue("local"), getWifiStatus: jest.fn(() => new Promise(() => {})) });
+    await render(<SettingsScreen />);
+    await fireEvent.press(await screen.findByLabelText("Zugriff im WLAN"));
+    expect(mockDownloader.getWifiStatus).toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText("Schließen"));
+    await waitFor(() => expect(screen.queryByText("Andere Geräte zulassen")).toBeNull());
+  });
+
+  it("leaves managing the server out on another device", async () => {
+    mockDownloader = makeDownloader({ getServerAccess: jest.fn().mockResolvedValue("paired"), setServerKey: jest.fn() });
+    await render(<SettingsScreen />);
+    await waitFor(() => expect(screen.queryByText("YouTube-Cookies")).toBeNull());
+    expect(screen.queryByText("Server-Schlüssel")).toBeNull();
+    expect(screen.queryByText("Zugriff im WLAN")).toBeNull();
+  });
+
   it("is offered only where the downloader takes a key, and opens its dialog", async () => {
     mockDownloader = { ...makeDownloader(), getServerKey: jest.fn().mockResolvedValue(""), setServerKey: jest.fn() };
     await render(

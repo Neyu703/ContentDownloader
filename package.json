@@ -5,6 +5,7 @@
   "scripts": {
     "dev:app": "pnpm --filter app web",
     "dev:server": "pnpm --filter app run server:dev",
+    "build:web": "pnpm --filter app export:web",
     "build:server": "pnpm --filter app run server:build",
     "control": "node control-panel.js"
   }

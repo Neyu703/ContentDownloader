@@ -27,10 +27,12 @@ services:
       sh -c "pnpm --filter app run server:dev &
              exec pnpm --filter app web --port 8082 --host lan"
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
       - "8082:8082"
     environment:
       - PORT=3001
+      # Inside the container "localhost" would shut out the host; the port above is only open on this computer.
+      - HOST=0.0.0.0
       # Passed through from the host when set, see "Protect the server" in the README.
       - SERVER_KEY
       - EXPO_NO_TELEMETRY=1

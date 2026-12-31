@@ -67,7 +67,7 @@ describe("GET /api/ping", () => {
   it("reports ok with the service name", async () => {
     const res = await request(app).get("/api/ping");
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ ok: true, service: "content-downloader-server" });
+    expect(res.body).toEqual({ ok: true, service: "content-downloader-server", access: "unmanaged" });
   });
 });
 
