@@ -1,5 +1,6 @@
+import { gradientDefinitions } from "./gradients/definitions";
 import type { BackgroundDefinition } from "./types";
 
-// Android has no WebGPU — the background feature is structurally absent here. Nothing in this
-// file imports AeroShards.tsx or vgpu, so neither ever reaches the native bundle.
-export const backgroundRegistry: BackgroundDefinition[] = [];
+// Android has no WebGPU, and shaders would drain the battery: only the still gradients are offered
+// here. Nothing in this file imports the animated ones, so they never reach the native bundle.
+export const backgroundRegistry: BackgroundDefinition[] = gradientDefinitions;

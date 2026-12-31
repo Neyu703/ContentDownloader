@@ -1,7 +1,7 @@
 import { createBottomTabNavigator, type BottomTabBarButtonProps } from "@react-navigation/bottom-tabs";
 import { PlatformPressable } from "@react-navigation/elements";
 import { useTranslation } from "react-i18next";
-import { Text } from "react-native";
+import { Icon, type IconName } from "../components/Icon";
 import { HistoryScreen } from "../screens/HistoryScreen";
 import { HomeScreen } from "../screens/HomeScreen";
 import { SettingsScreen } from "../screens/SettingsScreen";
@@ -14,13 +14,15 @@ const Tab = createBottomTabNavigator<RootTabParamList>();
 
 // react-navigation's stock tab item fits a 28px icon box plus a 10px-tall label slot into its 49px
 // bar — on web the label's "normal" line height (~14px) overflows that slot and gets clipped at
-// phone width. Shrinking the icon box to 24 (emoji scaled to match) gives the label room to fit.
+// phone width. Shrinking the icon box to 24 (icon scaled to match) gives the label room to fit.
 const TAB_ICON_BOX_HEIGHT = 24;
-const TAB_ICON_FONT_SIZE = 20;
+const TAB_ICON_SIZE = 24;
 
-/** Renders a tab-bar icon as emoji text, colored like react-navigation's built-in icons. */
-function TabBarIcon({ symbol, color }: { symbol: string; color: string }) {
-  return <Text style={{ color, fontSize: TAB_ICON_FONT_SIZE, lineHeight: TAB_ICON_BOX_HEIGHT }}>{symbol}</Text>;
+/** Filled for the open tab, outlined for the others, so the state shows without colour too. */
+function tabIcon(name: "home" | "time" | "settings") {
+  return ({ focused, color }: { focused: boolean; color: string }) => (
+    <Icon name={focused ? name : (`${name}-outline` satisfies IconName)} size={TAB_ICON_SIZE} color={color} />
+  );
 }
 
 /** The app's bottom navigator: the download screen, the download history, and Settings. */
@@ -59,7 +61,7 @@ export function RootTabs() {
         component={HomeScreen}
         options={{
           title: translate("navigation.home"),
-          tabBarIcon: ({ color }) => <TabBarIcon symbol="🏠" color={color} />,
+          tabBarIcon: tabIcon("home"),
         }}
       />
       <Tab.Screen
@@ -67,7 +69,7 @@ export function RootTabs() {
         component={HistoryScreen}
         options={{
           title: translate("navigation.history"),
-          tabBarIcon: ({ color }) => <TabBarIcon symbol="🕓" color={color} />,
+          tabBarIcon: tabIcon("time"),
         }}
       />
       <Tab.Screen
@@ -75,7 +77,7 @@ export function RootTabs() {
         component={SettingsScreen}
         options={{
           title: translate("navigation.settings"),
-          tabBarIcon: ({ color }) => <TabBarIcon symbol="⚙️" color={color} />,
+          tabBarIcon: tabIcon("settings"),
         }}
       />
     </Tab.Navigator>

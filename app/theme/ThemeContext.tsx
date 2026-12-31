@@ -1,12 +1,17 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useColorScheme, type ColorSchemeName } from "react-native";
-import { darkColors, lightColors, type ThemeColors } from "./colors";
-import { loadThemeSetting, saveThemeSetting, type ThemeSetting } from "./themePreference";
+import { darkColors, type ThemeColors } from "./colors";
+import { DEFAULT_PALETTE_ID, findPalette, paletteColors, type Palette } from "./palettes";
+import { loadPaletteId, loadThemeSetting, savePaletteId, saveThemeSetting, type ThemeSetting } from "./themePreference";
 
 interface ThemeContextValue {
   colors: ThemeColors;
+  /** What "system" currently resolves to. A dark-only palette stays dark even when this is "light". */
+  scheme: "light" | "dark";
   themeSetting: ThemeSetting;
   setThemeSetting: (setting: ThemeSetting) => void;
+  palette: Palette;
+  setPaletteId: (id: string) => void;
 }
 
 // Default (used by any component rendered outside a ThemeProvider, e.g. an isolated component
@@ -14,37 +19,51 @@ interface ThemeContextValue {
 // replaces this with the real system-scheme-aware, persisted value for the actual app.
 const defaultThemeContextValue: ThemeContextValue = {
   colors: darkColors,
+  scheme: "dark",
   themeSetting: "system",
   setThemeSetting: () => {},
+  palette: findPalette(DEFAULT_PALETTE_ID),
+  setPaletteId: () => {},
 };
 
 const ThemeContext = createContext<ThemeContextValue>(defaultThemeContextValue);
 
 /**
- * Resolves a saved setting ("system" | "light" | "dark") into the concrete palette to render.
  * Anything other than exactly "light" (including "dark", "unspecified", or an unknown system
- * scheme) falls back to the dark palette, matching the app's original always-dark default.
+ * scheme) is dark, matching the app's original always-dark default.
  */
-function resolveColors(themeSetting: ThemeSetting, systemScheme: ColorSchemeName): ThemeColors {
-  const scheme = themeSetting === "system" ? systemScheme : themeSetting;
-  return scheme === "light" ? lightColors : darkColors;
+function resolveScheme(themeSetting: ThemeSetting, systemScheme: ColorSchemeName): "light" | "dark" {
+  return (themeSetting === "system" ? systemScheme : themeSetting) === "light" ? "light" : "dark";
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const systemScheme = useColorScheme();
   const [themeSetting, setThemeSettingState] = useState<ThemeSetting>("system");
+  const [paletteId, setPaletteIdState] = useState(DEFAULT_PALETTE_ID);
 
   useEffect(() => {
     loadThemeSetting().then(setThemeSettingState);
+    loadPaletteId().then(setPaletteIdState);
   }, []);
 
-  function setThemeSetting(next: ThemeSetting): void {
-    setThemeSettingState(next);
-    saveThemeSetting(next);
-  }
-
-  const colors = resolveColors(themeSetting, systemScheme);
-  const value = useMemo(() => ({ colors, themeSetting, setThemeSetting }), [colors, themeSetting]);
+  const scheme = resolveScheme(themeSetting, systemScheme);
+  const value = useMemo(() => {
+    const palette = findPalette(paletteId);
+    return {
+      colors: paletteColors(palette, scheme),
+      scheme,
+      themeSetting,
+      setThemeSetting: (next: ThemeSetting) => {
+        setThemeSettingState(next);
+        saveThemeSetting(next);
+      },
+      palette,
+      setPaletteId: (next: string) => {
+        setPaletteIdState(next);
+        savePaletteId(next);
+      },
+    };
+  }, [paletteId, scheme, themeSetting]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

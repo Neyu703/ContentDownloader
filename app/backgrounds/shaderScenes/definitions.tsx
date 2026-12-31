@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { useStyles } from "../../styles/useStyles";
+import { scenePreview } from "../scenePreview";
 import { SliderControl } from "../SliderControl";
 import type { BackgroundDefinition } from "../types";
 
@@ -29,6 +30,7 @@ function ShaderSceneParamsPanel({
       <Text style={styles.label}>{translate("background.speedLabel")}</Text>
       <SliderControl
         testID="background-speed-slider"
+        label={translate("background.speedLabel")}
         value={params.speed}
         min={0}
         max={2}
@@ -48,20 +50,30 @@ function DailyBackground({ params }: { params: ShaderSceneParams }) {
   return <ShaderBackground scene={id} speed={params.speed} />;
 }
 
+/** Shows today's scene. */
+function DailyPreview() {
+  const [Preview] = useState(() => scenePreview(sceneOfDay(new Date()).id));
+  return <Preview />;
+}
+
 function define(
   id: string,
   labelKey: string,
   component: BackgroundDefinition<ShaderSceneParams>["component"],
+  Preview: BackgroundDefinition["Preview"],
 ): BackgroundDefinition<ShaderSceneParams> {
-  return { id, labelKey, component, ParamsPanel: ShaderSceneParamsPanel, defaultParams: DEFAULT_PARAMS };
+  return { id, labelKey, component, Preview, ParamsPanel: ShaderSceneParamsPanel, defaultParams: DEFAULT_PARAMS };
 }
 
 /** The shared library's own scenes, preceded by the one that changes every day. */
 export const shaderSceneDefinitions: BackgroundDefinition<ShaderSceneParams>[] = [
-  define("daily", "background.dailyName", DailyBackground),
+  define("daily", "background.dailyName", DailyBackground, DailyPreview),
   ...SCENES.map((scene) =>
-    define(scene.id, `background.scene.${scene.id}`, ({ params }) => (
-      <ShaderBackground scene={scene.id} speed={params.speed} />
-    )),
+    define(
+      scene.id,
+      `background.scene.${scene.id}`,
+      ({ params }) => <ShaderBackground scene={scene.id} speed={params.speed} />,
+      scenePreview(scene.id),
+    ),
   ),
 ];

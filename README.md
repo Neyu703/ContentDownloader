@@ -13,7 +13,7 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 
 ## Features
 
-- Paste a link from any supported platform, choose **audio (MP3, up to 320 kbps)** or **video (MP4, up to 1080p / best available)**
+- Paste a link from any supported platform, choose **audio (MP3 up to 320 kbps, or M4A, Opus and FLAC)** or **video (MP4, up to 1080p / best available)**
 - Video preview (thumbnail, title, duration) before starting a download
 - Playlist links: pick which entries to download instead of just the first video
 - Paste multiple links at once (one per line) to queue them as separate jobs
@@ -23,7 +23,10 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - At most two downloads run at once; the others wait in a queue
 - Web: a finished file can be downloaded again for six hours, until you remove the job
 - YouTube cookie import (paste, upload, or drag-and-drop a `cookies.txt`) for age-restricted or login-only videos
-- Settings: language (de/en), light/dark/system theme, customizable animated backgrounds, and (Android) the Downloads save folder
+- Settings: language (de/en), 18 colour themes in light and dark, sizes, and (Android) the Downloads save folder
+- Backgrounds: animated ones on the web, still gradients in the theme's colours on every platform
+- History: search, favourites that stay on top, export and import as JSON
+- Save only a video's thumbnail
 - Android: save the finished file straight to the device's public Downloads folder, or share it
 - Android: export a debug log via email when something goes wrong
 - Keyboard/screen-reader accessible controls (hover/press feedback, ARIA roles and state)
@@ -42,7 +45,9 @@ app/                    Expo React Native app + its own backend (single pnpm wor
     index.web.ts          talks to app/server (web)
   modules/ytdlp/        custom Expo native module wrapping yt-dlp (Android only)
                          platforms/ subfolder mirrors app/server/platforms/ in Kotlin
-  theme/, i18n/         light/dark theme and translation (de/en) state + persistence
+  settings/             the pages behind the Settings list and the rows they are made of
+  theme/, i18n/         colour palettes and translation (de/en), state + persistence
+  backgrounds/          registry.web.tsx (animated + gradients), registry.native.ts (gradients only)
   android/              committed native Android project (Gradle wrapper lives here)
   server/               Node http API used by the web build (own tsconfig, ESM, run via tsx)
     index.ts              entry point
@@ -83,7 +88,7 @@ On Windows, `start.bat` / `stop.bat` launch and stop both dev processes hidden i
 
 The web app is hosted at <https://neyu703.github.io/Reaper/app/>. GitHub Pages only serves the interface; the downloads run through this repo's server **on your own computer**.
 
-You need [Git](https://git-scm.com/), [Node.js](https://nodejs.org/), [pnpm](https://pnpm.io/), and [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org/) on `PATH`. On start the server upgrades yt-dlp with `pip3 install --user --upgrade --pre yt-dlp`, so Python with `pip3` keeps it current.
+You need [Git](https://git-scm.com/), [Node.js](https://nodejs.org/), [pnpm](https://pnpm.io/), and [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org/) on `PATH`. On start the server upgrades yt-dlp with `pip3 install --user --upgrade --pre "yt-dlp[default]"`, so Python with `pip3` keeps it current.
 
 ```bash
 git clone https://github.com/Neyu703/Reaper.git

@@ -7,6 +7,8 @@ import { downloader } from "../downloader";
 import { looksLikeNetscapeCookiesFile } from "../lib/cookies";
 import { useStyles } from "../styles/useStyles";
 import { withFeedback } from "../styles/interactive";
+import { useTheme } from "../theme/ThemeContext";
+import { Icon } from "./Icon";
 import { OverlayModal } from "./OverlayModal";
 
 type CookiesStatus = { present: boolean; updatedAt: string | null };
@@ -17,6 +19,7 @@ const DROP_ZONE_TEST_ID = "cookie-drop-zone";
 
 export function CookieImportModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const styles = useStyles();
+  const { colors } = useTheme();
   const { t: translate, i18n } = useTranslation();
   const [cookiesText, setCookiesText] = useState("");
   const [status, setStatus] = useState<CookiesStatus | null>(null);
@@ -184,7 +187,7 @@ export function CookieImportModal({ visible, onClose }: { visible: boolean; onCl
             accessibilityLabel={translate("cookieImport.pasteHint")}
             accessibilityRole="button"
           >
-            <Text style={styles.pasteButtonIcon}>📋</Text>
+            <Icon name="clipboard-outline" size={22} color={colors.onSecondary} />
           </Pressable>
         </View>
         <Text style={styles.searchMessage}>

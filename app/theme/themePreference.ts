@@ -1,4 +1,5 @@
 import { createPersistedSetting } from "../lib/persistedSetting";
+import { DEFAULT_PALETTE_ID } from "./palettes";
 
 export type ThemeSetting = "system" | "light" | "dark";
 
@@ -12,3 +13,14 @@ export const loadThemeSetting = themeSetting.load;
 
 /** Persists the user's theme preference for future launches. */
 export const saveThemeSetting = themeSetting.save;
+
+const paletteSetting = createPersistedSetting<string>("contentdownloader.palette", {
+  fallback: DEFAULT_PALETTE_ID,
+  parse: (raw) => raw,
+});
+
+/** Reads the id of the chosen colour palette; findPalette() copes with ids that no longer exist. */
+export const loadPaletteId = paletteSetting.load;
+
+/** Persists the chosen colour palette for future launches. */
+export const savePaletteId = paletteSetting.save;

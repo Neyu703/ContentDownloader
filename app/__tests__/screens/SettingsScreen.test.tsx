@@ -1,7 +1,11 @@
+import type { ContextType } from "react";
+import { BackHandler, Platform } from "react-native";
+import { NavigationContext } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { SettingsScreen } from "../../screens/SettingsScreen";
 import i18n, { initI18n } from "../../i18n";
+import { BackgroundProvider } from "../../backgrounds/BackgroundContext";
 import { ThemeProvider } from "../../theme/ThemeContext";
 
 initI18n("de");
@@ -29,28 +33,14 @@ jest.mock("../../downloader", () => ({
   },
 }));
 
-// Toggleable like mockDownloader — empty by default (matches the real native registry), tests
-// that need the entry visible push a fake entry onto it.
-let mockBackgroundRegistry: { id: string; labelKey: string }[] = [];
 jest.mock("../../backgrounds/registry", () => ({
-  get backgroundRegistry() {
-    return mockBackgroundRegistry;
-  },
+  backgroundRegistry: [
+    { id: "dawn", labelKey: "background.gradient.dawn", component: () => null, Preview: () => null, defaultParams: {} },
+  ],
 }));
-jest.mock("../../components/BackgroundSettingsModal", () => {
-  const { Text } = require("react-native");
-  return {
-    BackgroundSettingsModal: ({ visible, onClose }: { visible: boolean; onClose: () => void }) =>
-      visible ? <Text onPress={onClose}>background-settings-modal</Text> : null,
-  };
-});
-jest.mock("../../components/DisplaySettingsModal", () => {
-  const { Text } = require("react-native");
-  return {
-    DisplaySettingsModal: ({ visible, onClose }: { visible: boolean; onClose: () => void }) =>
-      visible ? <Text onPress={onClose}>display-settings-modal</Text> : null,
-  };
-});
+
+const mockDimensions = jest.fn(() => ({ width: 390, height: 844, scale: 1, fontScale: 1 }));
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({ __esModule: true, default: () => mockDimensions() }));
 
 function makeDownloaderWithFolderPicker(overrides: Record<string, jest.Mock> = {}) {
   return {
@@ -65,15 +55,18 @@ function makeDownloaderWithFolderPicker(overrides: Record<string, jest.Mock> = {
 function renderSettings() {
   return render(
     <ThemeProvider>
-      <SettingsScreen />
+      <BackgroundProvider>
+        <SettingsScreen />
+      </BackgroundProvider>
     </ThemeProvider>
   );
 }
 
+
 beforeEach(async () => {
   await AsyncStorage.clear();
   mockDownloader = {};
-  mockBackgroundRegistry = [];
+  mockDimensions.mockReturnValue({ width: 390, height: 844, scale: 1, fontScale: 1 });
 });
 
 afterEach(async () => {
@@ -81,10 +74,14 @@ afterEach(async () => {
 });
 
 describe("SettingsScreen", () => {
-  it("renders the title and the language dropdown defaulted to 'System language'", async () => {
+  it("lists every page with what is currently chosen there", async () => {
+    await AsyncStorage.setItem("contentdownloader.palette", "nord");
+    await AsyncStorage.setItem("contentdownloader.backgroundSetting", JSON.stringify({ backgroundId: "dawn", params: {} }));
     await renderSettings();
     expect(screen.getByText("Einstellungen")).toBeTruthy();
-    await waitFor(() => expect(screen.getByText("Systemsprache")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Nord")).toBeTruthy());
+    expect(screen.getByText("Morgenlicht")).toBeTruthy();
+    expect(screen.getByText("Systemsprache")).toBeTruthy();
   });
 
   it("loads a previously saved language setting on mount", async () => {
@@ -93,43 +90,44 @@ describe("SettingsScreen", () => {
     await waitFor(() => expect(screen.getByText("English")).toBeTruthy());
   });
 
-  it("saves the choice and switches i18next's active language when the user picks German", async () => {
+  it("saves a chosen language and switches i18next to it", async () => {
     await renderSettings();
-    await waitFor(() => expect(screen.getByText("Systemsprache")).toBeTruthy());
-    await fireEvent.press(screen.getByText("Systemsprache"));
-    await fireEvent.press(await screen.findByText("Deutsch"));
+    await fireEvent.press(screen.getByText("Sprache"));
+    expect(screen.getByRole("radio", { name: "Systemsprache", checked: true })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("radio", { name: "English" }));
 
-    await waitFor(async () => expect(await AsyncStorage.getItem("contentdownloader.languageSetting")).toBe("de"));
-    expect(i18n.language).toBe("de");
+    await waitFor(() => expect(i18n.language).toBe("en"));
+    expect(await AsyncStorage.getItem("contentdownloader.languageSetting")).toBe("en");
   });
 
-  it("resolves the system language when the user picks English then back to 'system'", async () => {
+  it("opens each page in place of the list and leads back", async () => {
     await renderSettings();
-    await waitFor(() => expect(screen.getByText("Systemsprache")).toBeTruthy());
-    await fireEvent.press(screen.getByText("Systemsprache"));
-    await fireEvent.press(await screen.findByText("English"));
-    expect(i18n.language).toBe("en");
+    for (const page of ["Farbthema", "Hintergrund", "Größen und Infos", "Sprache"]) {
+      await fireEvent.press(screen.getByText(page));
+      expect(screen.queryByText("Darstellung")).toBeNull();
+      expect(screen.getByText(page)).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: "Zurück zu Einstellungen" }));
+      expect(screen.getByText("Darstellung")).toBeTruthy();
+    }
   });
 
-  it("renders the theme dropdown defaulted to the system setting", async () => {
+  it("opens the background page with a view of the running background", async () => {
     await renderSettings();
-    await waitFor(() => expect(screen.getByText("Systemeinstellung")).toBeTruthy());
+    await fireEvent.press(screen.getByText("Hintergrund"));
+    await fireEvent.press(screen.getByRole("radio", { name: "Morgenlicht" }));
+    expect(screen.getByRole("radio", { name: "Morgenlicht", checked: true })).toBeTruthy();
   });
 
-  it("loads a previously saved theme setting on mount", async () => {
-    await AsyncStorage.setItem("contentdownloader.themeSetting", "light");
+  it("puts list and page side by side in a wide window, starting with the theme", async () => {
+    mockDimensions.mockReturnValue({ width: 1280, height: 800, scale: 1, fontScale: 1 });
     await renderSettings();
-    await waitFor(() => expect(screen.getByText("Hell")).toBeTruthy());
-  });
+    expect(screen.getByText("Darstellung")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Dracula, nur dunkel" })).toBeTruthy();
 
-  it("persists the choice when the user picks a theme", async () => {
-    await renderSettings();
-    await waitFor(() => expect(screen.getByText("Systemeinstellung")).toBeTruthy());
-    await fireEvent.press(screen.getByText("Systemeinstellung"));
-    await fireEvent.press(await screen.findByText("Dunkel"));
-
-    await waitFor(async () => expect(await AsyncStorage.getItem("contentdownloader.themeSetting")).toBe("dark"));
-    await waitFor(() => expect(screen.getByText("Dunkel")).toBeTruthy());
+    await fireEvent.press(screen.getByText("Größen und Infos"));
+    expect(screen.getByText("Darstellung")).toBeTruthy();
+    expect(screen.getByText("Formular-Größe")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Zurück zu Einstellungen" })).toBeNull();
   });
 
   it("hides the downloads-folder section when the downloader doesn't support it (web)", async () => {
@@ -159,7 +157,7 @@ describe("SettingsScreen", () => {
     await renderSettings();
     await waitFor(() => expect(screen.getByText("Standard (öffentlicher Downloads-Ordner)")).toBeTruthy());
 
-    await fireEvent.press(screen.getByText("Ordner wählen"));
+    await fireEvent.press(screen.getByText("Downloads-Ordner"));
 
     await waitFor(() => expect(screen.getByText("NewFolder")).toBeTruthy());
     expect(mockDownloader.pickDownloadsFolder).toHaveBeenCalled();
@@ -173,11 +171,11 @@ describe("SettingsScreen", () => {
     await renderSettings();
     await waitFor(() => expect(screen.getByText("Standard (öffentlicher Downloads-Ordner)")).toBeTruthy());
 
-    fireEvent.press(screen.getByText("Ordner wählen"));
+    fireEvent.press(screen.getByText("Downloads-Ordner"));
 
     await waitFor(() => expect(screen.getByText("Ordner wird gewählt…")).toBeTruthy());
     resolvePick("MyDownloads");
-    await waitFor(() => expect(screen.getByText("Ordner wählen")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Downloads-Ordner")).toBeTruthy());
   });
 
   it("keeps the previous folder name when the user cancels the picker", async () => {
@@ -188,7 +186,7 @@ describe("SettingsScreen", () => {
     await renderSettings();
     await waitFor(() => expect(screen.getByText("MyDownloads")).toBeTruthy());
 
-    await fireEvent.press(screen.getByText("Ordner wählen"));
+    await fireEvent.press(screen.getByText("Downloads-Ordner"));
 
     expect(screen.getByText("MyDownloads")).toBeTruthy();
   });
@@ -197,11 +195,11 @@ describe("SettingsScreen", () => {
     mockDownloader = makeDownloaderWithFolderPicker();
     await renderSettings();
     await waitFor(() => expect(screen.getByText("Standard (öffentlicher Downloads-Ordner)")).toBeTruthy());
-    expect(screen.queryByText("Zurücksetzen")).toBeNull();
+    expect(screen.queryByText("Standardordner verwenden")).toBeNull();
 
     mockDownloader.pickDownloadsFolder!.mockResolvedValueOnce("MyDownloads");
-    await fireEvent.press(screen.getByText("Ordner wählen"));
-    await waitFor(() => expect(screen.getByText("Zurücksetzen")).toBeTruthy());
+    await fireEvent.press(screen.getByText("Downloads-Ordner"));
+    await waitFor(() => expect(screen.getByText("Standardordner verwenden")).toBeTruthy());
   });
 
   it("resets to the default folder when the user presses reset", async () => {
@@ -209,13 +207,13 @@ describe("SettingsScreen", () => {
       getDownloadsFolderName: jest.fn().mockResolvedValue("MyDownloads"),
     });
     await renderSettings();
-    await waitFor(() => expect(screen.getByText("Zurücksetzen")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Standardordner verwenden")).toBeTruthy());
 
-    await fireEvent.press(screen.getByText("Zurücksetzen"));
+    await fireEvent.press(screen.getByText("Standardordner verwenden"));
 
     expect(mockDownloader.resetDownloadsFolder).toHaveBeenCalled();
     await waitFor(() => expect(screen.getByText("Standard (öffentlicher Downloads-Ordner)")).toBeTruthy());
-    expect(screen.queryByText("Zurücksetzen")).toBeNull();
+    expect(screen.queryByText("Standardordner verwenden")).toBeNull();
   });
 
   it("groups its entries under section headers", async () => {
@@ -234,11 +232,11 @@ describe("SettingsScreen", () => {
 
   it("opens and closes the changelog modal", async () => {
     await renderSettings();
-    expect(screen.queryByText("Änderungsprotokoll")).toBeNull();
-    await fireEvent.press(screen.getByText("Änderungsprotokoll anzeigen"));
-    expect(screen.getByText("Änderungsprotokoll")).toBeTruthy();
+    expect(screen.queryByTestId("changelog-entry-list")).toBeNull();
+    await fireEvent.press(screen.getByText("Änderungsprotokoll"));
+    expect(screen.getByTestId("changelog-entry-list")).toBeTruthy();
     await fireEvent.press(screen.getByText("Schließen"));
-    expect(screen.queryByText("Änderungsprotokoll")).toBeNull();
+    expect(screen.queryByTestId("changelog-entry-list")).toBeNull();
   });
 
   it("opens and closes the cookie import modal", async () => {
@@ -246,7 +244,7 @@ describe("SettingsScreen", () => {
     await renderSettings();
     expect(screen.queryByText("Keine Cookies hinterlegt")).toBeNull();
 
-    await fireEvent.press(screen.getByText("YouTube-Cookies importieren"));
+    await fireEvent.press(screen.getByText("YouTube-Cookies"));
 
     await waitFor(() => expect(screen.getByText("Keine Cookies hinterlegt")).toBeTruthy());
 
@@ -254,36 +252,51 @@ describe("SettingsScreen", () => {
 
     expect(screen.queryByText("Keine Cookies hinterlegt")).toBeNull();
   });
+});
 
-  it("hides the background settings entry when the registry is empty (native)", async () => {
-    await renderSettings();
-    expect(screen.queryByText("Hintergrund")).toBeNull();
+describe("SettingsScreen on Android", () => {
+  const originalPlatform = Platform.OS;
+  let pressBack: () => boolean | null | undefined;
+  const remove = jest.fn();
+
+  beforeEach(() => {
+    Platform.OS = "android";
+    remove.mockClear();
+    jest.spyOn(BackHandler, "addEventListener").mockImplementation((_event, handler) => {
+      pressBack = handler as typeof pressBack;
+      return { remove };
+    });
   });
 
-  it("opens and closes the background settings modal when the registry has an entry (web)", async () => {
-    mockBackgroundRegistry = [{ id: "aeroShards", labelKey: "background.aeroShardsName" }];
-    await renderSettings();
-    expect(screen.getByText("Hintergrund")).toBeTruthy();
-    expect(screen.queryByText("background-settings-modal")).toBeNull();
-
-    await fireEvent.press(screen.getByText("Hintergrund"));
-
-    expect(screen.getByText("background-settings-modal")).toBeTruthy();
-
-    await fireEvent.press(screen.getByText("background-settings-modal"));
-
-    expect(screen.queryByText("background-settings-modal")).toBeNull();
+  afterEach(() => {
+    Platform.OS = originalPlatform;
+    jest.restoreAllMocks();
   });
 
-  it("opens and closes the display settings modal", async () => {
+  it("goes from a page back to the list with the back button", async () => {
     await renderSettings();
-    expect(screen.queryByText("display-settings-modal")).toBeNull();
+    expect(BackHandler.addEventListener).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText("Sprache"));
 
-    await fireEvent.press(screen.getByText("Anzeige anpassen"));
-    expect(screen.getByText("display-settings-modal")).toBeTruthy();
+    let isHandled: boolean | null | undefined;
+    await act(async () => {
+      isHandled = pressBack();
+    });
 
-    await fireEvent.press(screen.getByText("display-settings-modal"));
-    expect(screen.queryByText("display-settings-modal")).toBeNull();
+    expect(isHandled).toBe(true);
+    expect(screen.getByText("Darstellung")).toBeTruthy();
+    expect(remove).toHaveBeenCalled();
+  });
+
+  it("leaves the back button alone while another tab is open", async () => {
+    const navigation = { isFocused: () => false } as unknown as ContextType<typeof NavigationContext>;
+    await render(
+      <NavigationContext.Provider value={navigation}>
+        <SettingsScreen />
+      </NavigationContext.Provider>
+    );
+    await fireEvent.press(screen.getByText("Sprache"));
+    expect(pressBack()).toBe(false);
   });
 });
 

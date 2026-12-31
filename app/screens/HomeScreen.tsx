@@ -25,6 +25,7 @@ import {
   type SetupState,
 } from "../downloader/types";
 import { Dropdown } from "../components/Dropdown";
+import { Icon } from "../components/Icon";
 import { JobCard } from "../components/JobCard";
 import { PlaylistPickerModal } from "../components/PlaylistPickerModal";
 import { ServerNotice } from "../components/ServerNotice";
@@ -438,7 +439,7 @@ export function HomeScreen() {
           accessibilityLabel={translate("home.pasteAccessibilityLabel")}
           accessibilityRole="button"
         >
-          <Text style={styles.pasteButtonIcon}>📋</Text>
+          <Icon name="clipboard-outline" size={22} color={colors.onSecondary} />
         </Pressable>
       </View>
 

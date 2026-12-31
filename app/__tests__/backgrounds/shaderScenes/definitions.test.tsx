@@ -42,8 +42,9 @@ describe("shaderSceneDefinitions", () => {
 
   it("changes the speed from its panel", async () => {
     const onChange = jest.fn();
-    const { ParamsPanel } = definition("horizon");
+    const ParamsPanel = definition("horizon").ParamsPanel!;
     await render(<ParamsPanel params={{ speed: 1 }} onChange={onChange} />);
+    expect(screen.getByLabelText("background.speedLabel")).toBeTruthy();
     await fireEvent(screen.getByTestId("background-speed-slider"), "change", { target: { value: "1.5" } });
     expect(onChange).toHaveBeenCalledWith({ speed: 1.5 });
   });

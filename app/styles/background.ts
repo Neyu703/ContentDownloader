@@ -1,4 +1,3 @@
-import { modalCard } from "./layout";
 import type { ThemeColors } from "../theme/colors";
 
 export function makeBackgroundStyles(colors: ThemeColors) {
@@ -16,16 +15,6 @@ export function makeBackgroundStyles(colors: ThemeColors) {
       backgroundColor: colors.background,
       // Never intercepts touches/clicks meant for the real UI on top of it.
       pointerEvents: "none",
-    },
-    backgroundSettingsModal: { ...modalCard(colors), height: undefined, maxHeight: "85%" },
-    // Gap as between the card's own children; the right padding keeps the web scrollbar off the
-    // fields, the bottom one absorbs the close link's negative margin so nothing scrolls needlessly.
-    backgroundSettingsContent: { gap: 10, paddingRight: 8, paddingBottom: 6 },
-    backgroundSettingsTitle: {
-      color: colors.textPrimary,
-      fontWeight: "700",
-      fontSize: 18,
-      marginBottom: 4,
     },
     backgroundSettingsSliderRow: {
       flexDirection: "row",

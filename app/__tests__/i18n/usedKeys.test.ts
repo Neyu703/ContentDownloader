@@ -3,7 +3,7 @@ import path from "node:path";
 import { de } from "../../i18n/locales/de";
 
 const APP_DIR = path.join(__dirname, "../..");
-const SOURCES = ["components", "screens", "downloader", "hooks", "lib", "navigation", "server", "modules/ytdlp/android/src/main"];
+const SOURCES = ["components", "screens", "downloader", "hooks", "lib", "navigation", "server", "settings", "backgrounds", "modules/ytdlp/android/src/main"];
 const KEY = new RegExp(`["'\`]((?:${Object.keys(de).join("|")})\\.[A-Za-z0-9_]+)["'\`]`, "g");
 
 function sourceFiles(directory: string): string[] {

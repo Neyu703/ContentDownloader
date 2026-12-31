@@ -66,7 +66,7 @@ export const lightColors: ThemeColors = {
   onAccent: "#fff",
   onSecondary: "#1a1a1a",
   danger: "#c23a3a",
-  success: "#248a4d",
+  success: "#1b7440",
   onSuccess: "#fff",
   buttonDisabled: "#8f91c0",
   overlay: "rgba(0,0,0,0.4)",

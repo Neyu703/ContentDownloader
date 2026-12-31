@@ -28,7 +28,7 @@ function MockGhostFibers(props: Record<string, unknown>) {
 jest.mock("../../backgrounds/ghostFibers/GhostFibers", () => ({ __esModule: true, default: MockGhostFibers }));
 
 describe("backgroundRegistry (web)", () => {
-  it("lists Aero Shards, Ghost Fibers, the daily one and the library's fifteen scenes", () => {
+  it("lists Aero Shards, Ghost Fibers, the daily one and the library's fifteen scenes and the still gradients", () => {
     const { backgroundRegistry } = require("../../backgrounds/registry.web");
     expect(backgroundRegistry.map((entry: { id: string }) => entry.id)).toEqual([
       "aeroShards",
@@ -49,6 +49,10 @@ describe("backgroundRegistry (web)", () => {
       "deepsea",
       "galaxy",
       "ripples",
+      "dawn",
+      "dusk",
+      "slope",
+      "halo",
     ]);
   });
 
@@ -80,5 +84,14 @@ describe("backgroundRegistry (web)", () => {
     const ghostFibers = backgroundRegistry.find((entry: { id: string }) => entry.id === "ghostFibers");
     await render(<ghostFibers.component params={GHOST_FIBERS_DEFAULT_PARAMS} />);
     expect(screen.getByText(`mock-ghost-fibers:${JSON.stringify(GHOST_FIBERS_DEFAULT_PARAMS)}`)).toBeTruthy();
+  });
+
+  it("has a gallery picture for every entry", async () => {
+    const { backgroundRegistry } = require("../../backgrounds/registry.web");
+    for (const { Preview } of backgroundRegistry) {
+      const view = await render(<Preview />);
+      expect(view.toJSON()).not.toBeNull();
+      await view.unmount();
+    }
   });
 });

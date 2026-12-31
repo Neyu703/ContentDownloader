@@ -7,6 +7,7 @@ import i18n, { initI18n } from "./i18n";
 import { loadLanguageSetting, resolveLanguage } from "./i18n/languagePreference";
 import { checkForVersionUpdate } from "./changelog/lastSeenVersion";
 import { ChangelogModal } from "./components/ChangelogModal";
+import { loadIcons } from "./components/Icon";
 import { DisplayPreferencesProvider } from "./display/DisplayPreferencesContext";
 import { HistoryRecorder } from "./downloader/HistoryRecorder";
 import { RootTabs } from "./navigation/RootTabs";
@@ -19,9 +20,9 @@ export default function App() {
   const [changelogVisible, setChangelogVisible] = useState(false);
 
   useEffect(() => {
-    // Both AsyncStorage reads are independent of each other, so run them together instead of
+    // The AsyncStorage reads and the icon font are independent of each other, so run them together instead of
     // gating the changelog check behind i18n's own state update/re-render.
-    Promise.all([loadLanguageSetting(), checkForVersionUpdate(Constants.expoConfig?.version ?? "")]).then(
+    Promise.all([loadLanguageSetting(), checkForVersionUpdate(Constants.expoConfig?.version ?? ""), loadIcons()]).then(
       ([setting, shouldShowChangelog]) => {
         initI18n(resolveLanguage(setting));
         setIsI18nReady(true);

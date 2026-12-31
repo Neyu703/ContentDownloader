@@ -1,53 +1,71 @@
-import { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { useContext, useEffect, useState, type ReactElement } from "react";
+import { BackHandler, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { NavigationContext } from "@react-navigation/native";
+import Constants from "expo-constants";
 import { useTranslation } from "react-i18next";
-import { downloader } from "../downloader";
-import { Dropdown } from "../components/Dropdown";
+import { useBackground } from "../backgrounds/BackgroundContext";
+import { backgroundRegistry } from "../backgrounds/registry";
 import { ChangelogModal } from "../components/ChangelogModal";
 import { CookieImportModal } from "../components/CookieImportModal";
-import { BackgroundSettingsModal } from "../components/BackgroundSettingsModal";
-import { DisplaySettingsModal } from "../components/DisplaySettingsModal";
+import { Icon } from "../components/Icon";
 import { ServerKeyModal } from "../components/ServerKeyModal";
-import { backgroundRegistry } from "../backgrounds/registry";
-import i18n, { type SupportedLanguage } from "../i18n";
+import { downloader } from "../downloader";
+import i18n from "../i18n";
 import { loadLanguageSetting, resolveLanguage, saveLanguageSetting, type LanguageSetting } from "../i18n/languagePreference";
-import { useTheme } from "../theme/ThemeContext";
-import type { ThemeSetting } from "../theme/themePreference";
+import { BackgroundPage } from "../settings/BackgroundPage";
+import { DisplayPage } from "../settings/DisplayPage";
+import { LanguagePage } from "../settings/LanguagePage";
+import { SettingsGroup, SettingsRow } from "../settings/SettingsList";
+import { ThemePage } from "../settings/ThemePage";
+import { useLanguageNames } from "../settings/useLanguageNames";
+import { withFeedback } from "../styles/interactive";
 import { useStyles } from "../styles/useStyles";
-import { withActiveTint } from "../styles/interactive";
+import { useTheme } from "../theme/ThemeContext";
 
-const LANGUAGE_NAMES: Record<SupportedLanguage, string> = {
-  de: "Deutsch",
-  en: "English",
+type PageId = "theme" | "background" | "display" | "language";
+
+/** From this width on the list and the open page stand side by side. */
+const TWO_PANE_MIN_WIDTH = 840;
+
+const PAGE_TITLE_KEYS: Record<PageId, string> = {
+  theme: "settings.theme",
+  background: "settings.backgroundButton",
+  display: "settings.displayButton",
+  language: "settings.language",
 };
 
-function SettingsActionButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
-  const styles = useStyles();
-  return (
-    <Pressable
-      style={withActiveTint(styles.settingsAction, styles.settingsActionPressed)}
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-    >
-      <Text style={styles.settingsActionText}>{label}</Text>
-      <Text style={styles.settingsActionChevron}>›</Text>
-    </Pressable>
-  );
-}
+/** Fills of the icon tiles; each keeps the white icon on it readable, in light and dark alike. */
+const TILE = {
+  indigo: "#5459e8",
+  teal: "#0f7f8c",
+  orange: "#b85c00",
+  blue: "#1769d2",
+  green: "#1d7f45",
+  brown: "#8a5a2b",
+  grey: "#62646c",
+  violet: "#8a45c4",
+} as const;
 
 export function SettingsScreen() {
   const styles = useStyles();
-  const { themeSetting, setThemeSetting } = useTheme();
+  const { colors, palette } = useTheme();
+  const { backgroundId, isActive: isBackgroundActive } = useBackground();
   const { t: translate } = useTranslation();
+  const languageNames = useLanguageNames();
+  const isTwoPane = useWindowDimensions().width >= TWO_PANE_MIN_WIDTH;
+  const navigation = useContext(NavigationContext);
+  const [openPage, setOpenPage] = useState<PageId | null>(null);
   const [languageSetting, setLanguageSetting] = useState<LanguageSetting>("system");
   const [isChangelogVisible, setIsChangelogVisible] = useState(false);
   const [isCookieImportVisible, setIsCookieImportVisible] = useState(false);
-  const [isBackgroundSettingsVisible, setIsBackgroundSettingsVisible] = useState(false);
-  const [isDisplaySettingsVisible, setIsDisplaySettingsVisible] = useState(false);
   const [isServerKeyVisible, setIsServerKeyVisible] = useState(false);
   const [downloadsFolderName, setDownloadsFolderName] = useState<string | null>(null);
   const [isPickingFolder, setIsPickingFolder] = useState(false);
+
+  // Side by side there is always a page next to the list.
+  const page = openPage ?? (isTwoPane ? "theme" : null);
+  const isPageOnly = page !== null && !isTwoPane;
+  const hasWindow = page === "background" && isBackgroundActive;
 
   useEffect(() => {
     loadLanguageSetting().then(setLanguageSetting);
@@ -57,14 +75,22 @@ export function SettingsScreen() {
     downloader.getDownloadsFolderName?.().then(setDownloadsFolderName);
   }, []);
 
+  // Android's back button leaves the open page first, but only while this tab is the visible one.
+  useEffect(() => {
+    if (!isPageOnly || Platform.OS !== "android") return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (navigation && !navigation.isFocused()) return false;
+      setOpenPage(null);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [isPageOnly, navigation]);
+
   async function handlePickDownloadsFolder() {
-    // Defensive only: the triggering button is never rendered without pickDownloadsFolder — see
-    // the `downloader.pickDownloadsFolder && (...)` guard around it below.
-    /* istanbul ignore next */
-    if (!downloader.pickDownloadsFolder) return;
     setIsPickingFolder(true);
     try {
-      const name = await downloader.pickDownloadsFolder();
+      // Only reachable from the row that is rendered for downloaders with a folder picker.
+      const name = await downloader.pickDownloadsFolder!();
       // A null result means the user cancelled the picker — keep showing whatever was picked before.
       if (name !== null) setDownloadsFolderName(name);
     } finally {
@@ -73,9 +99,7 @@ export function SettingsScreen() {
   }
 
   async function handleResetDownloadsFolder() {
-    /* istanbul ignore next */
-    if (!downloader.resetDownloadsFolder) return;
-    await downloader.resetDownloadsFolder();
+    await downloader.resetDownloadsFolder!();
     setDownloadsFolderName(null);
   }
 
@@ -85,96 +109,116 @@ export function SettingsScreen() {
     i18n.changeLanguage(resolveLanguage(next));
   }
 
-  const languageOptions: { value: LanguageSetting; label: string }[] = useMemo(
-    () => [
-      { value: "system", label: translate("settings.languageSystem") },
-      { value: "de", label: LANGUAGE_NAMES.de },
-      { value: "en", label: LANGUAGE_NAMES.en },
-    ],
-    [translate]
-  );
+  const chosenBackground = backgroundRegistry.find((entry) => entry.id === backgroundId);
 
-  const themeOptions: { value: ThemeSetting; label: string }[] = useMemo(
-    () => [
-      { value: "system", label: translate("settings.themeSystem") },
-      { value: "light", label: translate("settings.themeLight") },
-      { value: "dark", label: translate("settings.themeDark") },
-    ],
-    [translate]
+  const pageRow = (id: PageId) => ({
+    label: translate(PAGE_TITLE_KEYS[id]),
+    trailing: "page" as const,
+    isCurrent: isTwoPane && page === id,
+    onPress: () => setOpenPage(id),
+  });
+
+  const pages: Record<PageId, ReactElement> = {
+    theme: <ThemePage />,
+    background: <BackgroundPage />,
+    display: <DisplayPage />,
+    language: <LanguagePage value={languageSetting} onChange={handleLanguageChange} />,
+  };
+
+  const list = (
+    <ScrollView style={[styles.settingsColumn, isTwoPane && styles.settingsColumnList]} contentContainerStyle={[styles.settingsColumnScroll, styles.settingsColumnContent]}>
+      <Text style={styles.settingsTitle} accessibilityRole="header">
+        {translate("settings.title")}
+      </Text>
+
+      <SettingsGroup title={translate("settings.sectionAppearance")}>
+        <SettingsRow {...pageRow("theme")} icon="color-palette" iconColor={TILE.indigo} value={palette.name} />
+        <SettingsRow
+          {...pageRow("background")}
+          icon="image"
+          iconColor={TILE.teal}
+          value={translate(chosenBackground?.labelKey ?? "background.none")}
+        />
+        <SettingsRow {...pageRow("display")} icon="text" iconColor={TILE.orange} />
+      </SettingsGroup>
+
+      <SettingsGroup title={translate("settings.sectionGeneral")}>
+        <SettingsRow {...pageRow("language")} icon="language" iconColor={TILE.blue} value={languageNames[languageSetting]} />
+      </SettingsGroup>
+
+      <SettingsGroup title={translate("settings.sectionDownloads")}>
+        {downloader.pickDownloadsFolder && (
+          <SettingsRow
+            label={translate("settings.downloadsFolder")}
+            value={isPickingFolder ? translate("settings.choosingFolder") : (downloadsFolderName ?? translate("settings.downloadsFolderDefault"))}
+            icon="folder"
+            iconColor={TILE.green}
+            trailing="page"
+            onPress={handlePickDownloadsFolder}
+            disabled={isPickingFolder}
+          />
+        )}
+        {downloadsFolderName && <SettingsRow label={translate("settings.resetFolderButton")} onPress={handleResetDownloadsFolder} />}
+        <SettingsRow
+          label={translate("settings.cookieImportButton")}
+          icon="key"
+          iconColor={TILE.brown}
+          trailing="page"
+          onPress={() => setIsCookieImportVisible(true)}
+        />
+        {downloader.setServerKey && (
+          <SettingsRow
+            label={translate("settings.serverKeyButton")}
+            icon="lock-closed"
+            iconColor={TILE.grey}
+            trailing="page"
+            onPress={() => setIsServerKeyVisible(true)}
+          />
+        )}
+      </SettingsGroup>
+
+      <SettingsGroup title={translate("settings.sectionAbout")} footer={translate("settings.legalNotice")}>
+        <SettingsRow
+          label={translate("settings.showChangelog")}
+          icon="newspaper"
+          iconColor={TILE.violet}
+          trailing="page"
+          onPress={() => setIsChangelogVisible(true)}
+        />
+        <SettingsRow label={translate("settings.version")} value={Constants.expoConfig?.version ?? ""} />
+      </SettingsGroup>
+    </ScrollView>
   );
 
   return (
-    <View style={styles.page}>
-      <View style={styles.card}>
-        <ScrollView style={styles.settingsScroll}>
-          <Text style={styles.title}>{translate("settings.title")}</Text>
-
-          <Text style={styles.settingsSectionHeader}>{translate("settings.sectionGeneral")}</Text>
-          <Text style={styles.label}>{translate("settings.language")}</Text>
-          <Dropdown label={translate("settings.language")} options={languageOptions} value={languageSetting} onChange={handleLanguageChange} />
-
-          <Text style={[styles.label, styles.fieldSpacing]}>{translate("settings.theme")}</Text>
-          <Dropdown label={translate("settings.theme")} options={themeOptions} value={themeSetting} onChange={setThemeSetting} />
-
-          <Text style={styles.settingsSectionHeader}>{translate("settings.sectionAppearance")}</Text>
-          <View style={styles.settingsActions}>
-            <SettingsActionButton
-              label={translate("settings.displayButton")}
-              onPress={() => setIsDisplaySettingsVisible(true)}
-            />
-            {backgroundRegistry.length > 0 && (
-              <SettingsActionButton
-                label={translate("settings.backgroundButton")}
-                onPress={() => setIsBackgroundSettingsVisible(true)}
-              />
+    <View style={styles.settingsPage}>
+      {!isPageOnly && list}
+      {page && (
+        // Keyed so every page starts at its top instead of where the previous one was scrolled to.
+        <ScrollView key={page} style={styles.settingsColumn} contentContainerStyle={styles.settingsColumnScroll}>
+          <View style={styles.settingsColumnContent}>
+            {isPageOnly && (
+              <Pressable
+                style={withFeedback(styles, styles.settingsBack)}
+                onPress={() => setOpenPage(null)}
+                accessibilityRole="button"
+                accessibilityLabel={translate("settings.backToSettings")}
+              >
+                <Icon name="chevron-back" size={24} color={colors.accentText} />
+                <Text style={styles.settingsBackText}>{translate("settings.title")}</Text>
+              </Pressable>
             )}
+            <Text style={styles.settingsTitle} accessibilityRole="header">
+              {translate(PAGE_TITLE_KEYS[page])}
+            </Text>
           </View>
-
-          <Text style={styles.settingsSectionHeader}>{translate("settings.sectionDownloads")}</Text>
-          {downloader.pickDownloadsFolder && (
-            <>
-              <Text style={styles.label}>{translate("settings.downloadsFolder")}</Text>
-              <Text style={styles.searchMessage}>{downloadsFolderName ?? translate("settings.downloadsFolderDefault")}</Text>
-            </>
-          )}
-          <View style={styles.settingsActions}>
-            {downloader.pickDownloadsFolder && (
-              <>
-                <SettingsActionButton
-                  label={isPickingFolder ? translate("settings.choosingFolder") : translate("settings.chooseFolderButton")}
-                  onPress={handlePickDownloadsFolder}
-                  disabled={isPickingFolder}
-                />
-                {downloadsFolderName && (
-                  <SettingsActionButton label={translate("settings.resetFolderButton")} onPress={handleResetDownloadsFolder} />
-                )}
-              </>
-            )}
-            <SettingsActionButton
-              label={translate("settings.cookieImportButton")}
-              onPress={() => setIsCookieImportVisible(true)}
-            />
-            {downloader.setServerKey && (
-              <SettingsActionButton label={translate("settings.serverKeyButton")} onPress={() => setIsServerKeyVisible(true)} />
-            )}
-          </View>
-
-          <Text style={styles.settingsSectionHeader}>{translate("settings.sectionAbout")}</Text>
-          <View style={styles.settingsActions}>
-            <SettingsActionButton label={translate("settings.showChangelog")} onPress={() => setIsChangelogVisible(true)} />
-          </View>
-
-          <Text style={styles.legalNotice}>{translate("settings.legalNotice")}</Text>
+          {hasWindow && <View style={styles.settingsWindow} />}
+          <View style={[styles.settingsColumnContent, styles.settingsColumnFill, !hasWindow && styles.settingsColumnJoined]}>{pages[page]}</View>
         </ScrollView>
-      </View>
+      )}
       <ChangelogModal visible={isChangelogVisible} onClose={() => setIsChangelogVisible(false)} />
       <CookieImportModal visible={isCookieImportVisible} onClose={() => setIsCookieImportVisible(false)} />
-      <DisplaySettingsModal visible={isDisplaySettingsVisible} onClose={() => setIsDisplaySettingsVisible(false)} />
       <ServerKeyModal visible={isServerKeyVisible} onClose={() => setIsServerKeyVisible(false)} />
-      <BackgroundSettingsModal
-        visible={isBackgroundSettingsVisible}
-        onClose={() => setIsBackgroundSettingsVisible(false)}
-      />
     </View>
   );
 }

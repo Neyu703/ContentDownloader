@@ -4,6 +4,7 @@ import { useStyles } from "../styles/useStyles";
 import { withFeedback } from "../styles/interactive";
 import { dropdownButtonShape, dropdownButtonTextShape } from "../styles/dropdown";
 import { useTheme } from "../theme/ThemeContext";
+import { Icon } from "./Icon";
 
 export function Dropdown<T extends string>({
   options,
@@ -39,8 +40,8 @@ export function Dropdown<T extends string>({
         accessibilityLabel={`${label}: ${selected?.label ?? ""}`}
         aria-expanded={open}
       >
-        <Text style={textStyle}>{selected?.label ?? ""}</Text>
-        <Text style={styles.dropdownChevron}>▾</Text>
+        <Text style={[textStyle, styles.dropdownButtonLabel]}>{selected?.label ?? ""}</Text>
+        <Icon name="chevron-down" size={16} color={colors.textMuted} />
       </Pressable>
       <Modal
         testID="dropdown-modal"
