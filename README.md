@@ -140,7 +140,9 @@ cd app/android
 ./gradlew assembleRelease   # or assembleDebug
 ```
 
-The resulting APK is written to `app/android/app/build/outputs/apk/release/app-release.apk` (or `.../debug/app-debug.apk`). Without `app/android/keystore.properties` (the real release keystore), `assembleRelease` falls back to the committed debug key (`app/android/app/debug.keystore` — the standard, publicly-known Android debug key, not a secret) while keeping the release build type's shrinking/minification. The only path that supplies a real release keystore and produces an officially signed APK is the `release-apk.yml` GitHub Actions workflow, triggered on `workflow_dispatch` or when a GitHub Release is published.
+The resulting APK is written to `app/android/app/build/outputs/apk/release/app-release.apk` (or `.../debug/app-debug.apk`). Without `app/android/keystore.properties` (the real release keystore), `assembleRelease` falls back to the committed debug key (`app/android/app/debug.keystore` — the standard, publicly-known Android debug key, not a secret) while keeping the release build type's shrinking/minification. Such a local build stays debuggable and is therefore about 4 MB larger than the official one. The only path that supplies a real release keystore and produces an officially signed APK is the `release-apk.yml` GitHub Actions workflow, triggered on `workflow_dispatch` or when a GitHub Release is published.
+
+The APK only runs on 64-bit ARM phones (`arm64-v8a`). Its ffmpeg under `app/android/app/src/main/jniLibs` replaces the five times larger one of the youtubedl-android library; `app/android/ffmpeg/build.sh` rebuilds it. `app/android/app/slim-python.gradle` leaves unused files out of the bundled Python.
 
 ## License
 
