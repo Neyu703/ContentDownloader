@@ -10,6 +10,15 @@ jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock")
 );
 
+const mockBarStyle = jest.fn();
+jest.mock("react-native/Libraries/Components/StatusBar/StatusBar", () => ({
+  __esModule: true,
+  default: ({ barStyle }: { barStyle: string }) => {
+    mockBarStyle(barStyle);
+    return null;
+  },
+}));
+
 /** Renders the theme's current setting/background color as text, and exposes buttons to change it. */
 function ThemeProbe() {
   const { colors, themeSetting, setThemeSetting, palette, setPaletteId } = useTheme();
@@ -132,5 +141,24 @@ describe("useTheme outside a ThemeProvider", () => {
     expect(screen.getByTestId("background")).toHaveTextContent(darkColors.background);
     await fireEvent.press(screen.getByTestId("set-nord"));
     expect(screen.getByTestId("palette")).toHaveTextContent("reaper");
+  });
+});
+
+describe("status bar", () => {
+  it.each([
+    ["light", "reaper", "dark-content"],
+    ["dark", "reaper", "light-content"],
+    // Has no light version, so the page stays dark.
+    ["light", "dracula", "light-content"],
+  ] as const)("keeps its symbols readable (%s, %s)", async (setting, paletteId, expected) => {
+    await AsyncStorage.setItem("contentdownloader.themeSetting", setting);
+    await AsyncStorage.setItem("contentdownloader.palette", paletteId);
+    await render(
+      <ThemeProvider>
+        <ThemeProbe />
+      </ThemeProvider>
+    );
+    await waitFor(() => expect(screen.getByTestId("palette")).toHaveTextContent(paletteId));
+    await waitFor(() => expect(mockBarStyle).toHaveBeenLastCalledWith(expected));
   });
 });
