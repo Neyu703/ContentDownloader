@@ -1625,6 +1625,20 @@ describe("sheet after sharing a link", () => {
     expect(mockDownloader.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ url: "https://youtu.be/two", format: "video" }));
   });
 
+  it("takes every link out of a shared text", async () => {
+    mockShareIntent("Schau mal: https://youtu.be/one und https://youtu.be/two!");
+    await render(<HomeScreen />);
+    expect(await screen.findByText("2 Links gesammelt")).toBeTruthy();
+    expect(screen.getByPlaceholderText(URL_PLACEHOLDER).props.value).toBe("https://youtu.be/one\nhttps://youtu.be/two");
+  });
+
+  it("ignores a shared text without a link", async () => {
+    mockShareIntent("Nur ein Text");
+    await render(<HomeScreen />);
+    expect(screen.queryByText("Herunterladen als")).toBeNull();
+    expect(screen.getByPlaceholderText(URL_PLACEHOLDER).props.value).toBe("");
+  });
+
   it("leaves the link in the field when it is closed", async () => {
     mockShareIntent("https://youtu.be/shared");
     await render(<HomeScreen />);

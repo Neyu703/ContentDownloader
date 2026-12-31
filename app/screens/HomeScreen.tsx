@@ -22,6 +22,7 @@ import { useJobShare } from "../hooks/useJobShare";
 import { useStableActions } from "../hooks/useStableActions";
 import { useWebLinkIntake } from "../hooks/useWebLinkIntake";
 import { isSetupMessagePhase } from "../lib/format";
+import { findLinks } from "../lib/links";
 import { detectPlatformId } from "../lib/platformDetection";
 import { displayTitle } from "../lib/title";
 import type { RootTabParamList } from "../navigation/types";
@@ -47,15 +48,17 @@ export function HomeScreen() {
   const { shareIntent, resetShareIntent } = useShareIntent();
   const navigation = useNavigation<NavigationProp<RootTabParamList>>();
 
-  // A link shared in from another app (Android only; the hook no-ops on web): the sheet offers to
-  // start it, but nothing starts without a tap — the activity is exported, so any installed app can
+  // Links shared in from another app (Android only; the hook no-ops on web): the sheet offers to
+  // start them, but nothing starts without a tap — the activity is exported, so any installed app can
   // fire this intent.
   useEffect(() => {
-    const { webUrl } = shareIntent;
-    if (!webUrl) return;
-    form.addLink(webUrl);
+    // Not `webUrl`, which is only the first link of the shared text.
+    const links = findLinks(shareIntent.text ?? "");
+    if (links.length === 0) return;
+    links.forEach(form.addLink);
     navigation.navigate("Home");
-    if (detectPlatformId(webUrl) !== null) setSharedLink({ url: webUrl, title: shareIntent.meta?.title ?? null });
+    const supported = links.find((link) => detectPlatformId(link) !== null);
+    if (supported) setSharedLink({ url: supported, title: shareIntent.meta?.title ?? null });
     resetShareIntent();
   }, [shareIntent]);
 
