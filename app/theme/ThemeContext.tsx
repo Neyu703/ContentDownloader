@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useColorScheme, type ColorSchemeName } from "react-native";
+import { StatusBar, useColorScheme, type ColorSchemeName } from "react-native";
 import { darkColors, type ThemeColors } from "./colors";
 import { DEFAULT_PALETTE_ID, findPalette, paletteColors, type Palette } from "./palettes";
 import { loadPaletteId, loadThemeSetting, savePaletteId, saveThemeSetting, type ThemeSetting } from "./themePreference";
@@ -65,7 +65,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     };
   }, [paletteId, scheme, themeSetting]);
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  // Android draws the app behind the status bar, so its symbols have to stand out from the page. Some
+  // palettes are dark only, whatever the scheme says.
+  const isLightPage = scheme === "light" && Boolean(value.palette.light);
+  return (
+    <ThemeContext.Provider value={value}>
+      <StatusBar barStyle={isLightPage ? "dark-content" : "light-content"} />
+      {children}
+    </ThemeContext.Provider>
+  );
 }
 
 export function useTheme(): ThemeContextValue {
