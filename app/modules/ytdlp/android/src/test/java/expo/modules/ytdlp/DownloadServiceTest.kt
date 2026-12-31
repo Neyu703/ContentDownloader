@@ -41,6 +41,8 @@ class DownloadServiceTest {
 
     @After
     fun tearDown() {
+        // Otherwise the service keeps watching the queue, and posts notifications during the next tests.
+        controller.get().onDestroy()
         resetDownloadQueueState()
     }
 
@@ -174,14 +176,13 @@ class DownloadServiceTest {
         controller.get().onStartCommand(null, 0, 1)
 
         controller.get().onTimeout(1, 1)
-        // Robolectric keeps the notification that Android removes together with the foreground state.
-        val lastPosted = shadowOf(notificationManager).getNotification(NOTIFICATION_ID)
+        val before = shadowOf(notificationManager).getNotification(NOTIFICATION_ID)
         DownloadQueue.touch()
         shadowOf(android.os.Looper.getMainLooper()).idle()
 
         assertTrue(shadowOf(controller.get()).isStoppedBySelf)
         assertTrue(DownloadQueue.hasPendingWork())
-        assertSame(lastPosted, shadowOf(notificationManager).getNotification(NOTIFICATION_ID))
+        assertSame(before, shadowOf(notificationManager).getNotification(NOTIFICATION_ID))
     }
 
     @Test
