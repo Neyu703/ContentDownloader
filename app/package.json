@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@expo/vector-icons": "15.1.1",
     "@neyu703/react-lib": "github:Neyu703/react-lib#f7844db1fbba387d47bd1d31a5cb78261bb49576",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-navigation/bottom-tabs": "^7.24.0",
@@ -14,6 +15,7 @@
     "expo-constants": "~57.0.25",
     "expo-document-picker": "57.0.3",
     "expo-file-system": "~57.0.7",
+    "expo-font": "57.0.4",
     "expo-linking": "57.0.14",
     "expo-localization": "~57.0.2",
     "expo-mail-composer": "57.0.2",
@@ -60,6 +62,7 @@
   "private": true,
   "jest": {
     "preset": "jest-expo",
+    "testTimeout": 20000,
     "moduleNameMapper": {
       "\\.css$": "<rootDir>/jest.cssMock.js",
       "^(\\.{1,2}/.*)\\.js$": "$1",

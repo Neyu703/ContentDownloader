@@ -1,8 +1,8 @@
-import type { InputHTMLAttributes } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { Dropdown } from "../../components/Dropdown";
 import { useStyles } from "../../styles/useStyles";
+import { SliderControl } from "../SliderControl";
 import {
   ACCENT_COLOR_PRESETS,
   DETAIL_OPTIONS,
@@ -12,46 +12,6 @@ import {
   SHARD_COLOR_PRESETS,
   type AeroShardsParams,
 } from "./aeroShardsParams";
-
-// Only ever imported (transitively, via registry.web.ts) into the web bundle, so a raw DOM
-// <input type="range"> is safe here without a .web.tsx split or a native slider dependency.
-function SliderControl({
-  testID,
-  value,
-  min,
-  max,
-  step,
-  onChange,
-}: {
-  testID: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  onChange: (value: number) => void;
-}) {
-  const styles = useStyles();
-  // testID (not data-testid) so getByTestId works in tests — react-test-renderer doesn't validate
-  // DOM prop names; only a real browser logs a harmless unknown-prop warning for it. Typed via this
-  // extended props object (rather than inline on the JSX element) so that one exception doesn't
-  // need a broader type-check bypass.
-  const inputProps: InputHTMLAttributes<HTMLInputElement> & { testID?: string } = {
-    testID,
-    type: "range",
-    min,
-    max,
-    step,
-    value,
-    onChange: (event) => onChange(Number(event.target.value)),
-    style: { flex: 1 },
-  };
-  return (
-    <View style={styles.backgroundSettingsSliderRow}>
-      <input {...inputProps} />
-      <Text style={styles.backgroundSettingsSliderValue}>{value.toFixed(1)}</Text>
-    </View>
-  );
-}
 
 export function AeroShardsParamsPanel({
   params,
@@ -110,6 +70,7 @@ export function AeroShardsParamsPanel({
       <Text style={[styles.label, styles.fieldSpacing]}>{translate("background.scaleLabel")}</Text>
       <SliderControl
         testID="background-scale-slider"
+        label={translate("background.scaleLabel")}
         value={params.scale}
         min={0.5}
         max={2.5}
@@ -120,6 +81,7 @@ export function AeroShardsParamsPanel({
       <Text style={[styles.label, styles.fieldSpacing]}>{translate("background.speedLabel")}</Text>
       <SliderControl
         testID="background-speed-slider"
+        label={translate("background.speedLabel")}
         value={params.speed}
         min={0}
         max={2}

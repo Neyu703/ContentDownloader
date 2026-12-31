@@ -311,7 +311,7 @@ describe("export and import", () => {
     await renderWithEntries([makeEntry()]);
     await waitFor(() => expect(screen.getByText("Exportieren")).toBeTruthy());
     await fireEvent.press(screen.getByText("Exportieren"));
-    expect(saveTextFile).toHaveBeenCalledWith("contentdownloader-history.json", serialiseHistory([makeEntry()]));
+    expect(saveTextFile).toHaveBeenCalledWith("reaper-history.json", serialiseHistory([makeEntry()]));
   });
 
   it("says when the export fails", async () => {
@@ -342,7 +342,7 @@ describe("export and import", () => {
     pickText(read);
     await renderWithEntries([]);
     await fireEvent.press(screen.getByText("Importieren"));
-    await waitFor(() => expect(screen.getByText("Das ist kein Verlauf-Export von ContentDownloader.")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Das ist kein Verlauf-Export von Reaper.")).toBeTruthy());
     expect(appendHistoryEntries).not.toHaveBeenCalled();
   });
 

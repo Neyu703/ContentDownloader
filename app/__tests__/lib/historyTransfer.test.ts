@@ -24,7 +24,7 @@ it("round-trips entries without their result", () => {
 });
 
 it("drops broken entries but keeps the rest", () => {
-  const text = JSON.stringify({ app: "contentdownloader", version: 1, entries: [entry, { id: 3 }] });
+  const text = JSON.stringify({ app: "reaper", version: 1, entries: [entry, { id: 3 }] });
   expect(parseHistoryExport(text)).toHaveLength(1);
 });
 
@@ -33,8 +33,8 @@ it.each([
   "null",
   "7",
   JSON.stringify({ app: "other", version: 1, entries: [] }),
-  JSON.stringify({ app: "contentdownloader", version: 2, entries: [] }),
-  JSON.stringify({ app: "contentdownloader", version: 1, entries: {} }),
+  JSON.stringify({ app: "reaper", version: 2, entries: [] }),
+  JSON.stringify({ app: "reaper", version: 1, entries: {} }),
 ])("rejects %s", (text) => {
   expect(parseHistoryExport(text)).toBeNull();
 });

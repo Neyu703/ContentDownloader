@@ -1,9 +1,9 @@
 import { isHistoryEntry, type HistoryEntry } from "./downloadHistory";
 
-const APP_ID = "contentdownloader";
+const APP_ID = "reaper";
 const FORMAT_VERSION = 1;
 
-export const HISTORY_EXPORT_FILENAME = "contentdownloader-history.json";
+export const HISTORY_EXPORT_FILENAME = "reaper-history.json";
 
 /** The export leaves out `result`: a local path or a server link is worthless on another device. */
 export function serialiseHistory(entries: HistoryEntry[]): string {

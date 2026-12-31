@@ -1,3 +1,4 @@
+import { StyleSheet } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Dropdown } from "../../components/Dropdown";
 
@@ -68,18 +69,18 @@ describe("Dropdown — scale prop", () => {
   it("uses the static (unscaled) button/label styles when scale is not provided", async () => {
     await render(<Dropdown label="Field" options={OPTIONS} value="a" onChange={jest.fn()} />);
     expect(resolvedButtonStyle(screen.getByRole("button")).padding).toBe(12);
-    expect(screen.getByText("Option A").props.style.fontSize).toBe(14);
+    expect(StyleSheet.flatten(screen.getByText("Option A").props.style).fontSize).toBe(14);
   });
 
   it("uses the static (unscaled) styles when scale is exactly 1 (no-op)", async () => {
     await render(<Dropdown label="Field" options={OPTIONS} value="a" onChange={jest.fn()} scale={1} />);
     expect(resolvedButtonStyle(screen.getByRole("button")).padding).toBe(12);
-    expect(screen.getByText("Option A").props.style.fontSize).toBe(14);
+    expect(StyleSheet.flatten(screen.getByText("Option A").props.style).fontSize).toBe(14);
   });
 
   it("scales both the button padding and label font size when a scale is provided", async () => {
     await render(<Dropdown label="Field" options={OPTIONS} value="a" onChange={jest.fn()} scale={2} />);
     expect(resolvedButtonStyle(screen.getByRole("button")).padding).toBe(24);
-    expect(screen.getByText("Option A").props.style.fontSize).toBe(28);
+    expect(StyleSheet.flatten(screen.getByText("Option A").props.style).fontSize).toBe(28);
   });
 });

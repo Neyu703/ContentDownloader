@@ -8,7 +8,7 @@ import { makePlaylistStyles } from "./playlist";
 import { makeChangelogStyles } from "./changelog";
 import { makeCookieImportStyles } from "./cookieImport";
 import { makeBackgroundStyles } from "./background";
-import { makeDisplaySettingsStyles } from "./displaySettings";
+import { makeSettingsStyles } from "./settings";
 import { makeHistoryStyles } from "./history";
 
 export function makeStyles(
@@ -26,7 +26,7 @@ export function makeStyles(
     ...makeChangelogStyles(colors),
     ...makeCookieImportStyles(colors),
     ...makeBackgroundStyles(colors),
-    ...makeDisplaySettingsStyles(colors),
+    ...makeSettingsStyles(colors, isBackgroundActive),
     ...makeHistoryStyles(colors),
   });
 }

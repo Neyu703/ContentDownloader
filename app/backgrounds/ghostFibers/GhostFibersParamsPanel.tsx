@@ -34,6 +34,7 @@ export function GhostFibersParamsPanel({
       <Text style={[styles.label, styles.fieldSpacing]}>{translate("background.scaleLabel")}</Text>
       <SliderControl
         testID="background-scale-slider"
+        label={translate("background.scaleLabel")}
         value={params.scale}
         min={0.5}
         max={4}
@@ -44,6 +45,7 @@ export function GhostFibersParamsPanel({
       <Text style={[styles.label, styles.fieldSpacing]}>{translate("background.speedLabel")}</Text>
       <SliderControl
         testID="background-speed-slider"
+        label={translate("background.speedLabel")}
         value={params.speed}
         min={0}
         max={1}
@@ -54,6 +56,7 @@ export function GhostFibersParamsPanel({
       <Text style={[styles.label, styles.fieldSpacing]}>{translate("background.layersLabel")}</Text>
       <SliderControl
         testID="background-layers-slider"
+        label={translate("background.layersLabel")}
         value={params.layers}
         min={1}
         max={10}
@@ -64,6 +67,7 @@ export function GhostFibersParamsPanel({
       <Text style={[styles.label, styles.fieldSpacing]}>{translate("background.rotationSpeedLabel")}</Text>
       <SliderControl
         testID="background-rotation-speed-slider"
+        label={translate("background.rotationSpeedLabel")}
         value={params.rotationSpeed}
         min={0}
         max={1}
