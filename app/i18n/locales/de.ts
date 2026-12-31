@@ -41,7 +41,7 @@ export const de = {
     logPrepareFailed: "Log konnte nicht vorbereitet werden.",
     debugLogSend: "Debug-Log senden",
     debugLogPreparing: "Bereite Log vor…",
-    debugLogSubject: "Content Downloader – Debug-Log",
+    debugLogSubject: "Reaper – Debug-Log",
     debugLogBody: "Log im Anhang.",
     clearFinished: "Fertige entfernen",
     groupProgress: "{{title}} — {{done}}/{{total}} fertig",
@@ -49,7 +49,7 @@ export const de = {
   },
   serverNotice: {
     title: "Server nicht erreichbar",
-    body: "Die Downloads laufen über den ContentDownloader-Server auf diesem Computer. Starte ihn und prüfe dann erneut. Fragt der Browser, ob die Seite auf Apps auf deinem Gerät zugreifen darf, erlaube es. Safari blockiert diese Verbindung.",
+    body: "Die Downloads laufen über den Reaper-Server auf diesem Computer. Starte ihn und prüfe dann erneut. Fragt der Browser, ob die Seite auf Apps auf deinem Gerät zugreifen darf, erlaube es. Safari blockiert diese Verbindung.",
     checkAgain: "Erneut prüfen",
     checking: "Wird geprüft…",
     howTo: "So startest du den Server",

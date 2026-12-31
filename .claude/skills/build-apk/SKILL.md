@@ -1,11 +1,11 @@
 ---
 name: build-apk
-description: Build a ContentDownloader release APK via the Android Studio project's own Gradle wrapper (app/android, gradlew assembleRelease) and deliver it to the Drive folder under the project's versioned naming convention. Use this whenever the user asks to build the app, build an APK, cut a build for testing, or as part of the ship-feature release pipeline's build step — Claude builds these itself, no need to ask permission first.
+description: Build a Reaper release APK via the Android Studio project's own Gradle wrapper (app/android, gradlew assembleRelease) and deliver it to the Drive folder under the project's versioned naming convention. Use this whenever the user asks to build the app, build an APK, cut a build for testing, or as part of the ship-feature release pipeline's build step — Claude builds these itself, no need to ask permission first.
 ---
 
 # Build APK
 
-Builds and delivers a ContentDownloader release APK. This is Claude's own build — the user has
+Builds and delivers a Reaper release APK. This is Claude's own build — the user has
 confirmed repeatedly that Claude runs the build itself via the Android Studio project's Gradle
 wrapper (the same toolchain Android Studio uses); there's no separate manual-only path.
 
@@ -49,7 +49,7 @@ Output lands at `app/android/app/build/outputs/apk/release/app-release.apk`.
 Copy the APK to:
 
 ```
-E:\Drive\ContentDownloader\ContentDownloader-v{version}-RELEASE-DEBUG-{date}.apk
+E:\Drive\Reaper\Reaper-v{version}-RELEASE-DEBUG-{date}.apk
 ```
 
 - `{version}` = `versionName` (e.g. `1.9.2`)
@@ -64,7 +64,7 @@ the broken one first (never hard-delete):
 
 ```powershell
 [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile(
-  "E:\Drive\ContentDownloader\ContentDownloader-v{version}-RELEASE-DEBUG-{date}.apk",
+  "E:\Drive\Reaper\Reaper-v{version}-RELEASE-DEBUG-{date}.apk",
   'OnlyErrorDialogs', 'SendToRecycleBin'
 )
 ```

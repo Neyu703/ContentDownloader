@@ -73,14 +73,14 @@ jobs:
         run: |
           mkdir -p dist
           cp app/android/app/build/outputs/apk/release/app-release.apk \
-             "dist/ContentDownloader-v${APP_VERSION}.apk"
+             "dist/Reaper-v${APP_VERSION}.apk"
 
       - name: Upload workflow artifact (manual runs)
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
-          name: ContentDownloader-v${{ env.APP_VERSION }}
-          path: dist/ContentDownloader-v${{ env.APP_VERSION }}.apk
+          name: Reaper-v${{ env.APP_VERSION }}
+          path: dist/Reaper-v${{ env.APP_VERSION }}.apk
 
       - name: Attach APK to GitHub Release
         if: github.event_name == 'release'
@@ -88,7 +88,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release upload "${{ github.event.release.tag_name }}" \
-            "dist/ContentDownloader-v${{ env.APP_VERSION }}.apk" --clobber
+            "dist/Reaper-v${{ env.APP_VERSION }}.apk" --clobber
 
       - name: Clean up keystore
         if: always()

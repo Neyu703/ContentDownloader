@@ -1,6 +1,8 @@
-# Content Downloader
+# Reaper
 
 A multi-platform audio/video downloader. Paste a link, pick audio (MP3) or video (MP4), and watch live progress until the file is ready. Supports YouTube, TikTok, Instagram, Twitter/X, SoundCloud, Vimeo, and Twitch.
+
+> Formerly ContentDownloader. Not affiliated with or related to [REAPER](https://www.reaper.fm/), the digital audio workstation by Cockos.
 
 The project is a single [Expo](https://expo.dev)/React Native app that runs both as an Android app and in the browser, backed by two different download engines depending on platform:
 
@@ -79,13 +81,13 @@ On Windows, `start.bat` / `stop.bat` launch and stop both dev processes hidden i
 
 ## Use it in the browser
 
-The web app is hosted at <https://neyu703.github.io/ContentDownloader/app/>. GitHub Pages only serves the interface; the downloads run through this repo's server **on your own computer**.
+The web app is hosted at <https://neyu703.github.io/Reaper/app/>. GitHub Pages only serves the interface; the downloads run through this repo's server **on your own computer**.
 
 You need [Git](https://git-scm.com/), [Node.js](https://nodejs.org/), [pnpm](https://pnpm.io/), and [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org/) on `PATH`. On start the server upgrades yt-dlp with `pip3 install --user --upgrade --pre yt-dlp`, so Python with `pip3` keeps it current.
 
 ```bash
-git clone https://github.com/Neyu703/ContentDownloader.git
-cd ContentDownloader
+git clone https://github.com/Neyu703/Reaper.git
+cd Reaper
 pnpm install
 pnpm dev:server
 ```

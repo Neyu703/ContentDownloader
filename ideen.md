@@ -1,8 +1,8 @@
-# Feature-Ideen für ContentDownloader
+# Feature-Ideen für Reaper
 
 Bestandsaufnahme (Stand 2026-08-19): Die App lädt aktuell ausschließlich YouTube-Links
 (`server/src/validate.ts` prüft nur YouTube-Hosts) als MP3/MP4 herunter, ein Link nach dem
-anderen, ohne Verlauf, Playlist-Support oder Vorschau. Der Projektname "ContentDownloader"
+anderen, ohne Verlauf, Playlist-Support oder Vorschau. Der damalige Projektname "ContentDownloader"
 (umbenannt von "MP3Converter") deutet auf mehr Ambition hin, als der Code aktuell einlöst — das
 ist der größte Hebel unten.
 
@@ -39,7 +39,7 @@ nach Aufwand sortiert, klein → groß.
   `server/src/platforms/`) und Android-Modul (Kotlin, `app/modules/ytdlp/android/.../platforms/`)
   gespiegelt.
 - [ ] **[1-5] Android Share-Intent** — Link direkt aus der YouTube-/TikTok-App über "Teilen" an
-  ContentDownloader schicken, statt manuell zu kopieren und in die App zu wechseln. Größter
+  Reaper schicken, statt manuell zu kopieren und in die App zu wechseln. Größter
   Reibungspunkt im aktuellen Ablauf. **Aufwand: mittel** (Expo Intent-Filter/Linking-Konfig).
   Ergänzt gut die Clipboard-Erkennung in Abschnitt 3.
 - [ ] **[1-6] Automatische Format-Liste statt fixer Presets** — `QUALITY_OPTIONS` ist aktuell statisch
@@ -263,7 +263,7 @@ Ideen, die gezielt diese drei Formfaktoren bedienen, statt generisch "responsive
 ## 10. Von ähnlichen Apps abgeschaut
 
 Kurzer Blick auf etablierte Downloader/Player-Apps (4K Video Downloader Plus, NewPipe) — was sie
-bieten und was davon für ContentDownloader übertragbar ist:
+bieten und was davon für Reaper übertragbar ist:
 
 - [ ] **[10-1] Einstellbares Parallel-Download-Limit** — bei 4K Video Downloader in der kostenlosen Version
   begrenzt, in Bezahlversionen bis zu 7 gleichzeitig; für uns als Nutzer-Einstellung statt fixem

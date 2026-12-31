@@ -1,4 +1,9 @@
-# ContentDownloader
+# Reaper
+
+Formerly ContentDownloader. The old name stays on purpose in the Android package id
+(`com.contentdownloader.app`), the release keystore file, the Expo slug, the `contentdownloader.*`
+storage keys and the server's ping id: changing them would turn the app into a new one on installed
+devices, drop history and settings, or break the connection to older servers.
 
 pnpm monorepo with a single workspace package, `app/` — an Expo/React Native app (Expo SDK 57,
 React Native 0.86) that also contains its own backend:

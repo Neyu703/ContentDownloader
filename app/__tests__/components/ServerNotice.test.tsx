@@ -43,7 +43,7 @@ it("links to the README section and the APK", async () => {
   await fireEvent.press(await screen.findByText(texts.howTo));
   await fireEvent.press(screen.getByText(texts.apk));
   expect(openURL.mock.calls).toEqual([
-    ["https://github.com/Neyu703/ContentDownloader#use-it-in-the-browser"],
-    ["https://github.com/Neyu703/ContentDownloader/releases/latest"],
+    ["https://github.com/Neyu703/Reaper#use-it-in-the-browser"],
+    ["https://github.com/Neyu703/Reaper/releases/latest"],
   ]);
 });

@@ -31,7 +31,7 @@ extensions.configure(com.facebook.react.ReactSettingsExtension) { ex ->
 }
 expoAutolinking.useExpoModules()
 
-rootProject.name = 'Content Downloader'
+rootProject.name = 'Reaper'
 
 expoAutolinking.useExpoVersionCatalog()
 
