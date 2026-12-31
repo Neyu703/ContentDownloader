@@ -307,6 +307,21 @@ describe("preview debounce", () => {
     });
     await waitFor(() => expect(screen.queryByText("Suche Video…")).toBeNull());
     expect(screen.queryByText("A Video")).toBeNull();
+    expect(screen.getByText("Dazu gibt es gerade keine Vorschau. Herunterladen kannst du trotzdem.")).toBeTruthy();
+  });
+
+  it.each([
+    [90, "Band · 1:30"],
+    [0, "Band"],
+  ])("names the channel beside a duration of %s", async (duration, meta) => {
+    const getVideoInfo = jest.fn().mockResolvedValue({ title: "A Video", duration, thumbnail: null, uploader: "Band" });
+    mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview: jest.fn() });
+    await render(<HomeScreen />);
+    await fireEvent.changeText(screen.getByPlaceholderText("Link hier einfügen"), "https://youtu.be/abc");
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(600);
+    });
+    expect(screen.getByText(meta)).toBeTruthy();
   });
 
   it("clears a stale preview when the url changes to one whose getVideoInfo rejects", async () => {
@@ -1384,6 +1399,15 @@ describe("retry", () => {
 });
 
 describe("setup phase messages", () => {
+  it("offers another try after a failed setup", async () => {
+    const retrySetup = jest.fn().mockResolvedValue(undefined);
+    mockDownloader = makeDownloader({ retrySetup });
+    await render(<HomeScreen />);
+    await mockDownloader.push([], { phase: "failed", message: "errors.storageFull" });
+    await fireEvent.press(screen.getByText("Erneut versuchen"));
+    expect(retrySetup).toHaveBeenCalled();
+  });
+
   it.each([
     ["preparing", "setup.preparing", undefined, "Bereite yt-dlp vor…"],
     ["updating", "setup.updating", undefined, "Suche nach yt-dlp-Update…"],

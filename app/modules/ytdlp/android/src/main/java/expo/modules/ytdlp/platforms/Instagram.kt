@@ -12,8 +12,8 @@ class Instagram(url: String) : BasePlatform(url) {
     private fun isSlideshowError(error: Throwable): Boolean = NO_VIDEO_IN_POST_PATTERN.containsMatchIn(describeErrorRaw(error))
 
     /** A slideshow post will never gain a video format on retry — every other failure is treated as transient. */
-    override fun isRetryableError(error: Throwable): Boolean = !isSlideshowError(error)
+    override fun isRetryableError(error: Throwable): Boolean = !isSlideshowError(error) && super.isRetryableError(error)
 
-    override fun describeError(error: Throwable): Pair<String, Map<String, Any?>?> =
-        if (isSlideshowError(error)) "errors.instagramSlideshowNotSupported" to null else super.describeError(error)
+    override fun describeError(error: Throwable, hasCookies: Boolean): Pair<String, Map<String, Any?>?> =
+        if (isSlideshowError(error)) "errors.instagramSlideshowNotSupported" to null else super.describeError(error, hasCookies)
 }

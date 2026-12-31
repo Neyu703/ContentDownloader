@@ -59,9 +59,22 @@ class YtdlpModule : Module() {
             DownloadQueue.snapshot()
         }
 
-        AsyncFunction("enqueue") { url: String, format: String, quality: String, groupId: String?, groupTitle: String?,
-            title: String?, thumbnail: String? ->
-            DownloadQueue.enqueue(context, url, format, quality, groupId, groupTitle, title, thumbnail)
+        AsyncFunction("enqueue") { request: Map<String, Any?> ->
+            val text = { name: String -> request[name] as String? }
+            val metadata = text("title")?.let {
+                JobMetadata(it, text("thumbnail"), text("uploader"), (request["duration"] as Number?)?.toDouble())
+            }
+            DownloadQueue.enqueue(
+                context, text("url")!!, text("format")!!, text("quality")!!, text("groupId"), text("groupTitle"), metadata
+            )
+        }
+
+        AsyncFunction("getVideoInfo") Coroutine { url: String, requestId: String ->
+            DownloadQueue.getVideoInfo(context, url, requestId)
+        }
+
+        AsyncFunction("cancelLookup") { requestId: String ->
+            DownloadQueue.cancelLookup(requestId)
         }
 
         AsyncFunction("getPlaylistInfo") Coroutine { url: String, start: Int ->

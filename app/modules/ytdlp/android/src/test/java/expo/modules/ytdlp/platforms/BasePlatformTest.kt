@@ -193,6 +193,14 @@ class BasePlatformTest {
         assertEquals("/data/cookies.txt", options.find { it.first == "--cookies" }?.second)
     }
 
+    @Test
+    fun `fetchMetadata reads the length`() {
+        val job = DownloadJob("id-1", "https://www.tiktok.com/@someuser/video/123", "audio", "320")
+        every { engine.execute(any(), any(), any(), null) } returns response("Title|||NA|||NA|||12.5")
+
+        assertEquals(12.5, tiktok().fetchMetadata(job).duration!!, 0.0)
+    }
+
     // --- isRetryableError / describeError ---
 
     @Test
@@ -202,7 +210,7 @@ class BasePlatformTest {
 
     @Test
     fun `describeError wraps any message as errors raw with the raw text as a param`() {
-        assertEquals("errors.raw" to mapOf("raw" to "boom"), tiktok().describeError(RuntimeException("boom")))
+        assertEquals("errors.raw" to mapOf("raw" to "boom"), tiktok().describeError(RuntimeException("boom"), false))
     }
 
     @Test

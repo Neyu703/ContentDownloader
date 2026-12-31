@@ -10,12 +10,16 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 
 private const val CHANNEL_ID = "ytdlp_downloads"
-private const val FINISHED_CHANNEL_ID = "ytdlp_finished"
-private val PENDING_INTENT_FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+internal val PENDING_INTENT_FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
 /** Shared by [DownloadNotificationPresenter] and [DownloadService], which both post to this notification. */
 internal fun Context.notificationManager(): NotificationManager =
     getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+internal fun Context.openAppIntent(): PendingIntent? {
+    val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return null
+    return PendingIntent.getActivity(this, 0, launch, PENDING_INTENT_FLAGS)
+}
 
 /** Builds the persistent download-progress notification and its channel for [DownloadService]. */
 class DownloadNotificationPresenter(private val context: Context) {
@@ -44,33 +48,8 @@ class DownloadNotificationPresenter(private val context: Context) {
             .setProgress(100, percent, indeterminate)
             .addAction(0, context.getString(R.string.notification_cancel_all), cancelAllIntent())
 
-        openAppIntent()?.let { builder.setContentIntent(it) }
+        context.openAppIntent()?.let { builder.setContentIntent(it) }
         return builder.build()
-    }
-
-    /** A dismissible notification with sound, separate from the silent progress one. */
-    fun notifyFinished(job: DownloadJob) {
-        createFinishedChannel()
-        val isPlaylist = job.groupId != null
-        val builder = NotificationCompat.Builder(context, FINISHED_CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle(
-                context.getString(if (isPlaylist) R.string.notification_playlist_finished else R.string.notification_finished)
-            )
-            .setContentText(job.groupTitle ?: job.title ?: job.url)
-            .setAutoCancel(true)
-        openAppIntent()?.let { builder.setContentIntent(it) }
-        context.notificationManager().notify((job.groupId ?: job.id).hashCode(), builder.build())
-    }
-
-    private fun createFinishedChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val channel = NotificationChannel(
-            FINISHED_CHANNEL_ID,
-            context.getString(R.string.notification_finished_channel_name),
-            NotificationManager.IMPORTANCE_DEFAULT
-        )
-        context.notificationManager().createNotificationChannel(channel)
     }
 
     fun phaseLabel(phase: JobPhase): String = when (phase) {
@@ -99,11 +78,6 @@ class DownloadNotificationPresenter(private val context: Context) {
     private fun cancelAllIntent(): PendingIntent {
         val intent = Intent(context, DownloadService::class.java).setAction(ACTION_CANCEL_ALL)
         return PendingIntent.getService(context, 1, intent, PENDING_INTENT_FLAGS)
-    }
-
-    private fun openAppIntent(): PendingIntent? {
-        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
-        return PendingIntent.getActivity(context, 0, launch, PENDING_INTENT_FLAGS)
     }
 
     fun createChannel() {

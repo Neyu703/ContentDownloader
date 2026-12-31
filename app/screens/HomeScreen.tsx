@@ -84,8 +84,14 @@ export function HomeScreen() {
 
   const formSection = <DownloadForm form={form} error={error} />;
   const jobsSection = <JobList list={list} sharingId={sharingId} actions={jobActions} />;
+  const hasSetupFailed = list.setup.phase === "failed";
   const setupMessage = isSetupMessagePhase(list.setup.phase) && (
-    <Notice kind={list.setup.phase === "failed" ? "error" : "info"} text={translate(list.setup.message, list.setup.messageParams)} />
+    <View>
+      <Notice kind={hasSetupFailed ? "error" : "info"} text={translate(list.setup.message, list.setup.messageParams)} />
+      {hasSetupFailed && downloader.retrySetup && (
+        <Button kind="plain" icon="refresh" label={translate("jobCard.tryAgain")} onPress={() => void downloader.retrySetup!()} />
+      )}
+    </View>
   );
   const debugLogButton = downloader.getDebugLogFileUri && (
     <Button

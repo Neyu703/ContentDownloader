@@ -14,7 +14,7 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 ## Features
 
 - Paste a link from any supported platform, choose **audio (MP3 up to 320 kbps, or M4A, Opus and FLAC)** or **video (MP4, up to 1080p / best available)**
-- Video preview (thumbnail, title, duration) before starting a download
+- Video preview (thumbnail, title, channel, duration) before starting a download
 - Playlist links: search the entries, pick single ones, a range or all of them, and leave out what was downloaded before
 - Links can be collected one after another and are found in the middle of any text
 - Android: a link shared to the app offers audio or video right away
@@ -23,6 +23,8 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Paste multiple links at once (one per line) to queue them as separate jobs
 - In the web app, paste (Ctrl+V) or drop a link anywhere in the window
 - Live progress: percentage, downloaded/total size, speed, ETA; automatic retry on transient errors
+- A failed download says why and what helps, with yt-dlp's own words on request
+- Android: save, share or play a finished download from its notification
 - Cancel a running job (yt-dlp is stopped and its partial files are removed), clear finished jobs (with undo); edit a finished download's title before saving or sharing
 - At most two downloads run at once; the others wait in a queue
 - Web: a finished file can be downloaded again for six hours, until you remove the job

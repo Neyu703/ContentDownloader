@@ -26,17 +26,17 @@ class InstagramTest {
     @Test
     fun `describeError rewrites a no-video error to the slideshow-not-supported key`() {
         val error = RuntimeException("There is no video in this post")
-        assertEquals("errors.instagramSlideshowNotSupported" to null, instagram().describeError(error))
+        assertEquals("errors.instagramSlideshowNotSupported" to null, instagram().describeError(error, false))
     }
 
     @Test
     fun `describeError matches the no-video pattern case-insensitively`() {
         val error = RuntimeException("NO VIDEO FORMATS FOUND")
-        assertEquals("errors.instagramSlideshowNotSupported" to null, instagram().describeError(error))
+        assertEquals("errors.instagramSlideshowNotSupported" to null, instagram().describeError(error, false))
     }
 
     @Test
     fun `describeError wraps an unrelated message as errors raw with the raw text as a param`() {
-        assertEquals("errors.raw" to mapOf("raw" to "boom"), instagram().describeError(RuntimeException("boom")))
+        assertEquals("errors.raw" to mapOf("raw" to "boom"), instagram().describeError(RuntimeException("boom"), false))
     }
 }

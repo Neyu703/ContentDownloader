@@ -20,7 +20,7 @@ interface Platform {
     fun requestOptions(job: DownloadJob, outputTemplate: String, cookiesPath: String? = null): List<Pair<String, String?>>
     /** Whether a failed download attempt is worth retrying, or is a known-permanent failure. */
     fun isRetryableError(error: Throwable): Boolean
-    fun describeError(error: Throwable): Pair<String, Map<String, Any?>?>
+    fun describeError(error: Throwable, hasCookies: Boolean): Pair<String, Map<String, Any?>?>
 }
 
 /** Applies a requestOptions()-style flag list to a YoutubeDLRequest for [url]. */

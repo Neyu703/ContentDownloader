@@ -13,7 +13,7 @@ import expo.modules.ytdlp.nonEmptyTrimmedLines
 import expo.modules.ytdlp.toJsonObjectOrNull
 import java.io.File
 
-/** Joins title/thumbnail in a single --print template so fetchMetadata() stays one lightweight yt-dlp call. */
+/** Joins title, thumbnail, channel and duration in a single --print template so fetchMetadata() stays one lightweight yt-dlp call. */
 private const val METADATA_FIELD_SEPARATOR = "|||"
 
 /** Sits beside the finished files, in the cache folder Android may empty when space runs out. */
@@ -53,18 +53,18 @@ abstract class BasePlatform(protected val url: String) : Platform {
         val request = YoutubeDLRequest(job.url)
             .addOption("--no-playlist")
             .addOption("--no-warnings")
-            .addOption("--print", "%(title)s$METADATA_FIELD_SEPARATOR%(thumbnail)s$METADATA_FIELD_SEPARATOR%(uploader)s")
+            .addOption("--print", "%(title)s$METADATA_FIELD_SEPARATOR%(thumbnail)s$METADATA_FIELD_SEPARATOR%(uploader)s$METADATA_FIELD_SEPARATOR%(duration)s")
             .withCookies(cookiesPath)
         metadataOptions.forEach { (name, value) -> if (value == null) request.addOption(name) else request.addOption(name, value) }
         val deadline = System.currentTimeMillis() + queryTimeoutMs
         val output = DownloadQueue.engine.executeQuery(request, job.id, deadline).out
         val line = nonEmptyTrimmedLines(output).lastOrNull() ?: return JobMetadata(job.url, null)
-        val parts = line.split(METADATA_FIELD_SEPARATOR, limit = 3)
+        val parts = line.split(METADATA_FIELD_SEPARATOR, limit = 4)
         val fastTitle = parts.getOrNull(0)?.takeIf(String::isNotBlank) ?: job.url
         val thumbnail = parts.getOrNull(1)?.takeIf { it.isNotBlank() && it != "NA" }
         val uploader = parts.getOrNull(2)?.takeIf { it.isNotBlank() && it != "NA" }
         val title = if (isLowQualityTitle(fastTitle)) resolveBetterTitle(job, fastTitle, cookiesPath, deadline) else fastTitle
-        return JobMetadata(title, thumbnail, uploader)
+        return JobMetadata(title, thumbnail, uploader, parts.getOrNull(3)?.toDoubleOrNull())
     }
 
     /**
@@ -118,9 +118,9 @@ abstract class BasePlatform(protected val url: String) : Platform {
         return options
     }
 
-    override fun isRetryableError(error: Throwable): Boolean = true
+    override fun isRetryableError(error: Throwable): Boolean = !isPermanentFailure(error)
 
-    override fun describeError(error: Throwable): Pair<String, Map<String, Any?>?> =
+    override fun describeError(error: Throwable, hasCookies: Boolean): Pair<String, Map<String, Any?>?> =
         if (error is LookupTimeoutException) "errors.lookupTimedOut" to null
-        else "errors.raw" to mapOf("raw" to describeErrorRaw(error))
+        else describeFailure(error, hasCookies)
 }

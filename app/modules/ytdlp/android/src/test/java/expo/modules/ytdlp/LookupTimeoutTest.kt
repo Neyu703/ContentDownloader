@@ -98,8 +98,8 @@ class LookupTimeoutTest {
     fun `every platform reports the timeout with its own message`() {
         val error = LookupTimeoutException()
 
-        assertEquals("errors.lookupTimedOut" to null, TikTok("u").describeError(error))
-        assertEquals("errors.lookupTimedOut" to null, YouTube("u").describeError(error))
+        assertEquals("errors.lookupTimedOut" to null, TikTok("u").describeError(error, false))
+        assertEquals("errors.lookupTimedOut" to null, YouTube("u").describeError(error, false))
     }
 
     @Test

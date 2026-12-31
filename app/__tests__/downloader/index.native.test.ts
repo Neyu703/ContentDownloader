@@ -30,6 +30,7 @@ function nativeJob(overrides: Partial<NativeJob> = {}): NativeJob {
     title: null,
     thumbnail: null,
     uploader: null,
+    duration: null,
     progress: null,
     etaSeconds: null,
     lastLine: "",
@@ -236,7 +237,17 @@ describe("enqueue", () => {
     const id = await downloader.enqueue({ url: "u", format: "video", quality: "1080" });
 
     expect(mockYtdlp.initialize).toHaveBeenCalledTimes(1);
-    expect(mockYtdlp.enqueue).toHaveBeenCalledWith("u", "video", "1080", null, null, null, null);
+    expect(mockYtdlp.enqueue).toHaveBeenCalledWith({
+      url: "u",
+      format: "video",
+      quality: "1080",
+      groupId: null,
+      groupTitle: null,
+      title: null,
+      thumbnail: null,
+      uploader: null,
+      duration: null,
+    });
     expect(id).toBe("native-job-id");
   });
 
@@ -250,9 +261,64 @@ describe("enqueue", () => {
       groupTitle: "Playlist",
       title: "Song",
       thumbnail: "https://i/t.jpg",
+      uploader: "Band",
+      durationSeconds: 61,
     });
 
-    expect(mockYtdlp.enqueue).toHaveBeenCalledWith("u", "audio", "320", "g1", "Playlist", "Song", "https://i/t.jpg");
+    expect(mockYtdlp.enqueue).toHaveBeenCalledWith({
+      url: "u",
+      format: "audio",
+      quality: "320",
+      groupId: "g1",
+      groupTitle: "Playlist",
+      title: "Song",
+      thumbnail: "https://i/t.jpg",
+      uploader: "Band",
+      duration: 61,
+    });
+  });
+});
+
+describe("setup retry", () => {
+  it("tries again after a failure, and not after a success", async () => {
+    mockYtdlp.initialize.mockRejectedValueOnce(new Error("offline")).mockRejectedValueOnce(new Error("offline"));
+    const downloader = freshDownloader();
+    await expect(downloader.enqueue({ url: "u", format: "audio", quality: "320" })).rejects.toThrow("offline");
+    await downloader.retrySetup!();
+    await downloader.retrySetup!();
+    await downloader.retrySetup!();
+    expect(mockYtdlp.initialize).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("getVideoInfo", () => {
+  it("looks the link up, with or without a signal", async () => {
+    const downloader = freshDownloader();
+    await expect(downloader.getVideoInfo!("u")).resolves.toMatchObject({ title: "Song" });
+    await downloader.getVideoInfo!("u", new AbortController().signal);
+    expect(mockYtdlp.getVideoInfo.mock.calls).toEqual([
+      ["u", "preview-1"],
+      ["u", "preview-2"],
+    ]);
+  });
+
+  it("ends the running lookup when the link changes, even if that fails", async () => {
+    mockYtdlp.cancelLookup.mockRejectedValueOnce(new Error("gone"));
+    const downloader = freshDownloader();
+    const controller = new AbortController();
+    await downloader.getVideoInfo!("u", controller.signal);
+    controller.abort();
+    expect(mockYtdlp.cancelLookup).toHaveBeenCalledWith("preview-1");
+    await flushPromises();
+  });
+
+  it("does not start a lookup nobody waits for any more", async () => {
+    const downloader = freshDownloader();
+    const controller = new AbortController();
+    const lookup = downloader.getVideoInfo!("u", controller.signal);
+    controller.abort();
+    await expect(lookup).rejects.toThrow("aborted");
+    expect(mockYtdlp.getVideoInfo).not.toHaveBeenCalled();
   });
 });
 

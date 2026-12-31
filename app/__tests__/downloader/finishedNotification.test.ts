@@ -1,4 +1,4 @@
-import { notifyFinished, requestFinishedNotifications } from "../../downloader/finishedNotification";
+import { notifyEnded, requestFinishedNotifications } from "../../downloader/finishedNotification";
 import type { JobState } from "../../downloader/types";
 import { initI18n } from "../../i18n";
 
@@ -66,20 +66,20 @@ describe("requestFinishedNotifications", () => {
   });
 });
 
-describe("notifyFinished", () => {
+describe("notifyEnded", () => {
   it("stays quiet without the API, without permission or while the page is visible", () => {
-    notifyFinished(job(), []);
+    notifyEnded(job(), []);
     setUp("denied");
-    notifyFinished(job(), []);
+    notifyEnded(job(), []);
     setUp("granted", "visible");
-    notifyFinished(job(), []);
+    notifyEnded(job(), []);
     expect(created).not.toHaveBeenCalled();
   });
 
   it("names the finished download, falling back to its link", () => {
     setUp("granted");
-    notifyFinished(job(), []);
-    notifyFinished(job({ title: null }), []);
+    notifyEnded(job(), []);
+    notifyEnded(job({ title: null }), []);
     expect(created).toHaveBeenNthCalledWith(1, "Download fertig", { body: "Halo", tag: "j1" });
     expect(created).toHaveBeenNthCalledWith(2, "Download fertig", { body: "https://youtu.be/abc", tag: "j1" });
   });
@@ -87,10 +87,28 @@ describe("notifyFinished", () => {
   it("announces a playlist once, when its last job has ended", () => {
     setUp("granted");
     const last = job({ groupId: "g", groupTitle: "Mix" });
-    notifyFinished(last, [last, job({ id: "j2", groupId: "g", phase: "downloading" })]);
+    notifyEnded(last, [last, job({ id: "j2", groupId: "g", phase: "downloading" })]);
     expect(created).not.toHaveBeenCalled();
-    notifyFinished(last, [last, job({ id: "j2", groupId: "g", phase: "error" }), job({ id: "j3", phase: "queued" })]);
+    notifyEnded(last, [last, job({ id: "j2", groupId: "g", phase: "done" }), job({ id: "j3", phase: "queued" })]);
     expect(created).toHaveBeenCalledWith("Playlist fertig", { body: "Mix", tag: "g" });
+  });
+
+  it("says why a download failed", () => {
+    setUp("granted");
+    notifyEnded(job({ phase: "error", errorKey: "errors.storageFull" }), []);
+    notifyEnded(job({ phase: "error" }), []);
+    expect(created).toHaveBeenNthCalledWith(1, "Download fehlgeschlagen", {
+      body: "Halo\nDer Speicher ist voll. Schaff Platz und versuch es dann noch einmal.",
+      tag: "j1",
+    });
+    expect(created.mock.calls[1][1].body).toMatch(/^Halo\n./);
+  });
+
+  it("counts what failed in a playlist", () => {
+    setUp("granted");
+    const last = job({ groupId: "g", groupTitle: "Mix" });
+    notifyEnded(last, [last, job({ id: "j2", groupId: "g", phase: "error" })]);
+    expect(created).toHaveBeenCalledWith("Playlist fertig: 1 geladen, 1 fehlgeschlagen", { body: "Mix", tag: "g" });
   });
 
   it("survives a browser that only allows service worker notifications", () => {
@@ -98,6 +116,6 @@ describe("notifyFinished", () => {
     created.mockImplementationOnce(() => {
       throw new TypeError("Illegal constructor");
     });
-    expect(() => notifyFinished(job(), [])).not.toThrow();
+    expect(() => notifyEnded(job(), [])).not.toThrow();
   });
 });

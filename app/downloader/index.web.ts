@@ -5,7 +5,7 @@ import { serverKeySetting } from "../lib/serverKey";
 import { startBrowserDownload } from "../lib/startBrowserDownload.web";
 import { displayTitle } from "../lib/title";
 import { autoSaveSetting } from "./autoSavePreference";
-import { notifyFinished, requestFinishedNotifications } from "./finishedNotification";
+import { notifyEnded, requestFinishedNotifications } from "./finishedNotification";
 import { forgetJob, loadJob, loadJobs, storeJob } from "./jobStore.web";
 import type { Downloader, DownloadRequest, JobPhase, JobState, PlaylistInfo, PreviewPatch, SetupState, VideoInfo } from "./types";
 
@@ -141,11 +141,10 @@ function patchJob(id: string, patch: Partial<JobState>) {
   // Progress alone is not worth a write, the server has it anyway.
   if (patched.phase !== existing.phase || patch.phase === undefined) storeJob(patched);
   notify();
-  // Only the poll that sees the job end sets this phase.
-  if (patch.phase === "done") {
-    notifyFinished(patched, sortedJobs());
-    void saveAutomatically(id);
-  }
+  // A finished job can still turn into a failed one, when the server has deleted its file.
+  if (isFinishedPhase(existing.phase) || !isFinishedPhase(patched.phase)) return;
+  notifyEnded(patched, sortedJobs());
+  if (patched.phase === "done") void saveAutomatically(id);
 }
 
 /** Hands a finished file to the browser if the user wants that for every download. */

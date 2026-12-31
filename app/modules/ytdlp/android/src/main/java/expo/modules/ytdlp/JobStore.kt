@@ -45,6 +45,7 @@ object JobStore {
         job.title = json.text("title")
         job.thumbnail = json.text("thumbnail")
         job.uploader = json.text("uploader")
+        job.duration = if (json.isNull("duration")) null else json.getDouble("duration")
         job.filePath = json.text("filePath")
         job.ext = json.text("ext")
         job.savedTo = json.params("savedTo")
