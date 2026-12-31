@@ -1,0 +1,75 @@
+import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream
+import org.apache.commons.compress.archivers.zip.ZipFile
+
+buildscript {
+    repositories {
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'org.apache.commons:commons-compress:1.28.0'
+    }
+}
+
+/**
+ * Repacks the Python archive of the youtubedl-android library without the files yt-dlp never loads.
+ * The app project's own native libraries win over those of a dependency, so the result replaces the original.
+ */
+abstract class SlimPythonTask extends DefaultTask {
+    private static final String ARCHIVE = 'libpython.zip.so'
+
+    // Parts of a Python installation for developers and terminals. sqlite3 only reads the cookies of
+    // desktop browsers, yt-dlp treats it as optional.
+    protected static final List<String> UNUSED = [
+        /usr\/lib\/quickjs\/.*/,
+        /.*\.(a|orig)/,
+        /usr\/lib\/lib(ncursesw|formw|menuw|panelw|readline|history|gdbm|gdbm_compat|sqlite3)\.so.*/,
+        /usr\/lib\/python3\.\d+\/(lib2to3|idlelib|ensurepip|venv|tkinter|turtledemo|curses|dbm|pydoc_data|sqlite3|test)\/.*/,
+        /usr\/lib\/python3\.\d+\/(pydoc|doctest|turtle)\.py/,
+        /usr\/lib\/python3\.\d+\/lib-dynload\/(_test\w*|_ctypes_test|_xxtestfuzz|xxlimited\w*|xxsubtype|_curses\w*|readline|_gdbm|_dbm|_sqlite3|_tkinter|ossaudiodev)\..*/,
+    ]
+
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getNativeLibraries()
+
+    @Input
+    abstract ListProperty<String> getArchitectures()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDirectory()
+
+    @TaskAction
+    void slim() {
+        def output = outputDirectory.get().asFile
+        output.deleteDir()
+        architectures.get().each { abi ->
+            def archives = nativeLibraries.asFileTree.matching { include "**/$abi/$ARCHIVE" }.files
+            if (archives.size() != 1) throw new GradleException("Expected one $ARCHIVE for $abi, found $archives")
+            def target = new File(output, "$abi/$ARCHIVE")
+            target.parentFile.mkdirs()
+            repack(archives.first(), target)
+        }
+    }
+
+    protected void repack(File source, File target) {
+        ZipFile.builder().setFile(source).get().withCloseable { archive ->
+            new ZipArchiveOutputStream(target).withCloseable { result ->
+                // A raw copy keeps the file modes, which mark the symbolic links between the libraries.
+                archive.copyRawEntries(result) { entry -> !UNUSED.any { entry.name ==~ it } }
+            }
+        }
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def slimPython = tasks.register("slimPython${variant.name.capitalize()}", SlimPythonTask) {
+            nativeLibraries.from(variant.runtimeConfiguration.incoming.artifactView {
+                attributes.attribute(Attribute.of('artifactType', String), 'android-jni')
+                componentFilter { it instanceof ModuleComponentIdentifier && it.group == 'io.github.junkfood02.youtubedl-android' }
+            }.files)
+            architectures.set(providers.gradleProperty('reactNativeArchitectures').map { it.split(',').toList() })
+        }
+        variant.sources.jniLibs.addGeneratedSourceDirectory(slimPython) { it.outputDirectory }
+    }
+}
