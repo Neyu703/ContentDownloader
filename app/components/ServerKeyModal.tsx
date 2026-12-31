@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Button, Field, Notice, Sheet } from "@neyu703/react-lib/native";
+import { Button, Field, Fold, Notice, Sheet } from "@neyu703/react-lib/native";
 import { downloader } from "../downloader";
 import type { ServerKeyResult } from "../downloader/types";
 import { useStyles } from "../styles/useStyles";
-import { Reveal } from "../motion/Reveal";
 
 /** Web only: where the key for a server with SERVER_KEY is entered. It stays in this browser. */
 export function ServerKeyModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
@@ -58,9 +57,9 @@ export function ServerKeyModal({ visible, onClose }: { visible: boolean; onClose
       </Field>
       <Notice tone="info">{translate(hasSavedKey ? "serverKey.saved" : "serverKey.none")}</Notice>
       <View aria-live="polite">
-        <Reveal isOpen={result !== null}>
+        <Fold isOpen={result !== null}>
           {result && <Notice tone={result === "accepted" ? "ok" : "error"}>{translate(`serverKey.${result}`)}</Notice>}
-        </Reveal>
+        </Fold>
       </View>
       <Button variant="primary" onClick={() => void save(key.trim())} disabled={isSaveDisabled} loading={isSaving}>
         {translate("serverKey.save")}

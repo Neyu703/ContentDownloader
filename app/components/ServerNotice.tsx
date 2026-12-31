@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Button, ExternalLink, Notice } from "@neyu703/react-lib/native";
-import { Reveal } from "../motion/Reveal";
+import { Button, ExternalLink, Fold, Notice } from "@neyu703/react-lib/native";
 import { useStyles } from "../styles/useStyles";
 
 const SERVER_HELP_URL = "https://github.com/Neyu703/Reaper#use-it-in-the-browser";
@@ -28,7 +27,7 @@ export function ServerNotice({ checkServer }: { checkServer: () => Promise<boole
   // The status region stays mounted so screen readers announce what appears in it.
   return (
     <View role="status" aria-live="polite">
-      <Reveal isOpen={isUnreachable}>
+      <Fold isOpen={isUnreachable}>
         <View style={styles.foldedAbove}>
           <View style={styles.serverNotice}>
             <Notice tone="error">{translate("serverNotice.title")}</Notice>
@@ -42,7 +41,7 @@ export function ServerNotice({ checkServer }: { checkServer: () => Promise<boole
             </View>
           </View>
         </View>
-      </Reveal>
+      </Fold>
     </View>
   );
 }

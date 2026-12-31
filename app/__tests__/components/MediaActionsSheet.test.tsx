@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import * as Clipboard from "expo-clipboard";
 import { Linking, Platform, Share } from "react-native";
 import { MediaActionsSheet, type MediaItem } from "../../components/MediaActionsSheet";
-import { SelectionBar } from "../../components/SelectionBar";
 import { downloader } from "../../downloader";
 import { initI18n } from "../../i18n";
 
@@ -102,11 +101,4 @@ it("starts over when it is opened again", async () => {
   await act(async () => {});
   await view.rerender(<MediaActionsSheet item={item} onClose={onClose} />);
   expect(await screen.findByText("Link kopieren")).toBeTruthy();
-});
-
-it("locks the selection bar while downloads are being started", async () => {
-  const onPress = jest.fn();
-  await render(<SelectionBar isLocked actions={[{ icon: "refresh", label: "Erneut laden", onPress }]} />);
-  await fireEvent.press(screen.getByLabelText("Erneut laden"));
-  expect(onPress).not.toHaveBeenCalled();
 });

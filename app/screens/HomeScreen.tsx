@@ -3,14 +3,13 @@ import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useShareIntent } from "expo-share-intent";
 import { useIsFocused, useNavigation, type NavigationProp } from "@react-navigation/native";
 import { useTranslation } from "react-i18next";
+import { Button, Notice } from "@neyu703/react-lib/native";
 import { downloader } from "../downloader";
 import { QUALITY_OPTIONS } from "../downloader/mediaOptions";
 import type { MediaFormat } from "../downloader/types";
-import { Button } from "../components/Button";
 import { DownloadForm } from "../components/DownloadForm";
 import { JobList } from "../components/JobList";
 import type { JobRowActions } from "../components/JobRow";
-import { Notice } from "../components/Notice";
 import { PlaylistPickerModal } from "../components/PlaylistPickerModal";
 import { PairingSheet } from "../components/PairingSheet";
 import { PlaylistQuestion } from "../components/PlaylistQuestion";
@@ -97,20 +96,18 @@ export function HomeScreen() {
   const hasSetupFailed = list.setup.phase === "failed";
   const setupMessage = isSetupMessagePhase(list.setup.phase) && (
     <View>
-      <Notice kind={hasSetupFailed ? "error" : "info"} text={translate(list.setup.message, list.setup.messageParams)} />
+      <Notice tone={hasSetupFailed ? "error" : "info"}>{translate(list.setup.message, list.setup.messageParams)}</Notice>
       {hasSetupFailed && downloader.retrySetup && (
-        <Button kind="plain" icon="refresh" label={translate("jobCard.tryAgain")} onPress={() => void downloader.retrySetup!()} />
+        <Button variant="plain" icon="refresh" onClick={() => void downloader.retrySetup!()}>
+          {translate("jobCard.tryAgain")}
+        </Button>
       )}
     </View>
   );
   const debugLogButton = downloader.getDebugLogFileUri && (
-    <Button
-      kind="plain"
-      icon="bug-outline"
-      label={translate(isSendingLog ? "home.debugLogPreparing" : "home.debugLogSend")}
-      onPress={sendLog}
-      isBusy={isSendingLog}
-    />
+    <Button variant="plain" icon="bug-outline" onClick={sendLog} loading={isSendingLog}>
+      {translate(isSendingLog ? "home.debugLogPreparing" : "home.debugLogSend")}
+    </Button>
   );
   const labelOf = (format: MediaFormat) =>
     translate(QUALITY_OPTIONS[format].find((option) => option.value === form.qualities[format])!.labelKey);

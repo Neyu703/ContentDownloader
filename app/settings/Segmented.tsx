@@ -1,7 +1,7 @@
 import { Segmented as LibrarySegmented } from "@neyu703/react-lib/native";
 import { useId } from "react";
 
-/** The library's segmented control under its former props, for Home until it uses it directly. */
+/** The library's segmented control under its former props, for the download form until it uses it directly. */
 export function Segmented<T extends string>({
   label,
   options,

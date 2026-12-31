@@ -1,7 +1,7 @@
 import { Select } from "@neyu703/react-lib/native";
 import { useId } from "react";
 
-/** The library's select under its former props, for Home until it uses it directly. */
+/** The library's select under its former props, for the download form until it uses it directly. */
 export function Dropdown<T extends string>({
   options,
   value,

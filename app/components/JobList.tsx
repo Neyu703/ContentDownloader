@@ -1,18 +1,15 @@
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Button, EmptyState, Fold, UndoBar } from "@neyu703/react-lib/native";
 import { downloader } from "../downloader";
 import type { JobState } from "../downloader/types";
 import type { JobListState } from "../hooks/useJobList";
 import { useNow } from "../hooks/useNow";
 import { isActivePhase, isFinishedPhase } from "../lib/format";
 import { displayTitle } from "../lib/title";
-import { Reveal } from "../motion/Reveal";
 import { useStyles } from "../styles/useStyles";
-import { Button } from "./Button";
-import { EmptyState } from "./EmptyState";
 import { JobRow, type JobRowActions } from "./JobRow";
-import { UndoBar } from "./UndoBar";
 
 /**
  * Tallies each playlist group's done/total counts in one pass, so consecutive jobs sharing a
@@ -93,30 +90,42 @@ export function JobList({
         <Text style={styles.downloadsTitle} accessibilityRole="header">
           {translate("home.downloadsTitle")}
         </Text>
-        {hasFinishedJob && <Button kind="plain" label={translate("home.clearFinished")} onPress={list.clearFinished} />}
+        {hasFinishedJob && (
+          <Button variant="plain" onClick={list.clearFinished}>
+            {translate("home.clearFinished")}
+          </Button>
+        )}
       </View>
-      <Reveal isOpen={unfinishedCount > 1 || failedJobs.length > 1} startsOpen>
+      <Fold isOpen={unfinishedCount > 1 || failedJobs.length > 1} startsOpen>
         <View style={styles.downloadsActions}>
-          {unfinishedCount > 1 && <Button kind="plain" icon="close" label={translate("home.cancelAll")} onPress={list.cancelAll} />}
+          {unfinishedCount > 1 && (
+            <Button variant="plain" icon="close" onClick={list.cancelAll}>
+              {translate("home.cancelAll")}
+            </Button>
+          )}
           {failedJobs.length > 1 && (
-            <Button kind="plain" icon="refresh" label={translate("home.retryFailed")} onPress={() => onRetryAll(failedJobs)} />
+            <Button variant="plain" icon="refresh" onClick={() => onRetryAll(failedJobs)}>
+              {translate("home.retryFailed")}
+            </Button>
           )}
         </View>
-      </Reveal>
+      </Fold>
       <View testID="job-list">{renderedJobs}</View>
-      <Reveal isOpen={visibleJobs.length === 0} startsOpen>
-        <EmptyState icon="cloud-download-outline" title={translate("home.empty")} hint={translate("home.emptyHint")} />
-      </Reveal>
-      <Reveal isOpen={list.cancelledCount > 0}>
+      <Fold isOpen={visibleJobs.length === 0} startsOpen>
+        <EmptyState icon="cloud-download-outline" title={translate("home.empty")}>
+          {translate("home.emptyHint")}
+        </EmptyState>
+      </Fold>
+      <Fold isOpen={list.cancelledCount > 0}>
         <View style={styles.downloadsFooter}>
-          <UndoBar text={translate("home.cancelledAll", { count: list.cancelledCount })} onUndo={list.undoCancelAll} />
+          <UndoBar onUndo={list.undoCancelAll}>{translate("home.cancelledAll", { count: list.cancelledCount })}</UndoBar>
         </View>
-      </Reveal>
-      <Reveal isOpen={list.clearedCount > 0}>
+      </Fold>
+      <Fold isOpen={list.clearedCount > 0}>
         <View style={styles.downloadsFooter}>
-          <UndoBar text={translate("history.removed", { count: list.clearedCount })} onUndo={list.undoClear} />
+          <UndoBar onUndo={list.undoClear}>{translate("history.removed", { count: list.clearedCount })}</UndoBar>
         </View>
-      </Reveal>
+      </Fold>
     </View>
   );
 }

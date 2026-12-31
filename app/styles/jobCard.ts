@@ -144,17 +144,13 @@ export function makeJobCardStyles(colors: ThemeColors, scale = 1) {
       fontWeight: "600",
       fontVariant: TABULAR,
     },
+    // The empty bar of a paused or waiting download; it matches the library's ProgressBar.
     progressTrack: {
       width: "100%",
       height: 6 * scale,
       borderRadius: 3 * scale,
       backgroundColor: colors.border,
       overflow: "hidden",
-    },
-    progressFill: {
-      height: "100%",
-      backgroundColor: colors.accentText,
-      borderRadius: 3 * scale,
     },
     debugBox: {
       width: "100%",
