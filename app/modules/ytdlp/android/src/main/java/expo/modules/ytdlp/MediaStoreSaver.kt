@@ -9,6 +9,11 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.documentfile.provider.DocumentFile
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.concurrent.CancellationException
+
+private const val COPY_BUFFER_BYTES = 64 * 1024
 
 /**
  * Saves a file from the app's private cache into either a user-chosen folder (Storage Access
@@ -18,10 +23,16 @@ import java.io.File
  */
 object MediaStoreSaver {
     /** Copies `sourcePath` into `uri`, deleting it via `cleanup` and rethrowing on any failure. */
-    private fun writeAndCleanupOnFailure(uri: Uri, resolver: ContentResolver, sourcePath: String, cleanup: () -> Unit) {
+    private fun writeAndCleanupOnFailure(
+        uri: Uri,
+        resolver: ContentResolver,
+        sourcePath: String,
+        isStopped: () -> Boolean,
+        cleanup: () -> Unit
+    ) {
         try {
             resolver.openOutputStream(uri)?.use { output ->
-                File(sourcePath).inputStream().use { input -> input.copyTo(output) }
+                File(sourcePath).inputStream().use { input -> copyUnlessStopped(input, output, isStopped) }
             } ?: throw IllegalStateException("errors.saveOpenFailed")
         } catch (error: Throwable) {
             cleanup()
@@ -29,18 +40,34 @@ object MediaStoreSaver {
         }
     }
 
-    fun saveToDownloads(context: Context, sourcePath: String, filename: String, mimeType: String): String {
+    private fun copyUnlessStopped(input: InputStream, output: OutputStream, isStopped: () -> Boolean) {
+        val buffer = ByteArray(COPY_BUFFER_BYTES)
+        do {
+            val length = input.read(buffer)
+            if (isStopped()) throw CancellationException("saving stopped")
+            if (length > 0) output.write(buffer, 0, length)
+        } while (length >= 0)
+    }
+
+    /** Once [isStopped] says so, the copy is given up and nothing of it stays. */
+    fun saveToDownloads(
+        context: Context,
+        sourcePath: String,
+        filename: String,
+        mimeType: String,
+        isStopped: () -> Boolean = { false }
+    ): String {
         val appContext = context.applicationContext
         val customFolderUri = DownloadsFolderPreference.getUri(appContext)
         return if (customFolderUri != null) {
-            saveToCustomFolder(appContext, customFolderUri, sourcePath, filename, mimeType)
+            saveToCustomFolder(appContext, customFolderUri, sourcePath, filename, mimeType, isStopped)
         } else {
-            saveToPublicDownloads(appContext, sourcePath, filename, mimeType)
+            saveToPublicDownloads(appContext, sourcePath, filename, mimeType, isStopped)
         }
     }
 
     /** Android dedupes a colliding display name on its own (appends " (1)", " (2)", ...), so no manual uniqueness handling is needed here. */
-    private fun saveToPublicDownloads(context: Context, sourcePath: String, filename: String, mimeType: String): String {
+    private fun saveToPublicDownloads(context: Context, sourcePath: String, filename: String, mimeType: String, isStopped: () -> Boolean): String {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             throw UnsupportedOperationException("errors.saveRequiresAndroid10")
         }
@@ -54,7 +81,7 @@ object MediaStoreSaver {
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
             ?: throw IllegalStateException("errors.saveInsertFailed")
 
-        writeAndCleanupOnFailure(uri, resolver, sourcePath) { resolver.delete(uri, null, null) }
+        writeAndCleanupOnFailure(uri, resolver, sourcePath, isStopped) { resolver.delete(uri, null, null) }
         return uri.toString()
     }
 
@@ -64,14 +91,14 @@ object MediaStoreSaver {
      * reachable (deleted, moved, or on removed external storage), hence the explicit
      * errors.saveFolderUnavailable rather than silently falling back to the public Downloads folder.
      */
-    private fun saveToCustomFolder(context: Context, treeUri: Uri, sourcePath: String, filename: String, mimeType: String): String {
+    private fun saveToCustomFolder(context: Context, treeUri: Uri, sourcePath: String, filename: String, mimeType: String, isStopped: () -> Boolean): String {
         val folder = DocumentFile.fromTreeUri(context, treeUri)
             ?.takeIf { it.canWrite() }
             ?: throw IllegalStateException("errors.saveFolderUnavailable")
         val file = folder.createFile(mimeType, filename)
             ?: throw IllegalStateException("errors.saveInsertFailed")
 
-        writeAndCleanupOnFailure(file.uri, context.contentResolver, sourcePath) { file.delete() }
+        writeAndCleanupOnFailure(file.uri, context.contentResolver, sourcePath, isStopped) { file.delete() }
         return file.uri.toString()
     }
 }

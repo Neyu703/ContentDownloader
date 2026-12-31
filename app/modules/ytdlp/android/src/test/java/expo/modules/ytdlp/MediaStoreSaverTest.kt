@@ -88,6 +88,21 @@ class MediaStoreSaverTest {
 
     @Config(sdk = [29])
     @Test
+    fun `deletes the entry when it is stopped while copying`() {
+        val uri = mockk<Uri>()
+        val output = java.io.ByteArrayOutputStream()
+        every { resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, any()) } returns uri
+        every { resolver.openOutputStream(uri) } returns output
+
+        assertThrows(java.util.concurrent.CancellationException::class.java) {
+            MediaStoreSaver.saveToDownloads(context, sourceFile.absolutePath, "song.mp3", "audio/mpeg") { true }
+        }
+        assertEquals(0, output.size())
+        verify { resolver.delete(uri, null, null) }
+    }
+
+    @Config(sdk = [29])
+    @Test
     fun `deletes the entry and rethrows when copying the file throws`() {
         val uri = mockk<Uri>()
         every { resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, any()) } returns uri
