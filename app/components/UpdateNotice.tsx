@@ -1,9 +1,9 @@
 import { useEffect } from "react";
 import { Linking, Platform, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Button } from "@neyu703/react-lib/native";
 import { checkOncePerDay, skipVersion, useUpdateCheck } from "../lib/updateCheck";
 import { useStyles } from "../styles/useStyles";
-import { Button } from "./Button";
 
 /** More would push the form off a small screen. */
 const MAX_NOTES = 4;
@@ -30,8 +30,12 @@ export function UpdateNotice() {
         </Text>
       ))}
       <View style={styles.jobActions}>
-        <Button kind="tinted" icon="download-outline" label={translate("update.download")} onPress={() => void Linking.openURL(release.url)} />
-        <Button kind="plain" label={translate("update.skip")} onPress={() => void skipVersion(release.version)} />
+        <Button icon="download-outline" onClick={() => void Linking.openURL(release.url)}>
+          {translate("update.download")}
+        </Button>
+        <Button variant="plain" onClick={() => void skipVersion(release.version)}>
+          {translate("update.skip")}
+        </Button>
       </View>
     </View>
   );

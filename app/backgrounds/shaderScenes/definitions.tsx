@@ -1,4 +1,4 @@
-import { SCENES, ShaderBackground, sceneOfDay, type SceneId } from "@neyu703/react-lib/backgrounds";
+import { ShaderBackground, type SceneId } from "@neyu703/react-lib/backgrounds";
 import { useEffect, useState, type ComponentType } from "react";
 import { createParamsPanel } from "../createParamsPanel";
 import { scenePreview } from "../scenePreview";
@@ -6,6 +6,33 @@ import type { BackgroundDefinition } from "../types";
 
 export interface ShaderSceneParams {
   speed: number;
+}
+
+/** The library has more; one is offered here once the app has a name for it in every language. */
+export const SCENE_IDS = [
+  "horizon",
+  "aurora",
+  "starfield",
+  "contour",
+  "silk",
+  "shards",
+  "fibres",
+  "rain",
+  "tunnel",
+  "lava",
+  "circuit",
+  "crystal",
+  "deepsea",
+  "galaxy",
+  "ripples",
+] as const satisfies readonly SceneId[];
+
+const DAY_MS = 86_400_000;
+
+/** The scenes take turns, one a day by the calendar of the device. */
+function sceneOfDay(date: Date): SceneId {
+  const day = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS;
+  return SCENE_IDS[day % SCENE_IDS.length];
 }
 
 const DEFAULT_PARAMS: ShaderSceneParams = { speed: 1 };
@@ -18,9 +45,9 @@ const ShaderSceneParamsPanel = createParamsPanel<ShaderSceneParams>([
 ]);
 
 function DailyBackground({ params }: { params: ShaderSceneParams }) {
-  const [id, setId] = useState<SceneId>(() => sceneOfDay(new Date()).id);
+  const [id, setId] = useState<SceneId>(() => sceneOfDay(new Date()));
   useEffect(() => {
-    const timer = setInterval(() => setId(sceneOfDay(new Date()).id), DAY_CHECK_MS);
+    const timer = setInterval(() => setId(sceneOfDay(new Date())), DAY_CHECK_MS);
     return () => clearInterval(timer);
   }, []);
   return <ShaderBackground scene={id} speed={params.speed} />;
@@ -28,7 +55,7 @@ function DailyBackground({ params }: { params: ShaderSceneParams }) {
 
 /** Shows today's scene. */
 function DailyPreview() {
-  const [Preview] = useState(() => scenePreview(sceneOfDay(new Date()).id));
+  const [Preview] = useState(() => scenePreview(sceneOfDay(new Date())));
   return <Preview />;
 }
 
@@ -44,12 +71,12 @@ function define(
 /** The shared library's own scenes, preceded by the one that changes every day. */
 export const shaderSceneDefinitions: BackgroundDefinition<ShaderSceneParams>[] = [
   define("daily", "background.dailyName", DailyBackground, DailyPreview),
-  ...SCENES.map((scene) =>
+  ...SCENE_IDS.map((id) =>
     define(
-      scene.id,
-      `background.scene.${scene.id}`,
-      ({ params }) => <ShaderBackground scene={scene.id} speed={params.speed} />,
-      scenePreview(scene.id),
+      id,
+      `background.scene.${id}`,
+      ({ params }) => <ShaderBackground scene={id} speed={params.speed} />,
+      scenePreview(id),
     ),
   ),
 ];

@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { Image, Text, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { useTranslation } from "react-i18next";
+import { Segmented } from "@neyu703/react-lib/native";
 import { Icon } from "../../components/Icon";
-import { Segmented } from "../../settings/Segmented";
 import { useStyles } from "../../styles/useStyles";
 import type { ThemeColors } from "../../theme/colors";
 import { contrast, mix } from "../../theme/contrast";
@@ -98,10 +98,11 @@ function ParamsPanel({ params, onChange }: { params: OwnPictureParams; onChange:
     <View>
       <Text style={styles.label}>{translate(`background.own.${name}`)}</Text>
       <Segmented
+        id={`own-picture-${name}`}
         label={translate(`background.own.${name}`)}
-        options={LEVELS.map((value) => ({ value, label: translate(`background.own.${name}Level.${value}`) }))}
+        options={LEVELS.map((value) => [value, translate(`background.own.${name}Level.${value}`)] as const)}
         value={params[name]}
-        onChange={(level) => onChange({ ...params, [name]: level })}
+        onPick={(level) => onChange({ ...params, [name]: level })}
       />
     </View>
   );

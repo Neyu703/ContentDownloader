@@ -53,7 +53,7 @@ describe("ChangelogModal", () => {
   it("calls onClose when the overlay is pressed", async () => {
     const onClose = jest.fn();
     await render(<ChangelogModal visible onClose={onClose} />);
-    await fireEvent.press(screen.getByTestId("dropdown-overlay"));
+    await fireEvent.press(screen.getByTestId("sheet-backdrop"));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

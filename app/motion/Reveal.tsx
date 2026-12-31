@@ -1,6 +1,6 @@
+import { usePresence } from "@neyu703/react-lib/native";
 import { useRef, useState, type ReactNode } from "react";
 import { Animated, View } from "react-native";
-import { usePresence } from "./usePresence";
 
 /**
  * Folds its content open and shut, so that nothing below it jumps. While it closes it keeps showing

@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Button, Notice } from "@neyu703/react-lib/native";
 import { downloader } from "../downloader";
 import type { ThumbnailSource } from "../downloader/types";
 import { displayTitle } from "../lib/title";
 import { useStyles } from "../styles/useStyles";
-import { Button } from "./Button";
-import { Notice } from "./Notice";
 
 /** Saves only the preview picture. Give it a `key` per video, so that its state starts over. */
 export function ThumbnailSaveButton({ video }: { video: ThumbnailSource }) {
@@ -28,17 +27,18 @@ export function ThumbnailSaveButton({ video }: { video: ThumbnailSource }) {
   return (
     <View style={styles.thumbnailSave}>
       <Button
-        kind="plain"
+        variant="plain"
         icon={state === "saved" ? "checkmark" : "image-outline"}
-        label={state === "saving" ? translate("jobCard.saving") : label}
-        onPress={save}
-        isBusy={state === "saving"}
-        accessibilityLabel={translate("jobCard.actionAccessibilityLabel", {
+        onClick={save}
+        loading={state === "saving"}
+        aria-label={translate("jobCard.actionAccessibilityLabel", {
           action: label,
           title: displayTitle(video.title) ?? video.url,
         })}
-      />
-      {state === "error" && <Notice kind="error" text={translate("jobCard.thumbnailFailed")} />}
+      >
+        {state === "saving" ? translate("jobCard.saving") : label}
+      </Button>
+      {state === "error" && <Notice tone="error">{translate("jobCard.thumbnailFailed")}</Notice>}
     </View>
   );
 }

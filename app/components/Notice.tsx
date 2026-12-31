@@ -1,21 +1,8 @@
-import { Text, View } from "react-native";
-import { useStyles } from "../styles/useStyles";
-import { useTheme } from "../theme/ThemeContext";
-import { Icon, type IconName } from "./Icon";
+import { Notice as LibraryNotice } from "@neyu703/react-lib/native";
 
-const ICONS = { error: "alert-circle", success: "checkmark-circle", info: "information-circle" } as const satisfies Record<string, IconName>;
+const TONES = { error: "error", success: "ok", info: "info" } as const;
 
-/** One line of feedback; the icon carries the colour, the text stays readable. */
-export function Notice({ kind, text }: { kind: keyof typeof ICONS; text: string }) {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  const color = { error: colors.danger, success: colors.success, info: colors.textMuted }[kind];
-  return (
-    <View style={styles.notice}>
-      <Icon name={ICONS[kind]} size={18} color={color} />
-      <Text style={styles.noticeText} accessibilityRole={kind === "error" ? "alert" : undefined} accessibilityLiveRegion="polite">
-        {text}
-      </Text>
-    </View>
-  );
+/** The library's notice under its former props, for Home, History and settings until they use it directly. */
+export function Notice({ kind, text }: { kind: keyof typeof TONES; text: string }) {
+  return <LibraryNotice tone={TONES[kind]}>{text}</LibraryNotice>;
 }

@@ -1,11 +1,10 @@
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { ListGroup, ListRow, Segmented, SwitchRow } from "@neyu703/react-lib/native";
 import { useDisplayPreferences } from "../display/DisplayPreferencesContext";
 import { DEBUG_FIELD_IDS, SIZE_SCALE_FACTORS, type SizeLevel } from "../display/displayPreferences";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
-import { Segmented } from "./Segmented";
-import { SettingsGroup, SettingsRow, SettingsSwitchRow } from "./SettingsList";
 
 const SIZE_LEVELS: SizeLevel[] = ["original", "comfortable", "spacious"];
 
@@ -78,49 +77,51 @@ export function DisplayPage() {
   const { preferences, setJobCardSize, setFormSize, setDebugFieldVisible, setAllDebugFieldsVisible } =
     useDisplayPreferences();
 
-  const sizeOptions = SIZE_LEVELS.map((level) => ({ value: level, label: translate(`displaySettings.size.${level}`) }));
+  const sizeOptions = SIZE_LEVELS.map((level) => [level, translate(`displaySettings.size.${level}`)] as const);
   const allFieldsVisible = DEBUG_FIELD_IDS.every((id) => preferences.debugFields[id]);
 
   return (
     <>
-      <SettingsGroup title={translate("displaySettings.jobCardSizeLabel")}>
+      <ListGroup title={translate("displaySettings.jobCardSizeLabel")}>
         <View style={styles.settingsPanel}>
           <JobCardSizePreview scale={SIZE_SCALE_FACTORS[preferences.jobCardSize]} />
           <Segmented
+            id="job-card-size"
             label={translate("displaySettings.jobCardSizeLabel")}
             options={sizeOptions}
             value={preferences.jobCardSize}
-            onChange={setJobCardSize}
+            onPick={setJobCardSize}
           />
         </View>
-      </SettingsGroup>
+      </ListGroup>
 
-      <SettingsGroup title={translate("displaySettings.formSizeLabel")}>
+      <ListGroup title={translate("displaySettings.formSizeLabel")}>
         <View style={styles.settingsPanel}>
           <FormSizePreview scale={SIZE_SCALE_FACTORS[preferences.formSize]} />
           <Segmented
+            id="form-size"
             label={translate("displaySettings.formSizeLabel")}
             options={sizeOptions}
             value={preferences.formSize}
-            onChange={setFormSize}
+            onPick={setFormSize}
           />
         </View>
-      </SettingsGroup>
+      </ListGroup>
 
-      <SettingsGroup title={translate("displaySettings.debugFieldsLabel")}>
+      <ListGroup title={translate("displaySettings.debugFieldsLabel")}>
         {DEBUG_FIELD_IDS.map((id) => (
-          <SettingsSwitchRow
+          <SwitchRow
             key={id}
             label={translate(`displaySettings.debugField.${id}`)}
-            value={preferences.debugFields[id]}
+            checked={preferences.debugFields[id]}
             onChange={(visible) => setDebugFieldVisible(id, visible)}
           />
         ))}
-        <SettingsRow
+        <ListRow
           label={translate(allFieldsVisible ? "displaySettings.deselectAllFields" : "displaySettings.selectAllFields")}
-          onPress={() => setAllDebugFieldsVisible(!allFieldsVisible)}
+          onClick={() => setAllDebugFieldsVisible(!allFieldsVisible)}
         />
-      </SettingsGroup>
+      </ListGroup>
     </>
   );
 }

@@ -1,11 +1,8 @@
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Button, ListRow, Segmented, Sheet } from "@neyu703/react-lib/native";
 import { NO_FILTER, type HistoryFilter, type HistorySort } from "../lib/historyFilter";
-import { Segmented } from "../settings/Segmented";
-import { SettingsRow } from "../settings/SettingsList";
 import { useStyles } from "../styles/useStyles";
-import { Button } from "./Button";
-import { OverlayModal } from "./OverlayModal";
 
 type FormatChoice = "all" | "audio" | "video";
 
@@ -31,32 +28,33 @@ export function HistoryFilterSheet({
   const styles = useStyles();
   const { t: translate } = useTranslation();
   const siteRow = (site: string | null, label: string) => (
-    <SettingsRow
+    <ListRow
       key={label}
       label={label}
-      isRadio
-      trailing={filter.site === site ? "chosen" : undefined}
-      onPress={() => onChange({ ...filter, site })}
+      trailing={filter.site === site ? "chosen" : "unchosen"}
+      onClick={() => onChange({ ...filter, site })}
     />
   );
   return (
-    <OverlayModal visible={visible} onClose={onClose} title={translate("history.filter")}>
+    <Sheet open={visible} onClose={onClose} title={translate("history.filter")}>
       <View>
         <Text style={styles.label}>{translate("history.sort")}</Text>
         <Segmented
+          id="history-sort"
           label={translate("history.sort")}
-          options={SORTS.map((value) => ({ value, label: translate(`history.sortBy.${value}`) }))}
+          options={SORTS.map((value) => [value, translate(`history.sortBy.${value}`)] as const)}
           value={filter.sort}
-          onChange={(sort) => onChange({ ...filter, sort })}
+          onPick={(sort) => onChange({ ...filter, sort })}
         />
       </View>
       <View>
         <Text style={styles.label}>{translate("home.formatLabel")}</Text>
         <Segmented
+          id="history-format"
           label={translate("home.formatLabel")}
-          options={FORMAT_CHOICES.map((value) => ({ value, label: translate(`history.formats.${value}`) }))}
+          options={FORMAT_CHOICES.map((value) => [value, translate(`history.formats.${value}`)] as const)}
           value={filter.format ?? "all"}
-          onChange={(choice) => onChange({ ...filter, format: choice === "all" ? null : choice })}
+          onPick={(choice) => onChange({ ...filter, format: choice === "all" ? null : choice })}
         />
       </View>
       {sites.length > 1 && (
@@ -68,7 +66,7 @@ export function HistoryFilterSheet({
           </View>
         </View>
       )}
-      <Button kind="tinted" label={translate("history.clearFilters")} onPress={() => onChange(NO_FILTER)} />
-    </OverlayModal>
+      <Button onClick={() => onChange(NO_FILTER)}>{translate("history.clearFilters")}</Button>
+    </Sheet>
   );
 }

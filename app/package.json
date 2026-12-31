@@ -4,7 +4,7 @@
   "main": "index.ts",
   "dependencies": {
     "@expo/vector-icons": "15.1.1",
-    "@neyu703/react-lib": "github:Neyu703/react-lib#f7844db1fbba387d47bd1d31a5cb78261bb49576",
+    "@neyu703/react-lib": "github:Neyu703/react-lib#acaec8a459da1835855119af0f65b0f5e507d0b3",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-navigation/bottom-tabs": "^7.24.0",
     "@react-navigation/native": "^7.5.5",

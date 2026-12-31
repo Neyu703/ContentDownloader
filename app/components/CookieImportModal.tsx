@@ -3,17 +3,13 @@ import { Text, TextInput, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import * as DocumentPicker from "expo-document-picker";
 import { useTranslation } from "react-i18next";
+import { Button, ExternalLink, Field, IconButton, Notice, Sheet } from "@neyu703/react-lib/native";
 import { downloader } from "../downloader";
 import { looksLikeNetscapeCookiesFile } from "../lib/cookies";
 import { errorText } from "../lib/errorText";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
-import { Button, IconButton } from "./Button";
-import { Field } from "./Field";
 import { Icon } from "./Icon";
-import { Link } from "./Link";
-import { Notice } from "./Notice";
-import { OverlayModal } from "./OverlayModal";
 
 type CookiesStatus = { present: boolean; updatedAt: string | null };
 
@@ -140,7 +136,7 @@ export function CookieImportModal({ visible, onClose }: { visible: boolean; onCl
   const steps = translate("cookieImport.steps", { returnObjects: true }) as unknown as string[];
 
   return (
-    <OverlayModal visible={visible} onClose={onClose} title={translate("cookieImport.title")}>
+    <Sheet open={visible} onClose={onClose} title={translate("cookieImport.title")}>
       {steps.map((step, index) => (
         <View key={index}>
           <Text style={styles.cookieImportStep}>
@@ -148,8 +144,8 @@ export function CookieImportModal({ visible, onClose }: { visible: boolean; onCl
           </Text>
           {index === 0 && (
             <View style={styles.cookieImportLinksRow}>
-              <Link label={translate("cookieImport.chromeLink")} url={CHROME_EXTENSION_URL} />
-              <Link label={translate("cookieImport.firefoxLink")} url={FIREFOX_EXTENSION_URL} />
+              <ExternalLink href={CHROME_EXTENSION_URL}>{translate("cookieImport.chromeLink")}</ExternalLink>
+              <ExternalLink href={FIREFOX_EXTENSION_URL}>{translate("cookieImport.firefoxLink")}</ExternalLink>
             </View>
           )}
         </View>
@@ -163,39 +159,40 @@ export function CookieImportModal({ visible, onClose }: { visible: boolean; onCl
         <Icon name="document-text-outline" size={30} color={colors.textMuted} />
         <Text style={styles.cookieImportDropHint}>{translate("cookieImport.dropHint")}</Text>
         <Text style={styles.cookieImportDropOr}>{translate("cookieImport.dropOr")}</Text>
-        <Button kind="tinted" label={translate("cookieImport.pickFileButton")} onPress={handlePickFile} />
+        <Button onClick={handlePickFile}>{translate("cookieImport.pickFileButton")}</Button>
       </View>
       <Text style={styles.cookieImportStep}>{translate("cookieImport.manualPasteLabel")}</Text>
       <Field>
-        {(focusProps) => (
+        {(input) => (
           <>
             <TextInput
-              {...focusProps}
-              style={styles.fieldInput}
+              {...input}
               placeholder={translate("cookieImport.pasteHint")}
-              placeholderTextColor={colors.textFaint}
               value={cookiesText}
               onChangeText={setCookiesText}
               multiline
             />
-            <IconButton icon="clipboard-outline" label={translate("cookieImport.pasteHint")} onPress={handlePaste} />
+            <IconButton icon="clipboard-outline" label={translate("cookieImport.pasteHint")} onClick={handlePaste} />
           </>
         )}
       </Field>
-      <Notice
-        kind={status?.present ? "success" : "info"}
-        text={
+      <Notice tone={status?.present ? "ok" : "info"}>{
           status?.present
             ? translate("settings.cookieImportStatusPresent", {
                 date: status.updatedAt ? new Date(status.updatedAt).toLocaleString(i18n.language) : "",
               })
             : translate("settings.cookieImportStatusAbsent")
-        }
-      />
-      {successMessage && <Notice kind="success" text={successMessage} />}
-      {errorMessage && <Notice kind="error" text={errorMessage} />}
-      <Button label={translate("cookieImport.saveButton")} onPress={handleSave} isBusy={isSaving} />
-      {status?.present && <Button kind="plain" label={translate("settings.cookieImportClearButton")} onPress={handleClear} />}
-    </OverlayModal>
+        }</Notice>
+      {successMessage && <Notice tone="ok">{successMessage}</Notice>}
+      {errorMessage && <Notice tone="error">{errorMessage}</Notice>}
+      <Button variant="primary" onClick={handleSave} loading={isSaving}>
+        {translate("cookieImport.saveButton")}
+      </Button>
+      {status?.present && (
+        <Button variant="plain" onClick={handleClear}>
+          {translate("settings.cookieImportClearButton")}
+        </Button>
+      )}
+    </Sheet>
   );
 }

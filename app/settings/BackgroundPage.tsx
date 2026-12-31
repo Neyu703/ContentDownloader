@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { ListGroup, Notice } from "@neyu703/react-lib/native";
 import { useBackground } from "../backgrounds/BackgroundContext";
 import { NONE_BACKGROUND_ID } from "../backgrounds/backgroundPreference";
 import { backgroundRegistry } from "../backgrounds/registry";
 import type { BackgroundDefinition } from "../backgrounds/types";
-import { Notice } from "../components/Notice";
 import { useStyles } from "../styles/useStyles";
 import { ChoiceCard, ChoiceGallery } from "./ChoiceGallery";
-import { SettingsGroup } from "./SettingsList";
 
 export function BackgroundPage() {
   const styles = useStyles();
@@ -33,14 +32,14 @@ export function BackgroundPage() {
 
   return (
     <>
-      {hasPickError && <Notice kind="error" text={translate("background.own.failed")} />}
+      {hasPickError && <Notice tone="error">{translate("background.own.failed")}</Notice>}
       {/* Above the gallery, so a change is not hidden below twenty pictures. */}
       {chosen?.ParamsPanel && (
-        <SettingsGroup title={translate("background.adjust", { name: translate(chosen.labelKey) })}>
+        <ListGroup title={translate("background.adjust", { name: translate(chosen.labelKey) })}>
           <View style={styles.settingsPanel}>
             <chosen.ParamsPanel params={params} onChange={(next) => setBackground(backgroundId, next)} />
           </View>
-        </SettingsGroup>
+        </ListGroup>
       )}
       <ChoiceGallery label={translate("background.title")}>
         <ChoiceCard

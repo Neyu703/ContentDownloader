@@ -1,16 +1,13 @@
 import { useEffect, useState } from "react";
 import { FlatList, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Button, Notice, SearchField, Sheet } from "@neyu703/react-lib/native";
 import type { MediaFormat, PlaylistInfo } from "../downloader/types";
 import { countSelectedEntries, countUnloadedEntries, isAllPlaylistEntriesSelected, playlistConfirmLabel } from "../lib/format";
 import { fold } from "../lib/historySearch";
 import { useStyles } from "../styles/useStyles";
 import { displayTitle } from "../lib/title";
-import { Button } from "./Button";
-import { Notice } from "./Notice";
-import { OverlayModal } from "./OverlayModal";
 import { PlaylistEntryRow } from "./PlaylistEntryRow";
-import { SearchField } from "./SearchField";
 
 export interface PlaylistPickerViewState {
   info: PlaylistInfo;
@@ -84,35 +81,32 @@ export function PlaylistPickerModal({
     }
   }
   return (
-    <OverlayModal
-      visible={picker !== null}
+    <Sheet
+      open={picker !== null}
       onClose={onCancel}
       title={picker ? `${displayTitle(picker.info.title)}${picker.info.totalCount != null ? ` (${picker.info.totalCount})` : ""}` : ""}
-      isTall
+      tall
     >
       {picker && (
         <>
-          <SearchField value={query} onChange={setQuery} placeholder={translate("playlist.search")} clearLabel={translate("history.clearSearch")} />
+          <SearchField
+            id="playlist-search"
+            value={query}
+            onChange={setQuery}
+            label={translate("playlist.search")}
+            clearLabel={translate("history.clearSearch")}
+          />
           <View style={styles.playlistTools}>
-            <Button
-              kind="plain"
-              label={translate(isAllPlaylistEntriesSelected(picker) ? "playlist.deselectAll" : "playlist.selectAll")}
-              onPress={onToggleAll}
-              disabled={picker.isConfirming}
-            />
-            <Button
-              kind="plain"
-              label={translate(range ? "playlist.cancelRange" : "playlist.pickRange")}
-              onPress={() => setRange(range ? null : {})}
-              disabled={picker.isConfirming}
-            />
+            <Button variant="plain" onClick={onToggleAll} disabled={picker.isConfirming}>
+              {translate(isAllPlaylistEntriesSelected(picker) ? "playlist.deselectAll" : "playlist.selectAll")}
+            </Button>
+            <Button variant="plain" onClick={() => setRange(range ? null : {})} disabled={picker.isConfirming}>
+              {translate(range ? "playlist.cancelRange" : "playlist.pickRange")}
+            </Button>
             {picker.known.size > 0 && (
-              <Button
-                kind="plain"
-                label={translate(picker.isSkippingKnown ? "playlist.takeKnown" : "playlist.skipKnown", { count: picker.known.size })}
-                onPress={onToggleSkipKnown}
-                disabled={picker.isConfirming}
-              />
+              <Button variant="plain" onClick={onToggleSkipKnown} disabled={picker.isConfirming}>
+                {translate(picker.isSkippingKnown ? "playlist.takeKnown" : "playlist.skipKnown", { count: picker.known.size })}
+              </Button>
             )}
           </View>
           {range && (
@@ -146,7 +140,7 @@ export function PlaylistPickerModal({
             ListFooterComponent={
               picker.isLoadingMore ? (
                 <View style={styles.playlistLoadingMore}>
-                  <Notice kind="info" text={translate("playlist.loadingMore")} />
+                  <Notice tone="info">{translate("playlist.loadingMore")}</Notice>
                 </View>
               ) : visibleIndexes.length === 0 ? (
                 <Text style={styles.playlistHint}>{translate("history.noMatches")}</Text>
@@ -155,22 +149,19 @@ export function PlaylistPickerModal({
           />
           {picker.hasLoadError && (
             <View style={styles.playlistLoadError}>
-              <Notice kind="error" text={translate("playlist.loadFailed")} />
-              <Button kind="tinted" icon="refresh" label={translate("playlist.loadAgain")} onPress={onLoadMore} />
+              <Notice tone="error">{translate("playlist.loadFailed")}</Notice>
+              <Button icon="refresh" onClick={onLoadMore}>
+                {translate("playlist.loadAgain")}
+              </Button>
             </View>
           )}
-          <Button
-            label={
-              picker.isConfirming
-                ? translate("playlist.loadingRest", { loaded: picker.info.entries.length, total: picker.info.totalCount })
-                : playlistConfirmLabel(translate, format, selectedCount)
-            }
-            onPress={onConfirm}
-            disabled={selectedCount === 0}
-            isBusy={picker.isConfirming}
-          />
+          <Button variant="primary" onClick={onConfirm} disabled={selectedCount === 0} loading={picker.isConfirming}>
+            {picker.isConfirming
+              ? translate("playlist.loadingRest", { loaded: picker.info.entries.length, total: picker.info.totalCount })
+              : playlistConfirmLabel(translate, format, selectedCount)}
+          </Button>
         </>
       )}
-    </OverlayModal>
+    </Sheet>
   );
 }

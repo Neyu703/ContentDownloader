@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Button, Notice } from "@neyu703/react-lib/native";
 import type { JobState } from "../downloader/types";
 import { Reveal } from "../motion/Reveal";
 import { useStyles } from "../styles/useStyles";
-import { Button } from "./Button";
 import { CookieImportModal } from "./CookieImportModal";
-import { Notice } from "./Notice";
 
 /** Failures that go away with the cookies of an account. */
 const LOGIN_ERRORS = new Set(
@@ -24,7 +23,7 @@ export function JobError({ job }: { job: JobState }) {
   const needsLogin = LOGIN_ERRORS.has(errorKey);
   return (
     <View style={styles.jobError}>
-      <Notice kind="error" text={translate(errorKey, job.errorParams)} />
+      <Notice tone="error">{translate(errorKey, job.errorParams)}</Notice>
       <Reveal isOpen={isExpanded}>
         <Text style={styles.jobErrorDetails} selectable>
           {raw}
@@ -32,13 +31,15 @@ export function JobError({ job }: { job: JobState }) {
       </Reveal>
       {(needsLogin || raw !== undefined) && (
         <View style={styles.jobErrorActions}>
-          {needsLogin && <Button kind="plain" icon="key-outline" label={translate("jobCard.importCookies")} onPress={() => setIsImportingCookies(true)} />}
+          {needsLogin && (
+            <Button variant="plain" icon="key-outline" onClick={() => setIsImportingCookies(true)}>
+              {translate("jobCard.importCookies")}
+            </Button>
+          )}
           {raw !== undefined && (
-            <Button
-              kind="plain"
-              label={translate(isExpanded ? "jobCard.hideErrorDetails" : "jobCard.errorDetails")}
-              onPress={() => setIsExpanded((expanded) => !expanded)}
-            />
+            <Button variant="plain" onClick={() => setIsExpanded((expanded) => !expanded)}>
+              {translate(isExpanded ? "jobCard.hideErrorDetails" : "jobCard.errorDetails")}
+            </Button>
           )}
         </View>
       )}

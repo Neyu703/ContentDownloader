@@ -136,7 +136,7 @@ describe("PlaylistPickerModal", () => {
     await render(<PlaylistPickerModal picker={makePicker()} format="audio" {...NOOP_HANDLERS} onCancel={onCancel} />);
     await fireEvent.press(screen.getByLabelText("Schließen"));
     expect(onCancel).toHaveBeenCalledTimes(1);
-    await fireEvent.press(screen.getByTestId("dropdown-overlay"));
+    await fireEvent.press(screen.getByTestId("sheet-backdrop"));
     expect(onCancel).toHaveBeenCalledTimes(2);
   });
 });

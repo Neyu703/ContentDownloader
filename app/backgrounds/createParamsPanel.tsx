@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
+import { Select } from "@neyu703/react-lib/native";
 import { Text, View } from "react-native";
-import { Dropdown } from "../components/Dropdown";
 import { useStyles } from "../styles/useStyles";
 import { SliderControl } from "./SliderControl";
 
@@ -38,9 +38,10 @@ export function createParamsPanel<TParams extends object>(
           return (
             <View key={field.key} style={index > 0 && styles.fieldSpacing}>
               {"options" in field ? (
-                <Dropdown
+                <Select
+                  id={`background-${field.key}`}
                   label={label}
-                  options={field.options.map((option) => ({ value: option.value, label: translate(option.labelKey) }))}
+                  options={field.options.map((option) => [option.value, translate(option.labelKey)] as const)}
                   value={String(params[field.key])}
                   onChange={change}
                 />
