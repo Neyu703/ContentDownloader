@@ -9,6 +9,36 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.15.0",
+    date: "2026-12-31",
+    notes: {
+      de: [
+        "Die App heißt jetzt Reaper und sieht komplett neu aus: aufgeräumter Startbildschirm, Einstellungen in Gruppen, Dialoge als Blätter von unten und weiche Animationen.",
+        "18 Farbthemen, jeweils hell und dunkel, und eine Galerie mit Hintergründen.",
+        "Neuer Schalter „Automatisch speichern“: Fertige Dateien landen ohne weiteren Tipp im Downloads-Ordner oder werden im Browser heruntergeladen.",
+        "Android: Nach dem Teilen eines Links fragt die App direkt nach Audio oder Video und startet mit einem Tipp.",
+        "Playlists: „Alle auswählen“ meint jetzt wirklich alle Einträge, auch die noch nicht geladenen.",
+        "Die Download-Liste ist nach dem Schließen der App oder dem Neuladen der Seite noch da. Unterbrochene Downloads lassen sich neu starten.",
+        "Neue Formate: Opus, FLAC und M4A. Das Vorschaubild lässt sich einzeln speichern.",
+        "Verlauf: Suche, Favoriten sowie Export und Import.",
+        "Android: Die App ist nur noch halb so groß und lädt von YouTube auch auf langsamen Handys zuverlässig.",
+        "Android: Eine Benachrichtigung meldet fertige Downloads, und das Teilen eines Links an die offene App bringt sie nicht mehr zum Absturz.",
+      ],
+      en: [
+        "The app is now called Reaper and looks completely new: a tidier Home screen, settings in groups, dialogs as sheets from the bottom and smooth animations.",
+        "18 colour themes, each in light and dark, and a gallery of backgrounds.",
+        "New switch “Save automatically”: finished files land in the downloads folder without another tap, or are downloaded by the browser.",
+        "Android: after sharing a link the app asks for audio or video right away and starts with one tap.",
+        "Playlists: “Select all” now really means every entry, including those not loaded yet.",
+        "The download list is still there after closing the app or reloading the page. Interrupted downloads can be started again.",
+        "New formats: Opus, FLAC and M4A. The thumbnail can be saved on its own.",
+        "History: search, favourites, export and import.",
+        "Android: the app is only half as large and downloads from YouTube reliably on slow phones too.",
+        "Android: a notification reports finished downloads, and sharing a link to the open app no longer crashes it.",
+      ],
+    },
+  },
+  {
     version: "1.14.0",
     date: "2026-12-23",
     notes: {
