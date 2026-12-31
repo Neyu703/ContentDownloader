@@ -42,4 +42,6 @@ interface PlaylistCapablePlatform : Platform {
     suspend fun fetchPlaylistInfo(start: Int = 1, count: Int = PLAYLIST_PAGE_SIZE, cookiesPath: String? = null): Map<String, Any?>
     /** Thumbnail to use for a playlist entry that yt-dlp didn't return one for, or null if there is none. */
     fun defaultThumbnail(id: String): String?
+    /** Title of a playlist entry that yt-dlp didn't return one for. */
+    fun defaultTitle(id: String, url: String): String
 }

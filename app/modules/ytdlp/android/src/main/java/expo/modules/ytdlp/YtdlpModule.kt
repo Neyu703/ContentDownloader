@@ -51,7 +51,8 @@ class YtdlpModule : Module() {
         // The explicit "->" is required: a bodies-only lambda is ambiguous between the 0-arg and
         // 1-arg Coroutine overloads.
         AsyncFunction("initialize") Coroutine { ->
-            DownloadQueue.prepare(context)
+            // It takes seconds the first time, and every other call of the app would wait behind it.
+            withContext(Dispatchers.IO) { DownloadQueue.prepare(context) }
         }
 
         AsyncFunction("getState") {

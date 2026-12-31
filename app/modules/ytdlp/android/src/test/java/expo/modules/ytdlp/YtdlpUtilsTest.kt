@@ -96,6 +96,21 @@ class YtdlpUtilsTest {
     }
 
     @Test
+    fun `JSON null never becomes the text null`() {
+        val json = JSONObject("""{"id":"abc","title":null,"webpage_url":null,"url":"raw-url","playlist_title":null,"playlist":null}""")
+        val map = toEntryMap(json) { null }
+        assertEquals("abc" to "raw-url", map["title"] to map["url"])
+        assertNull(json.playlistTitle())
+    }
+
+    @Test
+    fun `an entry of a SoundCloud set is named after its address`() {
+        val soundCloud = expo.modules.ytdlp.platforms.SoundCloud("https://soundcloud.com/forss/sets/soulhack")
+        assertEquals("city ports", soundCloud.defaultTitle("290", "https://soundcloud.com/forss/city-ports"))
+        assertEquals("290", soundCloud.defaultTitle("290", ""))
+    }
+
+    @Test
     fun `toEntryMap maps a missing duration to null`() {
         val json = JSONObject().put("id", "abc")
         assertNull(toEntryMap(json) { null }["duration"])

@@ -255,6 +255,7 @@ export const de = {
     resetFolderButton: "Standardordner verwenden",
     showChangelog: "Änderungsprotokoll",
     cookieImportButton: "YouTube-Cookies",
+    cookieImportStatusUndated: "Cookies sind hinterlegt",
     cookieImportStatusPresent: "Cookies importiert am {{date}}",
     cookieImportStatusAbsent: "Keine Cookies hinterlegt",
     cookieImportClearButton: "Entfernen",

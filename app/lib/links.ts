@@ -57,7 +57,15 @@ export function videoOfPlaylistLink(link: string): string | null {
   return url.toString();
 }
 
+/** Lists that are recognised by their path: sets on SoundCloud, showcases (once called albums) on Vimeo. */
+const PLAYLIST_PATHS: Partial<Record<string, RegExp>> = {
+  soundcloud: /^\/[^/]+\/sets\/[^/]+/,
+  vimeo: /^\/(?:album|showcase)\/\d+\/?$/,
+};
+
 /** Whether the link leads to a list and to nothing else. */
 export function isPlaylistOnly(link: string): boolean {
+  const path = PLAYLIST_PATHS[detectPlatformId(link) ?? ""];
+  if (path?.test(new URL(normalizeUrl(link)).pathname)) return true;
   return /[?&]list=/.test(link) && videoOfPlaylistLink(link) === null;
 }

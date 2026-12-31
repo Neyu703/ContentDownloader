@@ -254,6 +254,7 @@ export const en: typeof de = {
     resetFolderButton: "Use the default folder",
     showChangelog: "Changelog",
     cookieImportButton: "YouTube cookies",
+    cookieImportStatusUndated: "Cookies are stored",
     cookieImportStatusPresent: "Cookies imported on {{date}}",
     cookieImportStatusAbsent: "No cookies stored",
     cookieImportClearButton: "Remove",
