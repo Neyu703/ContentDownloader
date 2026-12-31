@@ -1,5 +1,8 @@
 import i18n from "../i18n";
 import { isFinishedPhase } from "../lib/format";
+import { serverKeySetting } from "../lib/serverKey";
+import { displayTitle } from "../lib/title";
+import { notifyFinished, requestFinishedNotifications } from "./finishedNotification";
 import type { Downloader, DownloadRequest, JobPhase, JobState, PlaylistInfo, PreviewPatch, SetupState, VideoInfo } from "./types";
 
 // In dev (`expo start --web`) the API runs as a separate process on its own port. In a production
@@ -70,6 +73,22 @@ async function isServerReachable(): Promise<boolean> {
   }
 }
 
+// Read once, so that a request starts without waiting for the storage each time.
+let cachedKey: string | null = null;
+
+/** fetch() against the server, with the saved key if there is one. */
+async function serverFetch(path: string, init?: RequestInit): Promise<Response> {
+  cachedKey ??= await serverKeySetting.load();
+  const url = `${SERVER_URL}${path}`;
+  const keyedInit = cachedKey
+    ? { ...init, headers: { ...init?.headers, "X-Api-Key": encodeURIComponent(cachedKey) } }
+    : init;
+  const res = await (keyedInit ? fetch(url, keyedInit) : fetch(url));
+  // Another tab may have saved a new key in the meantime.
+  if (res?.status === 401) cachedKey = null;
+  return res;
+}
+
 interface ParsedError {
   errorKey: string;
   errorParams?: Record<string, string | number>;
@@ -92,7 +111,7 @@ async function parseError(res: Response): Promise<string> {
 
 /** Fetches JSON from the local server, throwing a translated error on a non-ok response. */
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${SERVER_URL}${path}`, init);
+  const res = await serverFetch(path, init);
   if (!res.ok) throw new Error(await parseError(res));
   return res.json() as Promise<T>;
 }
@@ -111,8 +130,11 @@ function notify() {
 function patchJob(id: string, patch: Partial<JobState>) {
   const existing = jobs.get(id);
   if (!existing) return;
-  jobs.set(id, { ...existing, ...patch, updatedAt: Date.now() });
+  const patched = { ...existing, ...patch, updatedAt: Date.now() };
+  jobs.set(id, patched);
   notify();
+  // Only the poll that sees the job end sets this phase.
+  if (patch.phase === "done") notifyFinished(patched, sortedJobs());
 }
 
 function stopPolling(id: string) {
@@ -126,7 +148,7 @@ function stopPolling(id: string) {
 /** Has the server cancel the job or discard its file. Fire-and-forget: the list is already updated. */
 async function deleteServerJob(id: string): Promise<void> {
   try {
-    await fetch(`${SERVER_URL}/api/job/${id}`, { method: "DELETE" });
+    await serverFetch(`/api/job/${id}`, { method: "DELETE" });
   } catch {
     // The server's own expiry cleans up whatever this request couldn't.
   }
@@ -134,7 +156,7 @@ async function deleteServerJob(id: string): Promise<void> {
 
 /** Asks the server for the job once and applies the answer; false once the job has ended. */
 async function pollOnce(id: string): Promise<boolean> {
-  const res = await fetch(`${SERVER_URL}/api/job/${id}`);
+  const res = await serverFetch(`/api/job/${id}`);
   if (!res.ok) {
     stopPolling(id);
     const { errorKey, errorParams } = await parseErrorKeyParams(res);
@@ -150,7 +172,7 @@ async function pollOnce(id: string): Promise<boolean> {
       title: job.title,
       ext: job.ext as JobState["ext"],
       progress: 100,
-      result: `${SERVER_URL}/api/download/${job.resultId}?name=${encodeURIComponent(job.title)}`,
+      result: `${SERVER_URL}/api/download/${job.resultId}?name=${encodeURIComponent(displayTitle(job.title))}`,
     });
     return false;
   }
@@ -211,6 +233,7 @@ export const downloader: Downloader = {
   },
 
   async enqueue(request: DownloadRequest) {
+    requestFinishedNotifications();
     if (!(await isServerReachable())) {
       throw new Error(i18n.t("errors.serverUnreachable", { serverUrl: SERVER_URL }));
     }
@@ -228,6 +251,7 @@ export const downloader: Downloader = {
       quality: request.quality,
       phase: "queued",
       title: request.title ?? null,
+      uploader: request.uploader ?? null,
       duration: request.durationSeconds ?? null,
       progress: null,
       etaSeconds: null,
@@ -269,6 +293,22 @@ export const downloader: Downloader = {
     await fetchJson("/api/cookies", { method: "DELETE" });
   },
 
+  async getServerKey() {
+    return serverKeySetting.load();
+  },
+
+  async setServerKey(key: string) {
+    await serverKeySetting.save(key);
+    cachedKey = key;
+    try {
+      // Any protected request tells whether the key fits; this one only reads.
+      const res = await serverFetch("/api/cookies");
+      return res.status === 401 ? "rejected" : "accepted";
+    } catch {
+      return "unreachable";
+    }
+  },
+
   async checkResult(job) {
     // Only called for a finished job, which always has a result url.
     const [fileUrl] = job.result!.split("?");
@@ -293,6 +333,7 @@ export const downloader: Downloader = {
     if (!existing) return;
     patchJob(id, {
       title: existing.title ?? info.title ?? null,
+      uploader: existing.uploader ?? info.uploader ?? null,
       duration: existing.duration ?? info.duration ?? null,
       thumbnail: existing.thumbnail ?? info.thumbnail ?? null,
     });

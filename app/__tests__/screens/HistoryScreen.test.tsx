@@ -225,3 +225,29 @@ describe("HistoryScreen", () => {
     });
   });
 });
+
+describe("HistoryScreen search", () => {
+  it("filters by title and channel, and offers to clear the search instead of the history", async () => {
+    (loadHistory as jest.Mock).mockResolvedValue([
+      makeEntry({ id: "a", title: "Halo", uploader: "Beyoncé" }),
+      makeEntry({ id: "b", title: "Other" }),
+    ]);
+    await renderHistoryScreen();
+    await waitFor(() => expect(screen.getByText("Halo")).toBeTruthy());
+    const field = screen.getByPlaceholderText("Titel oder Kanal suchen");
+    await fireEvent(field, "focus");
+    await fireEvent(field, "blur");
+
+    await fireEvent.changeText(field, "beyonce");
+    expect(screen.queryByText("Other")).toBeNull();
+    expect(screen.getByText("Halo")).toBeTruthy();
+    expect(screen.queryByText("Verlauf löschen")).toBeNull();
+
+    await fireEvent.changeText(field, "nothing at all");
+    expect(screen.getByText("Keine Treffer.")).toBeTruthy();
+
+    await fireEvent.press(screen.getByText("Suche zurücksetzen"));
+    expect(screen.getByText("Other")).toBeTruthy();
+    expect(removeHistoryEntries).not.toHaveBeenCalled();
+  });
+});

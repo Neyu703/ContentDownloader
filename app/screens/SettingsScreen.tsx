@@ -7,6 +7,7 @@ import { ChangelogModal } from "../components/ChangelogModal";
 import { CookieImportModal } from "../components/CookieImportModal";
 import { BackgroundSettingsModal } from "../components/BackgroundSettingsModal";
 import { DisplaySettingsModal } from "../components/DisplaySettingsModal";
+import { ServerKeyModal } from "../components/ServerKeyModal";
 import { backgroundRegistry } from "../backgrounds/registry";
 import i18n, { type SupportedLanguage } from "../i18n";
 import { loadLanguageSetting, resolveLanguage, saveLanguageSetting, type LanguageSetting } from "../i18n/languagePreference";
@@ -44,6 +45,7 @@ export function SettingsScreen() {
   const [isCookieImportVisible, setIsCookieImportVisible] = useState(false);
   const [isBackgroundSettingsVisible, setIsBackgroundSettingsVisible] = useState(false);
   const [isDisplaySettingsVisible, setIsDisplaySettingsVisible] = useState(false);
+  const [isServerKeyVisible, setIsServerKeyVisible] = useState(false);
   const [downloadsFolderName, setDownloadsFolderName] = useState<string | null>(null);
   const [isPickingFolder, setIsPickingFolder] = useState(false);
 
@@ -152,6 +154,9 @@ export function SettingsScreen() {
               label={translate("settings.cookieImportButton")}
               onPress={() => setIsCookieImportVisible(true)}
             />
+            {downloader.setServerKey && (
+              <SettingsActionButton label={translate("settings.serverKeyButton")} onPress={() => setIsServerKeyVisible(true)} />
+            )}
           </View>
 
           <Text style={styles.settingsSectionHeader}>{translate("settings.sectionAbout")}</Text>
@@ -165,6 +170,7 @@ export function SettingsScreen() {
       <ChangelogModal visible={isChangelogVisible} onClose={() => setIsChangelogVisible(false)} />
       <CookieImportModal visible={isCookieImportVisible} onClose={() => setIsCookieImportVisible(false)} />
       <DisplaySettingsModal visible={isDisplaySettingsVisible} onClose={() => setIsDisplaySettingsVisible(false)} />
+      <ServerKeyModal visible={isServerKeyVisible} onClose={() => setIsServerKeyVisible(false)} />
       <BackgroundSettingsModal
         visible={isBackgroundSettingsVisible}
         onClose={() => setIsBackgroundSettingsVisible(false)}

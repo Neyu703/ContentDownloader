@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { MediaFormat, PlaylistInfo } from "../downloader/types";
 import { isAllPlaylistEntriesSelected, playlistConfirmLabel } from "../lib/format";
 import { useStyles } from "../styles/useStyles";
+import { displayTitle } from "../lib/title";
 import { withFeedback } from "../styles/interactive";
 import { OverlayModal } from "./OverlayModal";
 import { PlaylistEntryRow } from "./PlaylistEntryRow";
@@ -43,7 +44,7 @@ export function PlaylistPickerModal({
     <OverlayModal visible onClose={onCancel}>
       <View style={styles.playlistModal}>
         <Text style={styles.playlistModalTitle} numberOfLines={2}>
-          {picker.info.title}
+          {displayTitle(picker.info.title)}
           {picker.info.totalCount != null ? ` (${picker.info.totalCount})` : ""}
         </Text>
         <Pressable style={withFeedback(styles, styles.linkButton)} onPress={onToggleAll} accessibilityRole="button">

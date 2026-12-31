@@ -20,8 +20,6 @@ class YouTube(url: String) : PlaylistCapableBasePlatform(url) {
      * a raw stack of wiki links — not actionable for a user, since it requires real logged-in
      * cookies to bypass, not anything this app can retry or work around on its own.
      */
-    override fun describeError(error: Throwable): Pair<String, Map<String, Any?>?> {
-        val raw = describeErrorRaw(error)
-        return if (isSignInGateError(raw)) "errors.signInRequired" to null else "errors.raw" to mapOf("raw" to raw)
-    }
+    override fun describeError(error: Throwable): Pair<String, Map<String, Any?>?> =
+        if (isSignInGateError(describeErrorRaw(error))) "errors.signInRequired" to null else super.describeError(error)
 }

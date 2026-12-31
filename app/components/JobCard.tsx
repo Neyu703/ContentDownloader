@@ -14,6 +14,7 @@ import {
   isFinishedPhase,
 } from "../lib/format";
 import { useStyles } from "../styles/useStyles";
+import { displayTitle } from "../lib/title";
 import { withFeedback } from "../styles/interactive";
 
 // No fresh line from yt-dlp for this long: the job is still alive, YouTube is just slow to answer.
@@ -152,13 +153,13 @@ export function JobCard({
           {job.phase === "done" ? (
             <TextInput
               style={[styles.jobTitle, styles.jobTitleInputExtra]}
-              value={customName ?? job.title ?? job.url}
+              value={customName ?? displayTitle(job.title) ?? job.url}
               onChangeText={setCustomName}
               accessibilityLabel={translate("jobCard.renameAccessibilityLabel")}
             />
           ) : (
             <Text style={styles.jobTitle} numberOfLines={1}>
-              {job.title ?? job.url}
+              {displayTitle(job.title) ?? job.url}
             </Text>
           )}
           {hasPositiveDuration(job.duration) && (

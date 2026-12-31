@@ -56,6 +56,7 @@ export const de = {
     apk: "Android-App (APK) herunterladen",
   },
   jobCard: {
+    unknownTitle: "Unbekannter Titel",
     detailsCollapse: "Details einklappen",
     detailsExpand: "Details ausklappen",
     renameAccessibilityLabel: "Dateiname",
@@ -95,6 +96,9 @@ export const de = {
     twitch: "Twitch",
   },
   history: {
+    searchPlaceholder: "Titel oder Kanal suchen",
+    clearSearch: "Suche zurücksetzen",
+    noMatches: "Keine Treffer.",
     title: "Verlauf",
     empty: "Noch keine abgeschlossenen Downloads.",
     emptyAction: "Ersten Download starten",
@@ -118,6 +122,7 @@ export const de = {
     confirmNone: "Nichts ausgewählt",
   },
   settings: {
+    serverKeyButton: "Server-Schlüssel",
     sectionGeneral: "Allgemein",
     sectionAppearance: "Darstellung",
     sectionDownloads: "Downloads",
@@ -264,7 +269,25 @@ export const de = {
     merging: "Führe Video und Audio zusammen…",
     conversionFailed: "Konvertierung fehlgeschlagen.",
   },
+  serverKey: {
+    title: "Server-Schlüssel",
+    body: "Nur nötig, wenn der Server mit SERVER_KEY gestartet wurde. Der Schlüssel bleibt in diesem Browser.",
+    placeholder: "Schlüssel",
+    saved: "Ein Schlüssel ist gespeichert.",
+    none: "Kein Schlüssel gespeichert.",
+    accepted: "Der Server hat den Schlüssel angenommen.",
+    rejected: "Der Server lehnt diesen Schlüssel ab.",
+    unreachable: "Gespeichert, aber der Server antwortet nicht.",
+    save: "Speichern",
+    remove: "Entfernen",
+    close: "Schließen",
+  },
+  notification: {
+    downloadFinished: "Download fertig",
+    playlistFinished: "Playlist fertig",
+  },
   errors: {
+    serverKeyRequired: "Der Server verlangt einen Schlüssel. Trag ihn unter Einstellungen → Server-Schlüssel ein.",
     lookupTimedOut: "Die Quelle antwortet nicht. Versuch es noch einmal.",
     payloadTooLarge: "Die Daten sind zu groß für den Server.",
     invalidJson: "Der Server konnte die Anfrage nicht lesen.",

@@ -72,6 +72,7 @@ describe("startHistoryRecording", () => {
         format: "audio",
         quality: "320",
         title: "My Song",
+        uploader: null,
         thumbnail: "https://example.com/thumb.jpg",
         result: "/cache/song.mp3",
         ext: "mp3",

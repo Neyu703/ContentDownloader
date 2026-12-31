@@ -47,6 +47,7 @@ import {
   sanitizeFilename,
   toFileUri,
 } from "../lib/format";
+import { displayTitle } from "../lib/title";
 import { useStyles } from "../styles/useStyles";
 import { withFeedback } from "../styles/interactive";
 import { useTheme } from "../theme/ThemeContext";
@@ -271,6 +272,7 @@ export function HomeScreen() {
         title: info?.title,
         durationSeconds: info?.duration,
         thumbnail: info?.thumbnail,
+        uploader: info?.uploader,
         groupId: info?.groupId,
         groupTitle: info?.groupTitle,
       });
@@ -377,7 +379,7 @@ export function HomeScreen() {
         try {
           // Navigating to a file the server no longer has would replace the whole app with its error.
           if (downloader.checkResult && !(await downloader.checkResult(job))) return;
-          const name = sanitizeFilename(filenameOverride ?? job.title ?? "download");
+          const name = sanitizeFilename(filenameOverride ?? displayTitle(job.title) ?? "download");
           const [downloadUrl] = job.result.split("?");
           window.location.href = `${downloadUrl}?name=${encodeURIComponent(name)}`;
         } catch (err) {
@@ -389,7 +391,7 @@ export function HomeScreen() {
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(fileUri, {
           mimeType: mimeTypeForExt(job.ext),
-          dialogTitle: sanitizeFilename(filenameOverride ?? job.title ?? "download"),
+          dialogTitle: sanitizeFilename(filenameOverride ?? displayTitle(job.title) ?? "download"),
         });
       }
     } finally {
@@ -455,7 +457,7 @@ export function HomeScreen() {
           )}
           <View style={styles.previewInfo}>
             <Text style={styles.previewTitle} numberOfLines={2}>
-              {preview.info.title}
+              {displayTitle(preview.info.title)}
             </Text>
             {hasPositiveDuration(preview.info.duration) && (
               <Text style={styles.previewMeta}>{formatDuration(preview.info.duration)}</Text>
@@ -508,7 +510,7 @@ export function HomeScreen() {
       renderedJobs.push(
         <Text key={`group-${job.groupId}`} style={styles.groupHeader}>
           {translate("home.groupProgress", {
-            title: job.groupTitle ?? translate("home.defaultPlaylistTitle"),
+            title: displayTitle(job.groupTitle) ?? translate("home.defaultPlaylistTitle"),
             done: stats.done,
             total: stats.total,
           })}

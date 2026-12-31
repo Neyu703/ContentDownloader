@@ -3,6 +3,18 @@ import type { ThemeColors } from "../theme/colors";
 
 export function makeHistoryStyles(colors: ThemeColors) {
   return {
+    historySearch: {
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      backgroundColor: colors.inputBackground,
+      color: colors.textPrimary,
+      borderRadius: RADIUS_MD,
+      paddingHorizontal: 14,
+      minHeight: 44,
+      // 16px keeps iOS Safari from zooming into the field.
+      fontSize: 16,
+      marginBottom: 4,
+    },
     // "N entries removed · Undo" bar shown after a removal — stays until undone, replaced by the
     // next removal, or the tab is left (no timed auto-dismiss that could vanish before it's read).
     undoBar: {

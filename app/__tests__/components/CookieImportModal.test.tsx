@@ -238,3 +238,11 @@ it("renders the drop zone for the (browser-only) drag-and-drop target", async ()
   await renderModal();
   expect(screen.getByTestId("cookie-drop-zone")).toBeTruthy();
 });
+
+describe("CookieImportModal with a refusing server", () => {
+  it("shows why the stored cookies can't be read", async () => {
+    mockDownloader.getCookiesStatus.mockRejectedValue(new Error("Der Server verlangt einen Schlüssel."));
+    await render(<CookieImportModal visible onClose={jest.fn()} />);
+    await waitFor(() => expect(screen.getByText("Der Server verlangt einen Schlüssel.")).toBeTruthy());
+  });
+});

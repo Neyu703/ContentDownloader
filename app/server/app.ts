@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { hasValidKey } from "./auth.js";
 import { deleteCookies, getCookiesStatus, saveCookies } from "./cookies.js";
 import { deleteDownloadFiles } from "./downloadFiles.js";
 import { withDownloadSlot } from "./downloadSlots.js";
@@ -361,6 +362,14 @@ function serveStatic(res: ServerResponse, pathname: string): void {
   fs.createReadStream(target).pipe(res);
 }
 
+/**
+ * Ping stays open so that a client can find the server. A download link is opened by the browser
+ * itself, which can't add a header; its random id is only handed out to requests that had the key.
+ */
+function needsKey(pathname: string): boolean {
+  return pathname.startsWith("/api/") && pathname !== "/api/ping" && !pathname.startsWith("/api/download/");
+}
+
 export const app = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
   try {
     if (!applyCors(req, res)) return;
@@ -373,6 +382,11 @@ export const app = async (req: IncomingMessage, res: ServerResponse): Promise<vo
     // always populates both of these despite their optional IncomingMessage types.
     const { pathname, searchParams } = new URL(req.url!, "http://internal");
     const method = req.method!;
+
+    if (needsKey(pathname) && !hasValidKey(req)) {
+      sendJson(res, 401, { errorKey: "errors.serverKeyRequired" });
+      return;
+    }
 
     if (method === "GET" && pathname === "/api/ping") return await handlePing(res);
     if (method === "GET" && pathname === "/api/info") return await handleInfo(res, searchParams);

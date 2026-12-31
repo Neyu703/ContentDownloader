@@ -1,4 +1,5 @@
 import { AppState } from "react-native";
+import i18n from "../i18n";
 import Ytdlp, { type NativeJob, type NativeState } from "../modules/ytdlp";
 import type { Downloader, DownloadRequest, JobState, SetupState } from "./types";
 import { mimeTypeForExt, sanitizeFilename, toFileUri } from "../lib/format";
@@ -16,6 +17,7 @@ function toJobState(job: NativeJob): JobState {
     quality: job.quality,
     phase: job.phase,
     title: job.title,
+    uploader: job.uploader,
     thumbnail: job.thumbnail,
     progress: job.progress,
     etaSeconds: job.etaSeconds,
@@ -47,11 +49,14 @@ let notificationRequested = false;
 /** Runs once per process: unpack Python/ffmpeg and pull the newest yt-dlp. Safe to call repeatedly. */
 function ensureInitialized(): Promise<void> {
   if (!initPromise) initPromise = Ytdlp.initialize();
-  if (!notificationRequested) {
-    notificationRequested = true;
-    Ytdlp.requestNotificationPermission().catch(() => {});
-  }
   return initPromise;
+}
+
+/** Asked with the first download rather than at start, once per process. A refusal only hides the notifications. */
+function requestNotifications(): void {
+  if (notificationRequested) return;
+  notificationRequested = true;
+  Ytdlp.requestNotificationPermission().catch(() => {});
 }
 
 export const downloader: Downloader = {
@@ -87,6 +92,7 @@ export const downloader: Downloader = {
   },
 
   async enqueue(request: DownloadRequest) {
+    requestNotifications();
     await ensureInitialized();
     return Ytdlp.enqueue(
       request.url,
@@ -99,7 +105,13 @@ export const downloader: Downloader = {
 
   async getPlaylistInfo(url: string, start: number) {
     await ensureInitialized();
-    return Ytdlp.getPlaylistInfo(url, start);
+    try {
+      return await Ytdlp.getPlaylistInfo(url, start);
+    } catch (err) {
+      // A rejected native call only carries a message, which holds the translation key.
+      if (String(err).includes("errors.lookupTimedOut")) throw new Error(i18n.t("errors.lookupTimedOut"));
+      throw err;
+    }
   },
 
   cancel(id: string) {

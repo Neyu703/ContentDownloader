@@ -2,6 +2,7 @@ package expo.modules.ytdlp.platforms
 
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import expo.modules.ytdlp.DownloadQueue
+import expo.modules.ytdlp.executeQuery
 import expo.modules.ytdlp.parsePlaylistJsonLines
 import expo.modules.ytdlp.playlistTitle
 import expo.modules.ytdlp.toEntryMap
@@ -31,7 +32,9 @@ abstract class PlaylistCapableBasePlatform(url: String) : BasePlatform(url), Pla
             .addOption("--no-warnings")
             .addOption("--playlist-items", "$start-${start + count - 1}")
             .withCookies(cookiesPath)
-        val output = DownloadQueue.engine.execute(request, UUID.randomUUID().toString(), false, null).out
+        val output = DownloadQueue.engine
+            .executeQuery(request, UUID.randomUUID().toString(), System.currentTimeMillis() + queryTimeoutMs)
+            .out
         val parsed = parsePlaylistJsonLines(output)
 
         val title = parsed.firstOrNull()?.playlistTitle() ?: "Playlist"

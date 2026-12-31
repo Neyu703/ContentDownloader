@@ -8,6 +8,8 @@ export interface HistoryEntry {
   format: MediaFormat;
   quality: string;
   title: string | null;
+  /** Missing in entries recorded before the channel was kept. */
+  uploader?: string | null;
   thumbnail: string | null;
   result: string | null;
   ext: "mp3" | "mp4" | null;
@@ -27,6 +29,7 @@ function isHistoryEntry(value: unknown): value is HistoryEntry {
     typeof entry.quality === "string" &&
     (typeof entry.title === "string" || entry.title === null) &&
     (typeof entry.thumbnail === "string" || entry.thumbnail === null) &&
+    (typeof entry.uploader === "string" || entry.uploader === null || entry.uploader === undefined) &&
     (typeof entry.result === "string" || entry.result === null) &&
     (entry.ext === "mp3" || entry.ext === "mp4" || entry.ext === null) &&
     typeof entry.createdAt === "number" &&

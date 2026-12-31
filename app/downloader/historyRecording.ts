@@ -23,6 +23,7 @@ export function startHistoryRecording(): () => void {
         format: job.format,
         quality: job.quality,
         title: job.title,
+        uploader: job.uploader ?? null,
         thumbnail: job.thumbnail ?? null,
         result: job.result,
         ext: job.ext,

@@ -1,5 +1,6 @@
 package expo.modules.ytdlp
 
+import android.app.ActivityManager
 import android.content.Context
 import android.util.Log
 import com.yausername.youtubedl_android.YoutubeDL
@@ -53,6 +54,15 @@ object DownloadQueue {
     private val slots = Semaphore(MAX_PARALLEL)
     private val setupMutex = Mutex()
     private val lock = Any()
+
+    /** Whether an activity of the app is visible; a foreground service alone does not count. Faked by tests. */
+    internal var isAppInForeground: () -> Boolean = ::hasVisibleActivity
+
+    internal fun hasVisibleActivity(): Boolean {
+        val state = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(state)
+        return state.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    }
 
     private val jobs = mutableListOf<DownloadJob>()
     private val coroutines = mutableMapOf<String, kotlinx.coroutines.Job>()
@@ -235,6 +245,7 @@ object DownloadQueue {
             val metadata = platform.fetchMetadata(job, cookiesPath)
             job.title = metadata.title
             job.thumbnail = metadata.thumbnail
+            job.uploader = metadata.uploader
             DebugLog.add("job ${job.id}: resolved title=\"${metadata.title}\"")
             if (job.phase == JobPhase.CANCELLED) return
 
@@ -251,6 +262,7 @@ object DownloadQueue {
                 return
             }
             advance(job, JobPhase.DONE)
+            announceFinished(context, job)
             val sizeBytes = job.filePath?.let { runCatching { File(it).length() }.getOrNull() }
             DebugLog.add("=== RESULT job=${job.id}: SUCCESS after ${elapsedSeconds(startedAt)}s, file=${job.filePath} size=${sizeBytes ?: "unknown"} bytes ===")
         } catch (cancelled: YoutubeDL.CanceledException) {
@@ -272,6 +284,17 @@ object DownloadQueue {
             synchronized(lock) { coroutines.remove(job.id) }
             touch()
         }
+    }
+
+    /**
+     * Posts the "finished" notification unless the app is on screen. A playlist is announced once,
+     * when its last job has ended.
+     */
+    private fun announceFinished(context: Context, job: DownloadJob) {
+        if (isAppInForeground()) return
+        val groupStillRunning = job.groupId != null &&
+            synchronized(lock) { jobs.any { it.groupId == job.groupId && !it.phase.isFinished } }
+        if (!groupStillRunning) DownloadNotificationPresenter(context).notifyFinished(job)
     }
 
     /** Formats an elapsed duration since `startedAt` (ms epoch) as e.g. "1.8", for a debug-log line. */

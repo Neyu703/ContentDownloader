@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Image, Pressable, ScrollView, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useFocusEffect, useNavigation, type NavigationProp } from "@react-navigation/native";
 import { useTranslation } from "react-i18next";
 import { UndoBar } from "../components/UndoBar";
@@ -7,10 +7,14 @@ import { downloader } from "../downloader";
 import { appendHistoryEntries, loadHistory, removeHistoryEntries, type HistoryEntry } from "../lib/downloadHistory";
 import type { RootTabParamList } from "../navigation/types";
 import { useStyles } from "../styles/useStyles";
+import { searchHistory } from "../lib/historySearch";
+import { displayTitle } from "../lib/title";
 import { withFeedback } from "../styles/interactive";
+import { useTheme } from "../theme/ThemeContext";
 
 export function HistoryScreen() {
   const styles = useStyles();
+  const { colors } = useTheme();
   const { t: translate, i18n } = useTranslation();
   const navigation = useNavigation<NavigationProp<RootTabParamList>>();
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
@@ -18,6 +22,9 @@ export function HistoryScreen() {
   const [lastRemoved, setLastRemoved] = useState<HistoryEntry[] | null>(null);
   const [redownloadingId, setRedownloadingId] = useState<string | null>(null);
   const [redownloadError, setRedownloadError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const matches = searchHistory(entries, query);
 
   // Reversed once here (newest first) rather than on every render below.
   const reloadEntries = useCallback(async () => {
@@ -59,6 +66,7 @@ export function HistoryScreen() {
         format: entry.format,
         quality: entry.quality,
         title: entry.title,
+        uploader: entry.uploader,
         thumbnail: entry.thumbnail,
       });
       navigation.navigate("Home");
@@ -91,15 +99,35 @@ export function HistoryScreen() {
           </>
         ) : (
           <>
+            <TextInput
+              style={[styles.historySearch, isSearchFocused && styles.urlInputFocused]}
+              value={query}
+              onChangeText={setQuery}
+              onFocus={() => setIsSearchFocused(true)}
+              onBlur={() => setIsSearchFocused(false)}
+              placeholder={translate("history.searchPlaceholder")}
+              placeholderTextColor={colors.textFaint}
+              accessibilityLabel={translate("history.searchPlaceholder")}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              clearButtonMode="never"
+            />
+            {/* "Clear history" empties everything, so it is not offered next to a filtered list. */}
             <Pressable
               style={withFeedback(styles, styles.linkButton)}
-              onPress={() => handleRemove(entries)}
+              onPress={() => (query ? setQuery("") : handleRemove(entries))}
               accessibilityRole="button"
             >
-              <Text style={styles.linkText}>{translate("history.clearAll")}</Text>
+              <Text style={styles.linkText}>{translate(query ? "history.clearSearch" : "history.clearAll")}</Text>
             </Pressable>
-            <ScrollView style={styles.jobList}>
-              {entries.map((entry) => (
+            {matches.length === 0 && (
+              <Text style={styles.searchMessage} accessibilityLiveRegion="polite">
+                {translate("history.noMatches")}
+              </Text>
+            )}
+            <ScrollView style={styles.jobList} keyboardShouldPersistTaps="handled">
+              {matches.map((entry) => (
                 <View key={entry.id} style={styles.jobCard}>
                   <View style={styles.jobHeader}>
                     {entry.thumbnail && (
@@ -107,10 +135,12 @@ export function HistoryScreen() {
                     )}
                     <View style={styles.jobHeaderInfo}>
                       <Text style={styles.jobTitle} numberOfLines={1}>
-                        {entry.title ?? entry.url}
+                        {displayTitle(entry.title) ?? entry.url}
                       </Text>
                       <Text style={styles.jobDuration}>
-                        {new Date(entry.completedAt).toLocaleDateString(i18n.language)} · {(entry.ext ?? "").toUpperCase()}
+                        {[entry.uploader, new Date(entry.completedAt).toLocaleDateString(i18n.language), (entry.ext ?? "").toUpperCase()]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </Text>
                     </View>
                   </View>
@@ -131,7 +161,7 @@ export function HistoryScreen() {
                       style={withFeedback(styles, styles.jobSecondaryButton)}
                       onPress={() => handleRemove([entry])}
                       accessibilityRole="button"
-                      accessibilityLabel={translate("history.removeAccessibilityLabel", { title: entry.title ?? entry.url })}
+                      accessibilityLabel={translate("history.removeAccessibilityLabel", { title: displayTitle(entry.title) ?? entry.url })}
                     >
                       <Text style={styles.jobSecondaryButtonText}>{translate("history.removeButton")}</Text>
                     </Pressable>

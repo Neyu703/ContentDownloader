@@ -2,6 +2,7 @@ import { Image, Pressable, Text, View } from "react-native";
 import type { PlaylistEntry } from "../downloader/types";
 import { formatDuration, hasPositiveDuration } from "../lib/format";
 import { useStyles } from "../styles/useStyles";
+import { displayTitle } from "../lib/title";
 import { withFeedback } from "../styles/interactive";
 
 export function PlaylistEntryRow({
@@ -29,7 +30,7 @@ export function PlaylistEntryRow({
       )}
       <View style={styles.playlistEntryInfo}>
         <Text style={styles.playlistEntryTitle} numberOfLines={2}>
-          {entry.title}
+          {displayTitle(entry.title)}
         </Text>
         {hasPositiveDuration(entry.duration) && (
           <Text style={styles.previewMeta}>{formatDuration(entry.duration)}</Text>

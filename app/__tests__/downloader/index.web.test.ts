@@ -1,5 +1,9 @@
 import type { Downloader } from "../../downloader/types";
 
+jest.mock("@react-native-async-storage/async-storage", () =>
+  require("@react-native-async-storage/async-storage/jest/async-storage-mock")
+);
+
 // index.web.ts resolves translated text via the shared i18n instance. freshDownloaderFrom()'s
 // jest.isolateModules() gives each downloader its own fresh copy of that instance, so it has to be
 // initialized inside the same isolated registry rather than once at the top of this file.
@@ -815,5 +819,43 @@ describe("GitHub Pages build (configured server URL)", () => {
     expect(signal.aborted).toBe(false);
     jest.advanceTimersByTime(90_000);
     await expect(result).resolves.toBe(false);
+  });
+});
+
+describe("server key", () => {
+  const storage = () => require("@react-native-async-storage/async-storage") as { setItem: jest.Mock };
+  const answer = (status: number) => ({ ok: status < 400, status, json: async () => ({ present: false }) }) as Response;
+
+  it("saves the key and sends it percent-encoded with every request", async () => {
+    const downloader = freshDownloader();
+    jest.mocked(fetch).mockResolvedValue(answer(200));
+
+    await expect(downloader.setServerKey!("schlüssel")).resolves.toBe("accepted");
+    await downloader.clearCookies();
+
+    expect(fetch).toHaveBeenLastCalledWith("http://localhost:3001/api/cookies", {
+      method: "DELETE",
+      headers: { "X-Api-Key": "schl%C3%BCssel" },
+    });
+    await expect(downloader.getServerKey!()).resolves.toBe("schlüssel");
+  });
+
+  it("reports a rejected key and reads it again afterwards", async () => {
+    const downloader = freshDownloader();
+    jest.mocked(fetch).mockResolvedValueOnce(answer(401)).mockResolvedValueOnce(answer(200));
+
+    await expect(downloader.setServerKey!("nope")).resolves.toBe("rejected");
+    await downloader.getCookiesStatus();
+
+    expect(fetch).toHaveBeenLastCalledWith("http://localhost:3001/api/cookies", {
+      headers: { "X-Api-Key": "nope" },
+    });
+    expect(storage().setItem).toBeDefined();
+  });
+
+  it("says so when the server does not answer", async () => {
+    const downloader = freshDownloader();
+    jest.mocked(fetch).mockRejectedValue(new Error("offline"));
+    await expect(downloader.setServerKey!("abc")).resolves.toBe("unreachable");
   });
 });

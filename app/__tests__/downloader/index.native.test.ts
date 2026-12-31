@@ -29,6 +29,7 @@ function nativeJob(overrides: Partial<NativeJob> = {}): NativeJob {
     phase: "queued",
     title: null,
     thumbnail: null,
+    uploader: null,
     progress: null,
     etaSeconds: null,
     lastLine: "",
@@ -117,6 +118,7 @@ describe("subscribe", () => {
           phase: "queued",
           title: null,
           thumbnail: null,
+          uploader: null,
           progress: null,
           etaSeconds: null,
           lastLine: "",
@@ -384,5 +386,36 @@ describe("importCookies / getCookiesStatus / clearCookies", () => {
     const downloader = freshDownloader();
     await downloader.clearCookies();
     expect(mockYtdlp.clearCookies).toHaveBeenCalled();
+  });
+});
+
+describe("getPlaylistInfo errors", () => {
+  it("translates a lookup timeout", async () => {
+    mockYtdlp.getPlaylistInfo.mockRejectedValueOnce(new Error("Call failed: errors.lookupTimedOut"));
+    let downloader!: ReturnType<typeof freshDownloader>;
+    jest.isolateModules(() => {
+      (require("../../i18n") as typeof import("../../i18n")).initI18n("de");
+      downloader = (require("../../downloader/index.native") as typeof import("../../downloader/index.native")).downloader;
+    });
+    await expect(downloader.getPlaylistInfo("u", 1)).rejects.toThrow("Die Quelle antwortet nicht.");
+  });
+
+  it("passes any other error on", async () => {
+    mockYtdlp.getPlaylistInfo.mockRejectedValueOnce(new Error("boom"));
+    await expect(freshDownloader().getPlaylistInfo("u", 1)).rejects.toThrow("boom");
+  });
+});
+
+describe("notification permission", () => {
+  it("is asked for with the first download, not on subscribing, and only once", async () => {
+    const downloader = freshDownloader();
+    mockYtdlp.requestNotificationPermission.mockClear();
+    downloader.subscribe(jest.fn());
+    expect(mockYtdlp.requestNotificationPermission).not.toHaveBeenCalled();
+
+    await downloader.enqueue({ url: "u", format: "audio", quality: "320" });
+    await downloader.enqueue({ url: "u2", format: "audio", quality: "320" });
+
+    expect(mockYtdlp.requestNotificationPermission).toHaveBeenCalledTimes(1);
   });
 });

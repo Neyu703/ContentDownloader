@@ -12,7 +12,12 @@ export interface VideoInfo {
 }
 
 /** Partial video metadata used to patch a job that was already started before the full preview arrived. */
-export type PreviewPatch = { title?: string | null; duration?: number | null; thumbnail?: string | null };
+export type PreviewPatch = {
+  title?: string | null;
+  duration?: number | null;
+  thumbnail?: string | null;
+  uploader?: string | null;
+};
 
 export interface JobState {
   id: string;
@@ -21,6 +26,8 @@ export interface JobState {
   quality: string;
   phase: JobPhase;
   title: string | null;
+  /** Channel or account name, where the source names one. */
+  uploader?: string | null;
   /** Web only — carried over from the preview fetched before submit; native jobs never set this. */
   duration?: number | null;
   progress: number | null;
@@ -55,10 +62,13 @@ export interface DownloadRequest {
   title?: string | null;
   durationSeconds?: number | null;
   thumbnail?: string | null;
+  uploader?: string | null;
   /** Set when this request is one entry of a playlist download; jobs share one groupId/groupTitle. */
   groupId?: string | null;
   groupTitle?: string | null;
 }
+
+export type ServerKeyResult = "accepted" | "rejected" | "unreachable";
 
 export interface SetupState {
   phase: SetupPhase;
@@ -91,6 +101,10 @@ export interface Downloader {
   getDownloadsFolderName?(): Promise<string | null>;
   /** Native only — resets saveToDownloads() back to the default public Downloads folder. */
   resetDownloadsFolder?(): Promise<void>;
+  /** Web only — the key saved for a server that asks for one, "" without one. */
+  getServerKey?(): Promise<string>;
+  /** Web only — saves the key ("" removes it) and reports what the server says to it. */
+  setServerKey?(key: string): Promise<ServerKeyResult>;
   /** GitHub Pages build only — whether the ContentDownloader server on this computer answers. */
   checkServer?(): Promise<boolean>;
   /**

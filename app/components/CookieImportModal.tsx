@@ -29,7 +29,8 @@ export function CookieImportModal({ visible, onClose }: { visible: boolean; onCl
     if (!visible) return;
     setErrorMessage(null);
     setSuccessMessage(null);
-    downloader.getCookiesStatus().then(setStatus);
+    // Rejects when the server is away or asks for a key; the message says which.
+    downloader.getCookiesStatus().then(setStatus, (err: Error) => setErrorMessage(err.message));
   }, [visible]);
 
   async function handlePaste() {

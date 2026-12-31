@@ -20,6 +20,8 @@ let mockDownloader: {
   getCookiesStatus?: jest.Mock;
   importCookies?: jest.Mock;
   clearCookies?: jest.Mock;
+  getServerKey?: jest.Mock;
+  setServerKey?: jest.Mock;
 };
 jest.mock("../../downloader", () => ({
   get downloader() {
@@ -282,5 +284,22 @@ describe("SettingsScreen", () => {
 
     await fireEvent.press(screen.getByText("display-settings-modal"));
     expect(screen.queryByText("display-settings-modal")).toBeNull();
+  });
+});
+
+describe("SettingsScreen server key", () => {
+  it("is offered only where the downloader takes a key, and opens its dialog", async () => {
+    mockDownloader = { getServerKey: jest.fn().mockResolvedValue(""), setServerKey: jest.fn() };
+    await render(
+      <ThemeProvider>
+        <SettingsScreen />
+      </ThemeProvider>
+    );
+
+    await fireEvent.press(screen.getByText("Server-Schlüssel"));
+    await waitFor(() => expect(screen.getByText("Kein Schlüssel gespeichert.")).toBeTruthy());
+
+    await fireEvent.press(screen.getByText("Schließen"));
+    expect(screen.queryByText("Kein Schlüssel gespeichert.")).toBeNull();
   });
 });

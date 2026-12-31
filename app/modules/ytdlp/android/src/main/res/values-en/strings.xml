@@ -16,4 +16,7 @@
     <string name="phase_done">Done</string>
     <string name="phase_error">Failed</string>
     <string name="phase_cancelled">Cancelled</string>
+    <string name="notification_finished_channel_name">Finished downloads</string>
+    <string name="notification_finished">Download finished</string>
+    <string name="notification_playlist_finished">Playlist finished</string>
 </resources>

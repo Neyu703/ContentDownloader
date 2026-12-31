@@ -28,6 +28,7 @@ export interface NativeJob {
   phase: JobPhase;
   title: string | null;
   thumbnail: string | null;
+  uploader: string | null;
   progress: number | null;
   etaSeconds: number | null;
   /** Raw last yt-dlp output line — untranslated diagnostic text. */

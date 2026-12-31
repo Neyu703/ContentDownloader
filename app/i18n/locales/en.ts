@@ -55,6 +55,7 @@ export const en: typeof de = {
     apk: "Get the Android app (APK)",
   },
   jobCard: {
+    unknownTitle: "Unknown title",
     detailsCollapse: "Collapse details",
     detailsExpand: "Expand details",
     renameAccessibilityLabel: "Filename",
@@ -94,6 +95,9 @@ export const en: typeof de = {
     twitch: "Twitch",
   },
   history: {
+    searchPlaceholder: "Search title or channel",
+    clearSearch: "Clear search",
+    noMatches: "No matches.",
     title: "History",
     empty: "No finished downloads yet.",
     emptyAction: "Start your first download",
@@ -117,6 +121,7 @@ export const en: typeof de = {
     confirmNone: "Nothing selected",
   },
   settings: {
+    serverKeyButton: "Server key",
     sectionGeneral: "General",
     sectionAppearance: "Appearance",
     sectionDownloads: "Downloads",
@@ -263,7 +268,25 @@ export const en: typeof de = {
     merging: "Merging video and audio…",
     conversionFailed: "Conversion failed.",
   },
+  serverKey: {
+    title: "Server key",
+    body: "Only needed if the server was started with SERVER_KEY. The key stays in this browser.",
+    placeholder: "Key",
+    saved: "A key is saved.",
+    none: "No key saved.",
+    accepted: "The server accepted the key.",
+    rejected: "The server rejects this key.",
+    unreachable: "Saved, but the server isn't answering.",
+    save: "Save",
+    remove: "Remove",
+    close: "Close",
+  },
+  notification: {
+    downloadFinished: "Download finished",
+    playlistFinished: "Playlist finished",
+  },
   errors: {
+    serverKeyRequired: "The server asks for a key. Enter it under Settings → Server key.",
     lookupTimedOut: "The source isn't answering. Please try again.",
     payloadTooLarge: "That is too much data for the server.",
     invalidJson: "The server couldn't read the request.",

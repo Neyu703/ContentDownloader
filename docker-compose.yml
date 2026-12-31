@@ -31,6 +31,8 @@ services:
       - "8082:8082"
     environment:
       - PORT=3001
+      # Passed through from the host when set, see "Protect the server" in the README.
+      - SERVER_KEY
       - EXPO_NO_TELEMETRY=1
       - CHOKIDAR_USEPOLLING=1
       - CHOKIDAR_INTERVAL=300

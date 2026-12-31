@@ -45,6 +45,8 @@ export function makeFormStyles(colors: ThemeColors, scale = 1) {
     // rounded than the shared RADIUS_MD used elsewhere, so it reads as the card's centerpiece.
     urlInput: {
       flex: 1,
+      // A web <input> has a width of its own and would stick out of a narrow dialog.
+      minWidth: 0,
       borderWidth: 1,
       borderColor: colors.borderStrong,
       backgroundColor: colors.inputBackground,

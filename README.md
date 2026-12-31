@@ -99,6 +99,20 @@ Browser limits:
 - **Safari** treats `http://localhost` as mixed content and blocks it ([WebKit bug 171934](https://bugs.webkit.org/show_bug.cgi?id=171934)).
 - A phone cannot use it this way, because `localhost` is the phone itself. On Android, use the APK.
 
+## Protect the server
+
+By default the server is open to everything that can reach its port, including other devices in your network. Start it with a key to change that:
+
+```powershell
+$env:SERVER_KEY = "a-long-random-key"; pnpm dev:server   # PowerShell
+```
+
+```bash
+SERVER_KEY=a-long-random-key pnpm dev:server            # bash; `docker compose` passes it through too
+```
+
+Then enter the same key in the web app under **Settings → Server key**; it is stored in that browser only and is not part of any build. Every API request needs it, except `/api/ping` and the download links: a browser opens those itself and can't add a header, and their random id is only handed out to requests that had the key. The key travels unencrypted over `http`, so it keeps others in your network out of the server but doesn't protect against someone who reads your traffic.
+
 ## Production build ("web")
 
 ```bash
