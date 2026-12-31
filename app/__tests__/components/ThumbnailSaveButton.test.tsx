@@ -13,7 +13,7 @@ jest.mock("../../downloader", () => ({ downloader: { saveThumbnail: jest.fn() } 
 const video = { url: "https://youtu.be/a", thumbnail: "https://i.ytimg.com/a.jpg", title: null };
 
 it.each([
-  [Promise.resolve(), "Vorschaubild gespeichert ✓"],
+  [Promise.resolve(), "Vorschaubild gespeichert"],
   [null, "Vorschaubild konnte nicht gespeichert werden."],
 ])("reports the outcome", async (outcome, message) => {
   jest.mocked(downloader.saveThumbnail).mockImplementationOnce(() => outcome ?? Promise.reject(new Error("no")));

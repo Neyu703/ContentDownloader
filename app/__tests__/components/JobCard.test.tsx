@@ -487,7 +487,7 @@ describe("JobCard — save flow", () => {
     fireEvent.press(screen.getByText("MP3 speichern"));
     await screen.findByText("Speichert…");
     resolveSave();
-    await screen.findByText("In Downloads gespeichert ✓");
+    await screen.findByText("In Downloads gespeichert");
     expect(onSave).toHaveBeenCalledTimes(1);
   });
 
@@ -511,7 +511,7 @@ describe("JobCard — save flow", () => {
     await fireEvent.press(screen.getByText("Speichert…"));
     expect(onSave).toHaveBeenCalledTimes(1);
     resolveSave();
-    await screen.findByText("In Downloads gespeichert ✓");
+    await screen.findByText("In Downloads gespeichert");
   });
 
   it("does nothing on handleSavePress when onSave is absent", async () => {
@@ -532,8 +532,8 @@ describe("JobCard — save flow", () => {
       <JobCard job={{ ...BASE_JOB, phase: "done", ext: "mp3" }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} onSave={onSave} />
     );
     await fireEvent.press(screen.getByText("MP3 speichern"));
-    await screen.findByText("In Downloads gespeichert ✓");
-    await fireEvent.press(screen.getByText("In Downloads gespeichert ✓"));
+    await screen.findByText("In Downloads gespeichert");
+    await fireEvent.press(screen.getByText("In Downloads gespeichert"));
     expect(alertSpy).toHaveBeenCalled();
     expect(onSave).toHaveBeenCalledTimes(1);
     alertSpy.mockRestore();
@@ -549,8 +549,8 @@ describe("JobCard — save flow", () => {
       <JobCard job={{ ...BASE_JOB, phase: "done", ext: "mp3" }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} onSave={onSave} />
     );
     await fireEvent.press(screen.getByText("MP3 speichern"));
-    await screen.findByText("In Downloads gespeichert ✓");
-    await fireEvent.press(screen.getByText("In Downloads gespeichert ✓"));
+    await screen.findByText("In Downloads gespeichert");
+    await fireEvent.press(screen.getByText("In Downloads gespeichert"));
     expect(onSave).toHaveBeenCalledTimes(2);
     alertSpy.mockRestore();
   });
