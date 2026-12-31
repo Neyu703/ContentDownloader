@@ -75,7 +75,7 @@ abstract class PackToolsTask extends DefaultTask {
             }
             def (programs, texts) = files.split { !it.link && isElf(it.content) }
             writeTar(new File(output, 'libraries.tar.xz'), programs, codeFilters())
-            writeTar(new File(output, 'scripts.tar.xz'), texts, [new LZMA2Options(9)])
+            writeTar(new File(output, 'scripts.tar.xz'), texts, [lzma()])
         }
         packYtdlp(single(resources, '**/raw/ytdlp'), new File(output, 'yt-dlp.xz'))
 
@@ -96,10 +96,16 @@ abstract class PackToolsTask extends DefaultTask {
 
     /** Machine code packs better aligned to its four byte instructions and with absolute jump targets. */
     protected List<FilterOptions> codeFilters() {
-        def lzma = new LZMA2Options(9)
-        lzma.dictSize = 16 << 20
-        lzma.setLcLp(2, 2)
-        return architecture.get() == 'arm64-v8a' ? [new ARM64Options(), lzma] : [lzma]
+        def aligned = lzma()
+        aligned.setLcLp(2, 2)
+        return architecture.get() == 'arm64-v8a' ? [new ARM64Options(), aligned] : [aligned]
+    }
+
+    /** The phone needs as much memory for unpacking as the dictionary is large, the preset alone means 64 MB. */
+    protected static LZMA2Options lzma() {
+        def options = new LZMA2Options(9)
+        options.dictSize = 8 << 20
+        return options
     }
 
     protected static void writeTar(File target, List<Map> files, List<FilterOptions> filters) {
@@ -137,7 +143,7 @@ abstract class PackToolsTask extends DefaultTask {
                 }
             }
         }
-        new XZOutputStream(target.newOutputStream(), new LZMA2Options(9)).withCloseable { it.write(stored.toByteArray()) }
+        new XZOutputStream(target.newOutputStream(), lzma()).withCloseable { it.write(stored.toByteArray()) }
     }
 
     protected static void skipShebang(InputStream input) {
