@@ -1,11 +1,14 @@
 package expo.modules.ytdlp.platforms
 
+import com.yausername.youtubedl_android.YoutubeDLRequest
 import com.yausername.youtubedl_android.YoutubeDLResponse
+import expo.modules.ytdlp.DownloadJob
 import expo.modules.ytdlp.DownloadQueue
 import expo.modules.ytdlp.RealYtdlpEngine
 import expo.modules.ytdlp.YtdlpEngine
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -53,6 +56,20 @@ class YouTubeTest {
 
         val entries = result["entries"] as List<*>
         assertEquals("https://i.ytimg.com/vi/def/hqdefault.jpg", (entries[0] as Map<*, *>)["thumbnail"])
+    }
+
+    // --- fetchMetadata ---
+
+    @Test
+    fun `fetchMetadata leaves out the player script, which only the download needs`() {
+        val request = slot<YoutubeDLRequest>()
+        every { engine.execute(capture(request), any(), any(), null) } returns response("Me at the zoo|||NA|||jawed")
+
+        val metadata = youtube().fetchMetadata(DownloadJob("id-1", "https://www.youtube.com/watch?v=x", "audio", "320"))
+
+        assertEquals("Me at the zoo", metadata.title)
+        assertEquals("youtube:player_skip=js", request.captured.getOption("--extractor-args"))
+        assertTrue(request.captured.hasOption("--ignore-no-formats-error"))
     }
 
     // --- isRetryableError ---

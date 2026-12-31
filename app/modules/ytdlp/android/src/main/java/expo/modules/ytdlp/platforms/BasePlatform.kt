@@ -11,9 +11,13 @@ import expo.modules.ytdlp.executeQuery
 import expo.modules.ytdlp.isHttpOrHttps
 import expo.modules.ytdlp.nonEmptyTrimmedLines
 import expo.modules.ytdlp.toJsonObjectOrNull
+import java.io.File
 
 /** Joins title/thumbnail in a single --print template so fetchMetadata() stays one lightweight yt-dlp call. */
 private const val METADATA_FIELD_SEPARATOR = "|||"
+
+/** Sits beside the finished files, in the cache folder Android may empty when space runs out. */
+private const val CACHE_DIR_NAME = "yt-dlp-cache"
 
 private val AUDIO_CODECS = setOf("m4a", "opus", "flac")
 
@@ -28,6 +32,9 @@ fun audioExt(quality: String): String = if (quality in AUDIO_CODECS) quality els
 abstract class BasePlatform(protected val url: String) : Platform {
     /** Time limit for one lookup as a whole, overridden by tests. */
     internal var queryTimeoutMs: Long = QUERY_TIMEOUT_MS
+
+    /** Extra options of the title lookup, for what a platform can leave out as long as nothing is downloaded. */
+    protected open val metadataOptions: List<Pair<String, String?>> = emptyList()
 
     override fun checkAvailability() {
         val uri = Uri.parse(url)
@@ -48,6 +55,7 @@ abstract class BasePlatform(protected val url: String) : Platform {
             .addOption("--no-warnings")
             .addOption("--print", "%(title)s$METADATA_FIELD_SEPARATOR%(thumbnail)s$METADATA_FIELD_SEPARATOR%(uploader)s")
             .withCookies(cookiesPath)
+        metadataOptions.forEach { (name, value) -> if (value == null) request.addOption(name) else request.addOption(name, value) }
         val deadline = System.currentTimeMillis() + queryTimeoutMs
         val output = DownloadQueue.engine.executeQuery(request, job.id, deadline).out
         val line = nonEmptyTrimmedLines(output).lastOrNull() ?: return JobMetadata(job.url, null)
@@ -105,6 +113,9 @@ abstract class BasePlatform(protected val url: String) : Platform {
         options += "--no-playlist" to null
         options += "--no-warnings" to null
         if (cookiesPath != null) options += "--cookies" to cookiesPath
+        // Without a folder of its own youtubedl-android switches the cache off, and every YouTube download
+        // would prepare the same player script again, which takes a phone the longest.
+        options += "--cache-dir" to File(outputTemplate).resolveSibling(CACHE_DIR_NAME).path
         options += "-o" to outputTemplate
         return options
     }
