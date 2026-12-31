@@ -40,12 +40,14 @@ object JobStore {
             quality = json.getString("quality"),
             groupId = json.text("groupId"),
             groupTitle = json.text("groupTitle"),
-            createdAt = json.getLong("createdAt")
+            createdAt = json.getLong("createdAt"),
+            options = json.optJSONObject("options")?.let(::restoreOptions) ?: DownloadOptions()
         )
         job.title = json.text("title")
         job.thumbnail = json.text("thumbnail")
         job.uploader = json.text("uploader")
         job.duration = if (json.isNull("duration")) null else json.getDouble("duration")
+        job.uploadDate = json.text("uploadDate")
         job.filePath = json.text("filePath")
         job.ext = json.text("ext")
         job.savedTo = json.params("savedTo")
@@ -76,6 +78,14 @@ object JobStore {
         }
         return job
     }
+
+    private fun restoreOptions(json: JSONObject) = DownloadOptions(
+        json.getBoolean("playsEverywhere"),
+        json.getJSONArray("skipSegments").texts(),
+        json.getJSONArray("nameParts").texts()
+    )
+
+    private fun JSONArray.texts(): List<String> = (0 until length()).map(::getString)
 
     private fun DownloadJob.fail(key: String?, params: Map<String, Any?>?) {
         phase = JobPhase.ERROR

@@ -4,6 +4,10 @@ import { createNativeYtdlpMock } from "../../__mocks__/nativeYtdlp";
 import type { JobState } from "../../downloader/types";
 import { freshDownloaderFrom } from "../../downloader/testUtils";
 
+jest.mock("@react-native-async-storage/async-storage", () =>
+  require("@react-native-async-storage/async-storage/jest/async-storage-mock")
+);
+
 const mockYtdlp = createNativeYtdlpMock();
 jest.mock("../../modules/ytdlp", () => ({
   __esModule: true,
@@ -249,6 +253,10 @@ describe("enqueue", () => {
       thumbnail: null,
       uploader: null,
       duration: null,
+      uploadDate: null,
+      playsEverywhere: false,
+      skipSegments: [],
+      nameParts: ["title"],
     });
     expect(id).toBe("native-job-id");
   });
@@ -265,9 +273,14 @@ describe("enqueue", () => {
       thumbnail: "https://i/t.jpg",
       uploader: "Band",
       durationSeconds: 61,
+      uploadDate: "20261224",
     });
 
     expect(mockYtdlp.enqueue).toHaveBeenCalledWith({
+      uploadDate: "20261224",
+      playsEverywhere: false,
+      skipSegments: [],
+      nameParts: ["title"],
       url: "u",
       format: "audio",
       quality: "320",
@@ -302,6 +315,11 @@ describe("getVideoInfo", () => {
       ["u", "preview-1"],
       ["u", "preview-2"],
     ]);
+  });
+
+  it("reads what the source offers", async () => {
+    mockYtdlp.getVideoInfo.mockResolvedValueOnce({ title: "Song", formats: '[{"vcodec":"vp9"}]' });
+    await expect(freshDownloader().getVideoInfo!("u")).resolves.toEqual({ title: "Song", formats: [{ vcodec: "vp9" }] });
   });
 
   it("ends the running lookup when the link changes, even if that fails", async () => {

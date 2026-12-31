@@ -6,6 +6,9 @@ export type JobState = Omit<ProgressUpdate, "stage"> & {
   resultId?: string;
   title?: string;
   ext?: string;
+  uploader?: string | null;
+  uploadDate?: string | null;
+  resolution?: number | null;
   errorKey?: string;
   errorParams?: Record<string, string | number>;
 };

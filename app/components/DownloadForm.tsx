@@ -5,7 +5,7 @@ import { FORMAT_OPTIONS, QUALITY_OPTIONS, type MediaOption } from "../downloader
 import { SIZE_SCALE_FACTORS } from "../display/displayPreferences";
 import { useDisplayPreferences } from "../display/DisplayPreferencesContext";
 import type { DownloadFormState } from "../hooks/useDownloadForm";
-import { formatDuration, hasPositiveDuration } from "../lib/format";
+import { formatDuration, formatMB, hasPositiveDuration } from "../lib/format";
 import { displayTitle } from "../lib/title";
 import { Reveal } from "../motion/Reveal";
 import { Segmented } from "../settings/Segmented";
@@ -36,7 +36,8 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
   const { t: translate, i18n } = useTranslation();
   const { preferences } = useDisplayPreferences();
   const formScale = SIZE_SCALE_FACTORS[preferences.formSize];
-  const { urlValidation, preview, knownEntry } = form;
+  const { urlValidation, preview, plan, knownEntry } = form;
+  const planLine = plan && [plan.resolution && `${plan.resolution}p`, plan.sizeMB && `≈ ${formatMB(plan.sizeMB)}`].filter(Boolean).join(" · ");
   const translated = <T extends string>(options: MediaOption<T>[]) =>
     options.map(({ value, labelKey }) => ({ value, label: translate(labelKey) }));
 
@@ -128,12 +129,20 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
                     .filter(Boolean)
                     .join(" · ")}
                 </Text>
+                {planLine ? <Text style={styles.previewMeta}>{planLine}</Text> : null}
               </>
             ) : (
               <Text style={styles.previewMeta}>{translate("home.searchingVideo")}</Text>
             )}
           </View>
         </View>
+      </Reveal>
+      <Reveal isOpen={Boolean(plan?.isConverted || plan?.isReduced)}>
+        {plan && (
+          <View style={styles.foldedBelow}>
+            <Notice kind="info" text={plan.isConverted ? translate("home.willConvert") : translate("home.isReduced", { resolution: plan.resolution })} />
+          </View>
+        )}
       </Reveal>
       <Reveal isOpen={form.hasPreviewError}>
         <View style={styles.foldedBelow}>

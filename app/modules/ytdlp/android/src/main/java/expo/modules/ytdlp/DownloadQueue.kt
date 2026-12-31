@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.util.Log
 import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLException
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import expo.modules.ytdlp.platforms.PLAYLIST_PAGE_SIZE
 import expo.modules.ytdlp.platforms.Platform
@@ -56,6 +57,15 @@ internal val MIME_TYPES = mapOf(
 
 /** What yt-dlp says when the source refuses to go on in the middle of a file; it then starts from the beginning. */
 private const val UNABLE_TO_RESUME = "unable to resume"
+
+private val CONVERTING_MARKS =
+    listOf("[ExtractAudio]", "[ffmpeg]", "[VideoConvertor] Converting", "[ModifyChapters] Removing", "[ModifyChapters] Re-encoding")
+
+/** Whether only SponsorBlock did not answer; yt-dlp then finishes the file and reports a failure all the same. */
+private fun isOnlySponsorBlockMissing(error: YoutubeDLException): Boolean {
+    val errors = nonEmptyTrimmedLines(error.message.orEmpty()).filter { it.startsWith("ERROR:") }
+    return errors.isNotEmpty() && errors.all { "SponsorBlock" in it }
+}
 
 /** Total download attempts per job (including the first try) before a transient failure gives up. Mirrors MAX_ATTEMPTS in server/platforms/BasePlatform.ts. */
 private const val MAX_ATTEMPTS = 3
@@ -218,11 +228,12 @@ object DownloadQueue {
         quality: String,
         groupId: String? = null,
         groupTitle: String? = null,
-        metadata: JobMetadata? = null
+        metadata: JobMetadata? = null,
+        options: DownloadOptions = DownloadOptions()
     ): String {
         val appContext = context.applicationContext
         restore(appContext)
-        val job = DownloadJob(UUID.randomUUID().toString(), normalizeUrl(url), format, quality, groupId, groupTitle)
+        val job = DownloadJob(UUID.randomUUID().toString(), normalizeUrl(url), format, quality, groupId, groupTitle, options = options)
         // Known from a playlist or a preview.
         metadata?.let { applyMetadata(job, it) }
         synchronized(lock) { jobs.add(job) }
@@ -382,7 +393,8 @@ object DownloadQueue {
             job.startedAt = System.currentTimeMillis()
             advance(job, JobPhase.FETCHING_INFO)
             // Only a preview knows the channel too, and it has already asked everything there is to know.
-            if (job.title == null || job.uploader == null) {
+            val needsDate = "date" in job.options.nameParts && job.uploadDate == null
+            if (job.title == null || job.uploader == null || needsDate) {
                 applyMetadata(job, whenOnline(job) { platform.fetchMetadata(job, cookiesPath) })
             }
             DebugLog.add("job ${job.id}: title=\"${job.title}\"")
@@ -514,6 +526,7 @@ object DownloadQueue {
         job.thumbnail = metadata.thumbnail
         job.uploader = metadata.uploader
         job.duration = metadata.duration
+        job.uploadDate = metadata.uploadDate
     }
 
     /** Title, picture, channel and length of a video before its download; [cancelLookup] ends it early. */
@@ -531,7 +544,9 @@ object DownloadQueue {
             "title" to metadata.title,
             "thumbnail" to metadata.thumbnail,
             "uploader" to metadata.uploader,
-            "duration" to (metadata.duration ?: 0.0)
+            "duration" to (metadata.duration ?: 0.0),
+            "uploadDate" to metadata.uploadDate,
+            "formats" to metadata.formats
         )
     }
 
@@ -553,17 +568,23 @@ object DownloadQueue {
         val options = platform.requestOptions(job, outputTemplate, cookiesPath)
         val request = buildRequestFrom(job.url, options)
         DebugLog.add("job ${job.id}: command: yt-dlp ${ShellCommandFormatter.quoteCommand(options, job.url)}")
-        engine.execute(request, job.id, false) { progress, eta, line ->
-            onOutput(job, progress, eta, line)
+        val produced = File(outputDir, "${job.id}.$ext")
+        try {
+            engine.execute(request, job.id, false) { progress, eta, line ->
+                onOutput(job, progress, eta, line)
+            }
+        } catch (error: YoutubeDLException) {
+            if (!isOnlySponsorBlockMissing(error) || !produced.exists()) throw error
+            DebugLog.add("job ${job.id}: SponsorBlock did not answer, nothing was cut out")
         }
 
-        val produced = File(outputDir, "${job.id}.$ext")
         if (!produced.exists()) {
             throw IllegalStateException("errors.noFileProduced")
         }
-        // yt-dlp names the file by job id (a UUID); rename to the video title so both the
+        // yt-dlp names the file by job id (a UUID); rename it as the settings say so both the
         // share sheet and the save-to-Downloads flow offer a real, human filename.
-        job.filePath = FileNaming.renameToTitledFile(produced, job.title ?: job.url, ext).absolutePath
+        val name = FileNaming.compose(job, job.title ?: job.url, if (job.format == "video") FileNaming.readResolution(produced) else null)
+        job.filePath = FileNaming.renameToTitledFile(produced, name, ext).absolutePath
         job.progress = 100.0
         job.etaSeconds = 0
     }
@@ -627,7 +648,7 @@ object DownloadQueue {
         // must never fall back to DOWNLOADING.
         when {
             trimmed.contains("[Merger]") -> job.phase = JobPhase.MERGING
-            trimmed.contains("[ExtractAudio]") || trimmed.contains("[ffmpeg]") ->
+            CONVERTING_MARKS.any { it in trimmed } ->
                 job.phase = JobPhase.CONVERTING
         }
 

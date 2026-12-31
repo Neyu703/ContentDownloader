@@ -70,7 +70,17 @@ export interface NativeRequest {
   thumbnail: string | null;
   uploader: string | null;
   duration: number | null;
+  /** YYYYMMDD. */
+  uploadDate: string | null;
+  playsEverywhere: boolean;
+  /** SponsorBlock's names, only heeded for YouTube. */
+  skipSegments: string[];
+  /** What the file is named after, see downloader/downloadOptions.ts. */
+  nameParts: string[];
 }
+
+/** `formats` is the JSON of a list of SourceFormat, or null if the source names none. */
+export type NativeVideoInfo = Omit<VideoInfo, "formats"> & { formats: string | null };
 
 export interface NativeState {
   setup: NativeSetupState;
@@ -86,7 +96,7 @@ declare class NativeYtdlp extends NativeModule<YtdlpEvents> {
   getState(): Promise<NativeState>;
   enqueue(request: NativeRequest): Promise<string>;
   /** `requestId` names the lookup for cancelLookup(), which makes it fail. */
-  getVideoInfo(url: string, requestId: string): Promise<VideoInfo>;
+  getVideoInfo(url: string, requestId: string): Promise<NativeVideoInfo>;
   cancelLookup(requestId: string): Promise<void>;
   getPlaylistInfo(url: string, start: number): Promise<NativePlaylistInfo>;
   cancel(id: string): Promise<void>;

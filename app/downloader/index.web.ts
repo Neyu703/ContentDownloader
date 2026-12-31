@@ -4,7 +4,9 @@ import { saveBlob } from "../lib/saveBlob.web";
 import { serverKeySetting } from "../lib/serverKey";
 import { startBrowserDownload } from "../lib/startBrowserDownload.web";
 import { displayTitle } from "../lib/title";
+import { composeFileName } from "../lib/fileName";
 import { autoSaveSetting } from "./autoSavePreference";
+import { loadDownloadOptions, segmentsToSkip } from "./downloadOptions";
 import { notifyEnded, requestFinishedNotifications } from "./finishedNotification";
 import { forgetJob, loadJob, loadJobs, storeJob } from "./jobStore.web";
 import type { Downloader, DownloadRequest, JobPhase, JobState, PlaylistInfo, PreviewPatch, ServerAccess, SetupState, VideoInfo, WifiStatus } from "./types";
@@ -40,6 +42,9 @@ interface ServerJob {
   resultId?: string;
   title?: string;
   ext?: string;
+  uploader?: string | null;
+  uploadDate?: string | null;
+  resolution?: number | null;
   errorKey?: string;
   errorParams?: Record<string, string | number>;
 }
@@ -239,12 +244,18 @@ async function applyAnswer(id: string, res: Response): Promise<void> {
   const job: ServerJob = await res.json();
 
   if (job.stage === "done" && job.resultId && job.title && job.ext) {
+    const { nameParts } = await loadDownloadOptions();
+    const known = jobs.get(id);
+    // Cancelled in the meantime.
+    if (!known) return;
+    const { format, quality } = known;
+    const name = composeFileName(nameParts, { ...job, title: displayTitle(job.title), format, quality });
     patchJob(id, {
       phase: "done",
       title: job.title,
       ext: job.ext as JobState["ext"],
       progress: 100,
-      result: `${SERVER_URL}/api/download/${job.resultId}?name=${encodeURIComponent(displayTitle(job.title))}`,
+      result: `${SERVER_URL}/api/download/${job.resultId}?name=${encodeURIComponent(name)}`,
     });
     return;
   }
@@ -308,7 +319,12 @@ export const downloader: Downloader = {
       throw new Error(i18n.t("errors.serverUnreachable", { serverUrl: SERVER_URL }));
     }
 
-    const { jobId } = await postJson<{ jobId: string }>("/api/convert", request);
+    const options = await loadDownloadOptions();
+    const { jobId } = await postJson<{ jobId: string }>("/api/convert", {
+      ...request,
+      playsEverywhere: options.playsEverywhere,
+      skipSegments: segmentsToSkip(options),
+    });
     const now = Date.now();
     const lastPosition = Math.max(0, ...Array.from(jobs.values(), positionOf));
     const job: JobState = {

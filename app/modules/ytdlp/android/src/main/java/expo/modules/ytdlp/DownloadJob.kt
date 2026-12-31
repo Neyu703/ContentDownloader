@@ -20,7 +20,16 @@ enum class JobPhase(val jsName: String) {
 }
 
 /** Result of a Platform's fetchMetadata(): the title and, if known, thumbnail URL, channel and length in seconds. */
-data class JobMetadata(val title: String, val thumbnail: String?, val uploader: String? = null, val duration: Double? = null)
+data class JobMetadata(
+    val title: String,
+    val thumbnail: String?,
+    val uploader: String? = null,
+    val duration: Double? = null,
+    /** YYYYMMDD. */
+    val uploadDate: String? = null,
+    /** JSON of what the source offers, handed on to the app as it is. */
+    val formats: String? = null
+)
 
 /** One-time preparation of the bundled binaries. Mirrored by `SetupPhase` in app/downloader/types.ts. */
 enum class SetupPhase(val jsName: String) {
@@ -38,7 +47,8 @@ class DownloadJob(
     val quality: String,
     val groupId: String? = null,
     val groupTitle: String? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val options: DownloadOptions = DownloadOptions()
 ) {
     @Volatile
     var phase: JobPhase = JobPhase.QUEUED
@@ -55,6 +65,10 @@ class DownloadJob(
     /** Length in seconds. */
     @Volatile
     var duration: Double? = null
+
+    /** YYYYMMDD. */
+    @Volatile
+    var uploadDate: String? = null
 
     /** Percent 0..100, or null while unknown. */
     @Volatile
@@ -135,6 +149,8 @@ class DownloadJob(
         "thumbnail" to thumbnail,
         "uploader" to uploader,
         "duration" to duration,
+        "uploadDate" to uploadDate,
+        "options" to options.toMap(),
         "progress" to progress,
         "etaSeconds" to etaSeconds?.toDouble(),
         "lastLine" to lastLine,

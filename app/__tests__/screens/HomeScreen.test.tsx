@@ -6,6 +6,7 @@ import Constants from "expo-constants";
 import * as MailComposer from "expo-mail-composer";
 import { useShareIntent } from "expo-share-intent";
 import * as Sharing from "expo-sharing";
+import { DEFAULT_DOWNLOAD_OPTIONS, saveDownloadOptions } from "../../downloader/downloadOptions";
 import { HomeScreen } from "../../screens/HomeScreen";
 import { initI18n } from "../../i18n";
 import type { JobState, PlaylistInfo, SetupState } from "../../downloader/types";
@@ -258,6 +259,31 @@ describe("preview debounce", () => {
     await waitFor(() => expect(screen.getByText("A Video")).toBeTruthy());
     expect(screen.getByText("1:30")).toBeTruthy();
     expect(getVideoInfo).toHaveBeenCalledWith("https://youtu.be/abc", expect.any(Object));
+  });
+
+  it("names the size, and says beforehand what playing everywhere costs", async () => {
+    const formats = [
+      { vcodec: "none", acodec: "mp4a.40.2", filesize: 1048576 },
+      { vcodec: "avc1", acodec: "none", width: 1280, height: 720, filesize: 2097152 },
+      { vcodec: "vp9", acodec: "none", width: 1920, height: 1080, filesize: 3145728 },
+    ];
+    await AsyncStorage.setItem("contentdownloader.formatPreference", JSON.stringify({ format: "video", qualities: { audio: "320", video: "best" } }));
+    const getVideoInfo = jest.fn().mockResolvedValue({ title: "A Video", duration: 90, thumbnail: null, uploader: null, formats });
+    mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview: jest.fn() });
+    await render(<HomeScreen />);
+    await fireEvent.changeText(screen.getByLabelText("Link zum Herunterladen"), "https://youtu.be/abc");
+    await act(() => jest.advanceTimersByTimeAsync(600));
+    expect(screen.getByText("1080p · ≈ 4.0 MB")).toBeTruthy();
+
+    await act(() => saveDownloadOptions({ ...DEFAULT_DOWNLOAD_OPTIONS, playsEverywhere: true }));
+    expect(screen.getByText("720p · ≈ 3.0 MB")).toBeTruthy();
+    expect(screen.getByText(/nur bis 720p/)).toBeTruthy();
+
+    getVideoInfo.mockResolvedValue({ title: "Other", duration: 90, thumbnail: null, uploader: null, formats: formats.slice(2) });
+    await fireEvent.changeText(screen.getByLabelText("Link zum Herunterladen"), "https://youtu.be/def");
+    await act(() => jest.advanceTimersByTimeAsync(600));
+    expect(screen.getByText(/wird nach dem Laden umgewandelt/)).toBeTruthy();
+    await AsyncStorage.clear();
   });
 
   it("renders the preview thumbnail when the fetched info includes one", async () => {

@@ -10,11 +10,26 @@ import expo.modules.ytdlp.QUERY_TIMEOUT_MS
 import expo.modules.ytdlp.executeQuery
 import expo.modules.ytdlp.isHttpOrHttps
 import expo.modules.ytdlp.nonEmptyTrimmedLines
+import expo.modules.ytdlp.textOrNull
 import expo.modules.ytdlp.toJsonObjectOrNull
 import java.io.File
 
-/** Joins title, thumbnail, channel and duration in a single --print template so fetchMetadata() stays one lightweight yt-dlp call. */
-private const val METADATA_FIELD_SEPARATOR = "|||"
+/** Two lines of JSON from a single lightweight yt-dlp call: what the video is, and what the source offers. */
+private const val METADATA_TEMPLATE = "%(.{id,title,description,thumbnail,uploader,duration,upload_date})j"
+private const val FORMATS_TEMPLATE = "%(formats.:.{ext,vcodec,acodec,width,height,filesize,filesize_approx,tbr})j"
+
+private const val H264 = "[vcodec~='^(avc|h264)']"
+private const val AAC = "[acodec~='^(mp4a|aac)']"
+
+/** For "plays everywhere"; only the last ones, for sources without such streams, have to be converted. */
+private const val PLAYS_EVERYWHERE =
+    "bestvideo*$H264+bestaudio$AAC/best$H264$AAC/bestvideo*[ext=webm]+bestaudio[ext=webm]/bestvideo*+bestaudio/best"
+
+/** A stream that already has the wanted codec is kept as it is instead of being encoded once more. */
+private val AUDIO_SOURCES = mapOf(
+    "m4a" to "bestaudio$AAC/bestaudio/best",
+    "opus" to "bestaudio[acodec=opus]/bestaudio/best"
+)
 
 /** Sits beside the finished files, in the cache folder Android may empty when space runs out. */
 private const val CACHE_DIR_NAME = "yt-dlp-cache"
@@ -44,69 +59,50 @@ abstract class BasePlatform(protected val url: String) : Platform {
     }
 
     /**
-     * The --print option implies --simulate, so this only resolves title/thumbnail without a real
-     * download. Much cheaper than dumping the full metadata JSON, and cancellable because it runs
-     * under the process id of the job. Both fields come back on one line (yt-dlp's own template
-     * syntax), so the same "last non-empty line wins over any leading noise" heuristic applies.
+     * The --print option implies --simulate, so this only resolves what is known about the video, without a
+     * download. Cheaper than dumping the full metadata, and cancellable because it runs under the process id of the job.
      */
     override fun fetchMetadata(job: DownloadJob, cookiesPath: String?): JobMetadata {
         val request = YoutubeDLRequest(job.url)
             .addOption("--no-playlist")
             .addOption("--no-warnings")
-            .addOption("--print", "%(title)s$METADATA_FIELD_SEPARATOR%(thumbnail)s$METADATA_FIELD_SEPARATOR%(uploader)s$METADATA_FIELD_SEPARATOR%(duration)s")
+            .addOption("--print", METADATA_TEMPLATE)
+            .addOption("--print", FORMATS_TEMPLATE)
             .withCookies(cookiesPath)
         metadataOptions.forEach { (name, value) -> if (value == null) request.addOption(name) else request.addOption(name, value) }
-        val deadline = System.currentTimeMillis() + queryTimeoutMs
-        val output = DownloadQueue.engine.executeQuery(request, job.id, deadline).out
-        val line = nonEmptyTrimmedLines(output).lastOrNull() ?: return JobMetadata(job.url, null)
-        val parts = line.split(METADATA_FIELD_SEPARATOR, limit = 4)
-        val fastTitle = parts.getOrNull(0)?.takeIf(String::isNotBlank) ?: job.url
-        val thumbnail = parts.getOrNull(1)?.takeIf { it.isNotBlank() && it != "NA" }
-        val uploader = parts.getOrNull(2)?.takeIf { it.isNotBlank() && it != "NA" }
-        val title = if (isLowQualityTitle(fastTitle)) resolveBetterTitle(job, fastTitle, cookiesPath, deadline) else fastTitle
-        return JobMetadata(title, thumbnail, uploader, parts.getOrNull(3)?.toDoubleOrNull())
-    }
-
-    /**
-     * Only reached when the fast title lookup above returned a low-quality placeholder (Instagram's
-     * "Video by X", a bare TikTok hashtag). Pays for one extra --dump-json call to pull the caption/
-     * uploader/upload date needed for a better fallback — mirrors fetchInfo() in
-     * server/platforms/BasePlatform.ts, but only for this minority case, keeping the common-case
-     * metadata lookup as cheap as before.
-     */
-    private fun resolveBetterTitle(job: DownloadJob, fallbackTitle: String, cookiesPath: String?, deadline: Long): String {
-        val request = YoutubeDLRequest(job.url)
-            .addOption("--dump-json")
-            .addOption("--no-playlist")
-            .addOption("--no-warnings")
-            .withCookies(cookiesPath)
-        val output = DownloadQueue.engine.executeQuery(request, job.id, deadline).out
-        val json = nonEmptyTrimmedLines(output).lastOrNull()?.toJsonObjectOrNull()
-            ?: return fallbackTitle
-        return pickTitle(
-            TitleSource(
-                title = fallbackTitle,
-                description = json.optString("description").takeIf(String::isNotBlank),
-                uploader = json.optString("uploader").takeIf(String::isNotBlank),
-                uploadDate = json.optString("upload_date").takeIf(String::isNotBlank),
-                id = json.optString("id").takeIf(String::isNotBlank)
-            )
+        val output = DownloadQueue.engine.executeQuery(request, job.id, System.currentTimeMillis() + queryTimeoutMs).out
+        val lines = nonEmptyTrimmedLines(output)
+        val json = lines.firstNotNullOfOrNull { it.toJsonObjectOrNull() } ?: return JobMetadata(job.url, null)
+        val source = TitleSource(
+            title = json.textOrNull("title"),
+            description = json.textOrNull("description"),
+            uploader = json.textOrNull("uploader"),
+            uploadDate = json.textOrNull("upload_date"),
+            id = json.textOrNull("id")
+        )
+        return JobMetadata(
+            title = pickTitle(source),
+            thumbnail = json.textOrNull("thumbnail"),
+            uploader = source.uploader,
+            duration = json.optDouble("duration").takeUnless(Double::isNaN),
+            uploadDate = source.uploadDate,
+            formats = lines.lastOrNull { it.startsWith("[{") }
         )
     }
 
     override fun requestOptions(job: DownloadJob, outputTemplate: String, cookiesPath: String?): List<Pair<String, String?>> {
         val options = mutableListOf<Pair<String, String?>>()
         if (job.format == "audio") {
-            options += "-f" to "bestaudio/best"
+            options += "-f" to (AUDIO_SOURCES[job.quality] ?: "bestaudio/best")
             options += "-x" to null
             val ext = audioExt(job.quality)
             options += "--audio-format" to ext
             options += "--audio-quality" to if (ext == "mp3") "${job.quality}K" else "0"
         } else {
-            options += "-f" to "bestvideo*+bestaudio/best"
+            options += "-f" to if (job.options.playsEverywhere) PLAYS_EVERYWHERE else "bestvideo*+bestaudio/best"
             // Sorted by "res", the shorter side, instead of filtered by height: a portrait video is higher than its quality says.
             if (job.quality != "best") options += "-S" to "res:${job.quality}"
-            options += "--merge-output-format" to "mp4"
+            options += (if (job.options.playsEverywhere) "--recode-video" else "--merge-output-format") to "mp4"
         }
         options += "--no-playlist" to null
         options += "--no-warnings" to null

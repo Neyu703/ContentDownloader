@@ -1,9 +1,12 @@
 package expo.modules.ytdlp
 
+import android.media.MediaMetadataRetriever
 import java.io.File
 
 /** Characters not allowed in a filename on common filesystems. */
 private val ILLEGAL_FILENAME_CHARS = Regex("[\\\\/:*?\"<>|]")
+
+private val DATE = Regex("^(\\d{4})(\\d{2})(\\d{2})$")
 
 /** File systems allow 255 bytes per name; the rest is kept free for a counter and the extension. */
 private const val MAX_NAME_BYTES = 240
@@ -24,6 +27,36 @@ internal object FileNaming {
         while (substring(0, end).toByteArray().size > maxBytes) end = offsetByCodePoints(end, -1)
         return substring(0, end).trimEnd()
     }
+
+    /** The name of a finished file without its extension; what is not known is left out. Mirrors composeFileName() in app/lib/fileName.ts. */
+    fun compose(job: DownloadJob, title: String, resolution: Int?): String {
+        val texts = mapOf(
+            "title" to title,
+            "channel" to job.uploader,
+            "date" to job.uploadDate?.replace(DATE, "$1-$2-$3"),
+            "quality" to qualityLabel(job, resolution)
+        )
+        return job.options.nameParts.mapNotNull { texts[it] }.joinToString(" - ").ifEmpty { title }
+    }
+
+    private fun qualityLabel(job: DownloadJob, resolution: Int?): String? = when {
+        job.format == "audio" -> if (job.quality.toIntOrNull() == null) job.quality.uppercase() else "${job.quality} kbps"
+        resolution != null -> "${resolution}p"
+        job.quality == "best" -> null
+        else -> "${job.quality}p"
+    }
+
+    /** The shorter side of a video file, as qualities name it, or null if Android can't tell. */
+    fun readResolution(file: File): Int? = runCatching {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(file.path)
+            val sides = listOf(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+            sides.minOf { retriever.extractMetadata(it)!!.toInt() }
+        } finally {
+            retriever.release()
+        }
+    }.getOrNull()
 
     /**
      * Renames the yt-dlp output (named by job id) to a human filename, deduping on collision.

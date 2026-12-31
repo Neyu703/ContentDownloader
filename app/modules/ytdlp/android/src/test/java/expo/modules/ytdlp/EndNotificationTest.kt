@@ -41,7 +41,7 @@ class EndNotificationTest {
         DownloadQueue.tools = mockk(relaxed = true)
         DownloadQueue.isAppInForeground = { false }
         jobs().clear()
-        every { engine.execute(any(), any(), any(), null) } returns YoutubeDLResponse(emptyList(), 0, 0L, "Song", "")
+        every { engine.execute(any(), any(), any(), null) } returns YoutubeDLResponse(emptyList(), 0, 0L, """{"title":"Song"}""", "")
         every { engine.execute(any(), any(), any(), isNull(inverse = true)) } answers {
             File(firstArg<YoutubeDLRequest>().getOption("-o")!!.replace("%(ext)s", "mp3")).writeText("bytes")
             YoutubeDLResponse(emptyList(), 0, 0L, "", "")

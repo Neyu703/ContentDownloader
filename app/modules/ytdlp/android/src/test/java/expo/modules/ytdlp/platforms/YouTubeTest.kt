@@ -3,6 +3,7 @@ package expo.modules.ytdlp.platforms
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import com.yausername.youtubedl_android.YoutubeDLResponse
 import expo.modules.ytdlp.DownloadJob
+import expo.modules.ytdlp.DownloadOptions
 import expo.modules.ytdlp.DownloadQueue
 import expo.modules.ytdlp.RealYtdlpEngine
 import expo.modules.ytdlp.YtdlpEngine
@@ -68,13 +69,25 @@ class YouTubeTest {
     @Test
     fun `fetchMetadata leaves out the player script, which only the download needs`() {
         val request = slot<YoutubeDLRequest>()
-        every { engine.execute(capture(request), any(), any(), null) } returns response("Me at the zoo|||NA|||jawed")
+        every { engine.execute(capture(request), any(), any(), null) } returns response("""{"title":"Me at the zoo","uploader":"jawed"}""")
 
         val metadata = youtube().fetchMetadata(DownloadJob("id-1", "https://www.youtube.com/watch?v=x", "audio", "320"))
 
         assertEquals("Me at the zoo", metadata.title)
         assertEquals("youtube:player_skip=js", request.captured.getOption("--extractor-args"))
         assertTrue(request.captured.hasOption("--ignore-no-formats-error"))
+    }
+
+    // --- requestOptions ---
+
+    @Test
+    fun `requestOptions cuts out segments only when some were chosen`() {
+        val segmentsOf = { options: DownloadOptions ->
+            youtube().requestOptions(DownloadJob("id-1", "u", "video", "best", options = options), "/out/%(ext)s").toMap()["--sponsorblock-remove"]
+        }
+
+        assertNull(segmentsOf(DownloadOptions()))
+        assertEquals("sponsor,intro", segmentsOf(DownloadOptions(skipSegments = listOf("sponsor", "intro"))))
     }
 
     // --- isRetryableError ---

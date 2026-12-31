@@ -22,6 +22,7 @@ jest.mock("../../../server/cookies.js", () => ({
 }));
 
 // Covered by connection.test.ts; here the site can always be reached unless a test says otherwise.
+jest.mock("../../../server/mediaFile.js", () => ({ readResolution: jest.fn().mockResolvedValue(1080) }));
 jest.mock("../../../server/connection.js", () => ({ whenOnline: jest.fn((_url: string, attempt: () => unknown) => attempt()) }));
 
 import { spawn } from "node:child_process";
@@ -32,6 +33,7 @@ import { COOKIES_FILE } from "../../../server/cookies.js";
 import * as environment from "../../../server/environment.js";
 import { clearInfoCache } from "../../../server/infoCache.js";
 import type { ProgressUpdate } from "../../../server/progress.js";
+import { STANDARD_OPTIONS, type DownloadOptions } from "../../../server/platforms/Platform.js";
 import { TikTok } from "../../../server/platforms/TikTok.js";
 
 /**
@@ -169,6 +171,9 @@ describe("download / parseProgressLine / buildFormatArgs (via download)", () => 
       id: expect.any(String),
       title: "My Song",
       ext: "mp3",
+      uploader: null,
+      uploadDate: null,
+      resolution: null,
     });
 
     const updates = progressUpdates(onProgress.mock.calls as ProgressUpdate[][]);
@@ -650,7 +655,7 @@ describe("download cancellation and cleanup", () => {
     downloadChildren[1].stdout.emit("data", Buffer.from("[download] Unable to resume\n[download]   1.0% of 10.00MiB at 1.00MiB/s ETA 00:10\n"));
     await resolveSpawn(downloadChildren[1], "");
 
-    await expect(resumed).resolves.toEqual({ id: "job-1", title: "T", ext: "mp3" });
+    await expect(resumed).resolves.toEqual({ id: "job-1", title: "T", ext: "mp3", uploader: null, uploadDate: null, resolution: null });
     expect(onProgress).toHaveBeenLastCalledWith(expect.objectContaining({ progress: 1, hasStartedOver: true }));
   });
 
@@ -691,5 +696,59 @@ describe("audio codecs", () => {
     const args = new (require("../../../server/platforms/Vimeo.js").Vimeo)("u").buildFormatArgs("audio", quality);
     expect(args[args.indexOf("--audio-format") + 1]).toBe(codec);
     expect(args[args.indexOf("--audio-quality") + 1]).toBe(audioQuality);
+  });
+});
+
+describe("options of a download", () => {
+  async function runDownload(quality: string, options: DownloadOptions, stderr = "") {
+    const infoChild = createFakeChild();
+    const downloadChild = createFakeChild();
+    mockNextSpawn(infoChild);
+    mockNextSpawn(downloadChild);
+    const onProgress = jest.fn();
+    const result = tiktok().download("video", quality, onProgress, undefined, "job-1", options);
+    result.catch(() => {});
+    await resolveSpawn(infoChild, JSON.stringify({ title: "T", uploader: "Band", upload_date: "20261224", formats: [{ ext: "mp4", vcodec: "avc1", url: "secret" }] }));
+    downloadChild.stdout.emit("data", Buffer.from("[VideoConvertor] Converting video from webm to mp4\n[ModifyChapters] Removing chapters from x.mp4\n"));
+    if (stderr) downloadChild.stderr.emit("data", Buffer.from(stderr));
+    downloadChild.emit("close", stderr ? 1 : 0);
+    return { result, keys: () => onProgress.mock.calls.map(([update]) => update.messageKey), args: () => jest.mocked(spawn).mock.calls[1][1] as string[] };
+  }
+  const SPONSORBLOCK_FAILURE = "WARNING: x\nERROR: Preprocessing: Unable to communicate with SponsorBlock API: timed out";
+
+  it("asks for H.264 and AAC and converts the rest when a video has to play everywhere", async () => {
+    const { result, keys, args } = await runDownload("best", { playsEverywhere: true, skipSegments: ["sponsor"] });
+    await expect(result).resolves.toEqual({ id: "job-1", title: "T", ext: "mp4", uploader: "Band", uploadDate: "20261224", resolution: 1080 });
+    expect(args()[1]).toMatch(/^bestvideo\*\[vcodec~='\^\(avc\|h264\)'\]\+bestaudio/);
+    expect(args()).toEqual(expect.arrayContaining(["--recode-video", "mp4"]));
+    expect(args()).not.toContain("--merge-output-format");
+    // Only YouTube has segments to cut out.
+    expect(args()).not.toContain("--sponsorblock-remove");
+    expect(keys()).toEqual(expect.arrayContaining(["job.convertingVideo", "job.removingSegments"]));
+  });
+
+  it("keeps the finished file although SponsorBlock did not answer", async () => {
+    const { result } = await runDownload("best", STANDARD_OPTIONS, SPONSORBLOCK_FAILURE);
+    await expect(result).resolves.toMatchObject({ id: "job-1" });
+    expect(allLoggedContent()).toContain("SponsorBlock did not answer");
+  });
+
+  it("fails if anything else went wrong too", async () => {
+    const { result } = await runDownload("best", STANDARD_OPTIONS, `${SPONSORBLOCK_FAILURE}\nERROR: Video unavailable`);
+    await expect(result).rejects.toThrow("Video unavailable");
+  });
+
+  it("passes on what the source offers, without the addresses", async () => {
+    const child = createFakeChild();
+    mockNextSpawn(child);
+    const info = tiktok().fetchInfo();
+    await resolveSpawn(child, JSON.stringify({ title: "T", formats: [{ ext: "mp4", vcodec: "avc1", height: 720, url: "secret" }] }));
+    expect((await info).formats).toEqual([{ ext: "mp4", vcodec: "avc1", height: 720 }]);
+  });
+
+  it("prefers a stream that already has the wanted codec", () => {
+    expect(tiktok().buildFormatArgs("audio", "m4a")[1]).toBe("bestaudio[acodec~='^(mp4a|aac)']/bestaudio/best");
+    expect(tiktok().buildFormatArgs("audio", "opus")[1]).toBe("bestaudio[acodec=opus]/bestaudio/best");
+    expect(tiktok().buildFormatArgs("audio", "flac")[1]).toBe("bestaudio/best");
   });
 });

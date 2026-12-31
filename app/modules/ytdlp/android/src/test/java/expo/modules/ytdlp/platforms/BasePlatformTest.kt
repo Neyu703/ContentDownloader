@@ -1,16 +1,21 @@
 package expo.modules.ytdlp.platforms
 
+import com.yausername.youtubedl_android.YoutubeDLRequest
 import com.yausername.youtubedl_android.YoutubeDLResponse
 import expo.modules.ytdlp.DownloadJob
+import expo.modules.ytdlp.DownloadOptions
 import expo.modules.ytdlp.DownloadQueue
+import expo.modules.ytdlp.JobMetadata
 import expo.modules.ytdlp.RealYtdlpEngine
 import expo.modules.ytdlp.YtdlpEngine
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -60,9 +65,9 @@ class BasePlatformTest {
     // --- fetchMetadata ---
 
     @Test
-    fun `fetchMetadata parses title and thumbnail from the last non-empty combined output line`() {
+    fun `fetchMetadata reads title and thumbnail`() {
         val job = DownloadJob("id-1", "https://www.tiktok.com/@someuser/video/123", "audio", "320")
-        every { engine.execute(any(), any(), any(), null) } returns response("A Title|||https://example.com/thumb.jpg\n\n")
+        every { engine.execute(any(), any(), any(), null) } returns response("""{"title":"A Title","thumbnail":"https://example.com/thumb.jpg"}""")
 
         val metadata = tiktok().fetchMetadata(job)
 
@@ -82,42 +87,34 @@ class BasePlatformTest {
     }
 
     @Test
-    fun `fetchMetadata treats yt-dlp's NA placeholder as no thumbnail`() {
+    fun `fetchMetadata leaves out what yt-dlp does not know`() {
         val job = DownloadJob("id-1", "https://www.tiktok.com/@someuser/video/123", "audio", "320")
-        every { engine.execute(any(), any(), any(), null) } returns response("A Title|||NA")
+        every { engine.execute(any(), any(), any(), null) } returns
+            response("""{"id":"7","title":"A Title","thumbnail":null,"uploader":null,"duration":null,"upload_date":null}""" + "\nNA")
 
-        assertNull(tiktok().fetchMetadata(job).thumbnail)
+        assertEquals(JobMetadata("A Title", null), tiktok().fetchMetadata(job))
     }
 
     @Test
-    fun `fetchMetadata falls back to the job url when the title half is blank`() {
+    fun `fetchMetadata falls back to the caption when the title is a low-quality placeholder`() {
         val job = DownloadJob("id-1", "https://www.tiktok.com/@someuser/video/123", "audio", "320")
-        every { engine.execute(any(), any(), any(), null) } returns response("|||https://example.com/thumb.jpg")
+        every { engine.execute(any(), any(), any(), null) } returns
+            response("""{"title":"Video by dubisthalle","description":"My trip to the mountains","uploader":"dubisthalle"}""")
 
-        assertEquals(job.url, tiktok().fetchMetadata(job).title)
+        assertEquals("My trip to the mountains", tiktok().fetchMetadata(job).title)
     }
 
     @Test
-    fun `fetchMetadata falls back to the caption when the fast title is a low-quality placeholder`() {
+    fun `fetchMetadata asks once for the video and what the source offers, and keeps the date and the streams`() {
+        val request = slot<YoutubeDLRequest>()
+        val formats = """[{"ext":"mp4","vcodec":"avc1","height":720}]"""
         val job = DownloadJob("id-1", "https://www.tiktok.com/@someuser/video/123", "audio", "320")
-        every { engine.execute(match { it.hasOption("--print") }, any(), any(), null) } returns
-            response("Video by dubisthalle|||NA")
-        every { engine.execute(match { it.hasOption("--dump-json") }, any(), any(), null) } returns
-            response("""{"description":"My trip to the mountains","uploader":"dubisthalle"}""")
+        every { engine.execute(capture(request), any(), any(), null) } returns
+            response("""{"title":"A Title","upload_date":"20261224"}""" + "\n$formats")
 
-        val metadata = tiktok().fetchMetadata(job)
-
-        assertEquals("My trip to the mountains", metadata.title)
-    }
-
-    @Test
-    fun `fetchMetadata keeps the placeholder title when the dump-json fallback call yields nothing usable`() {
-        val job = DownloadJob("id-1", "https://www.tiktok.com/@someuser/video/123", "audio", "320")
-        every { engine.execute(match { it.hasOption("--print") }, any(), any(), null) } returns
-            response("Video by dubisthalle|||NA")
-        every { engine.execute(match { it.hasOption("--dump-json") }, any(), any(), null) } returns response("   ")
-
-        assertEquals("Video by dubisthalle", tiktok().fetchMetadata(job).title)
+        assertEquals(JobMetadata("A Title", null, uploadDate = "20261224", formats = formats), tiktok().fetchMetadata(job))
+        assertEquals(2, request.captured.buildCommand().count { it == "--print" })
+        verify(exactly = 1) { engine.execute(any(), any(), any(), null) }
     }
 
     // --- requestOptions ---
@@ -163,12 +160,36 @@ class BasePlatformTest {
         assertTrue(options.none { it.first == "-S" })
     }
 
+    @Test
+    fun `requestOptions asks for H264 and AAC and converts the rest when a video has to play everywhere`() {
+        val job = DownloadJob(
+            "id-1", "https://www.tiktok.com/@someuser/video/123", "video", "best", options = DownloadOptions(playsEverywhere = true, skipSegments = listOf("sponsor"))
+        )
+
+        val options = tiktok().requestOptions(job, "/out/%(ext)s").toMap()
+
+        assertTrue(options.getValue("-f")!!.startsWith("bestvideo*[vcodec~='^(avc|h264)']+bestaudio[acodec~='^(mp4a|aac)']/"))
+        assertEquals("mp4", options["--recode-video"])
+        assertFalse("--merge-output-format" in options)
+        // Only YouTube has them.
+        assertFalse("--sponsorblock-remove" in options)
+    }
+
+    @Test
+    fun `requestOptions prefers a stream that already has the wanted codec`() {
+        val formatFor = { quality: String -> tiktok().requestOptions(DownloadJob("id-1", "u", "audio", quality), "/out/%(ext)s").toMap()["-f"] }
+
+        assertEquals("bestaudio[acodec~='^(mp4a|aac)']/bestaudio/best", formatFor("m4a"))
+        assertEquals("bestaudio[acodec=opus]/bestaudio/best", formatFor("opus"))
+        assertEquals("bestaudio/best", formatFor("flac"))
+    }
+
     // --- cookies ---
 
     @Test
     fun `fetchMetadata passes --cookies to the engine when a cookies path is given`() {
         val job = DownloadJob("id-1", "https://www.tiktok.com/@someuser/video/123", "audio", "320")
-        every { engine.execute(match { it.hasOption("--cookies") }, any(), any(), null) } returns response("A Title|||NA")
+        every { engine.execute(match { it.hasOption("--cookies") }, any(), any(), null) } returns response("""{"title":"A Title"}""")
 
         tiktok().fetchMetadata(job, cookiesPath = "/data/cookies.txt")
 
@@ -196,7 +217,7 @@ class BasePlatformTest {
     @Test
     fun `fetchMetadata reads the length`() {
         val job = DownloadJob("id-1", "https://www.tiktok.com/@someuser/video/123", "audio", "320")
-        every { engine.execute(any(), any(), any(), null) } returns response("Title|||NA|||NA|||12.5")
+        every { engine.execute(any(), any(), any(), null) } returns response("""{"title":"Title","duration":12.5}""")
 
         assertEquals(12.5, tiktok().fetchMetadata(job).duration!!, 0.0)
     }

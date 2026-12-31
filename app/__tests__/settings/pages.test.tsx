@@ -6,6 +6,8 @@ import { DisplayPreferencesProvider } from "../../display/DisplayPreferencesCont
 import { initI18n } from "../../i18n";
 import { BackgroundPage } from "../../settings/BackgroundPage";
 import { DisplayPage } from "../../settings/DisplayPage";
+import { FileNamePage } from "../../settings/FileNamePage";
+import { SegmentsPage } from "../../settings/SegmentsPage";
 import { ThemePage } from "../../settings/ThemePage";
 import { ThemeProvider } from "../../theme/ThemeContext";
 
@@ -154,4 +156,34 @@ describe("DisplayPage", () => {
       Platform.OS = original;
     }
   });
+});
+
+describe("FileNamePage", () => {
+  const press = (name: string) => fireEvent.press(screen.getByRole("switch", { name }));
+
+  it("puts the parts in the order they are switched on and shows an example", async () => {
+    await render(<FileNamePage />);
+    expect(screen.getByTestId("file-name-example")).toHaveTextContent("Sonnenaufgang am Meer.mp4");
+    await press("Qualität");
+    await press("Kanal");
+    expect(screen.getByTestId("file-name-example")).toHaveTextContent("Sonnenaufgang am Meer - 1080p - Reisekanal.mp4");
+    await press("Titel");
+    expect((await stored("downloadOptions")).nameParts).toEqual(["quality", "channel"]);
+  });
+
+  it("keeps at least one part", async () => {
+    await render(<FileNamePage />);
+    expect(screen.getByRole("switch", { name: "Titel" })).toBeDisabled();
+    await press("Datum");
+    expect(screen.getByRole("switch", { name: "Titel" })).toBeEnabled();
+  });
+});
+
+it("SegmentsPage offers the kinds once skipping is on", async () => {
+  await render(<SegmentsPage />);
+  expect(screen.queryByText("Vorspann")).toBeNull();
+  await fireEvent.press(screen.getByRole("switch", { name: "Werbung im Video entfernen" }));
+  await fireEvent.press(screen.getByRole("switch", { name: "Vorspann" }));
+  await fireEvent.press(screen.getByRole("switch", { name: "Eigenwerbung" }));
+  expect(await stored("downloadOptions")).toMatchObject({ isSkippingSegments: true, segmentKinds: ["sponsor", "outro", "selfpromo"] });
 });

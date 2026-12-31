@@ -1,3 +1,4 @@
+import type AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Downloader, JobState } from "../../downloader/types";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
@@ -7,9 +8,11 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 // index.web.ts resolves translated text via the shared i18n instance. freshDownloaderFrom()'s
 // jest.isolateModules() gives each downloader its own fresh copy of that instance, so it has to be
 // initialized inside the same isolated registry rather than once at the top of this file.
-function freshDownloader(): Downloader {
+function freshDownloader(downloadOptions?: object): Downloader {
   let downloader!: Downloader;
   jest.isolateModules(() => {
+    const storage = require("@react-native-async-storage/async-storage") as typeof AsyncStorage;
+    if (downloadOptions) void storage.setItem("contentdownloader.downloadOptions", JSON.stringify(downloadOptions));
     (require("../../i18n") as typeof import("../../i18n")).initI18n("de");
     downloader = (require("../../downloader/index.web") as typeof import("../../downloader/index.web")).downloader;
   });
@@ -231,6 +234,37 @@ describe("pollJob (driven via enqueue + fake timers)", () => {
     const [jobsArg] = listener.mock.calls.at(-1)!;
     expect(jobsArg[0]).toMatchObject({ phase: "done", title: "My Song", ext: "mp3", progress: 100 });
     expect(jobsArg[0].result).toContain("/api/download/r1?name=My%20Song");
+  });
+
+  it("names the file as the settings say", async () => {
+    const downloader = freshDownloader({ nameParts: ["channel", "title", "date", "quality"], playsEverywhere: true, isSkippingSegments: true });
+    jest
+      .mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse({ service: "content-downloader-server" }))
+      .mockResolvedValueOnce(jsonResponse({ jobId: "job-1" }));
+    await downloader.enqueue({ url: "u", format: "video", quality: "best" });
+    const [, sent] = jest.mocked(fetch).mock.calls.at(-1)!;
+    expect(JSON.parse(sent!.body as string)).toMatchObject({ playsEverywhere: true, skipSegments: ["sponsor", "intro", "outro"] });
+    const listener = jest.fn();
+    downloader.subscribe(listener);
+    const done = { stage: "done", resultId: "r1", title: "My Song", ext: "mp4", uploader: "Band", uploadDate: "20261224", resolution: 720 };
+    jest.mocked(fetch).mockResolvedValueOnce(jsonResponse(done));
+    await jest.advanceTimersByTimeAsync(600);
+    expect(decodeURIComponent(listener.mock.calls.at(-1)![0][0].result)).toContain("?name=Band - My Song - 2026-12-24 - 720p");
+  });
+
+  it("forgets a download that was cancelled while it was finishing", async () => {
+    const downloader = freshDownloader();
+    const id = await enqueueAndGetId(downloader);
+    const listener = jest.fn();
+    downloader.subscribe(listener);
+    const finish = async () => {
+      downloader.cancel(id);
+      return { stage: "done", resultId: "r1", title: "My Song", ext: "mp3" };
+    };
+    jest.mocked(fetch).mockResolvedValueOnce({ ok: true, json: finish } as Response);
+    await jest.advanceTimersByTimeAsync(600);
+    expect(listener.mock.calls.at(-1)![0]).toEqual([]);
   });
 
   it("falls through to the generic in-progress mapping when 'done' is missing a required field", async () => {

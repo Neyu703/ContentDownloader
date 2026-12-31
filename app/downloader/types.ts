@@ -6,11 +6,28 @@ export type MediaFormat = "audio" | "video";
 
 export type MediaExt = "mp3" | "m4a" | "opus" | "flac" | "mp4";
 
+/** One stream of the source under yt-dlp's own names. */
+export interface SourceFormat {
+  ext?: string | null;
+  vcodec?: string | null;
+  acodec?: string | null;
+  width?: number | null;
+  height?: number | null;
+  filesize?: number | null;
+  filesize_approx?: number | null;
+  /** Bitrate in kbps. */
+  tbr?: number | null;
+}
+
 export interface VideoInfo {
   title: string;
   duration: number;
   thumbnail: string | null;
   uploader: string | null;
+  /** YYYYMMDD. */
+  uploadDate?: string | null;
+  /** What the source offers, worst first, see lib/mediaPlan.ts. */
+  formats?: SourceFormat[];
 }
 
 /** Partial video metadata used to patch a job that was already started before the full preview arrived. */
@@ -19,6 +36,7 @@ export type PreviewPatch = {
   duration?: number | null;
   thumbnail?: string | null;
   uploader?: string | null;
+  uploadDate?: string | null;
 };
 
 export interface JobState {
@@ -76,6 +94,8 @@ export interface DownloadRequest {
   durationSeconds?: number | null;
   thumbnail?: string | null;
   uploader?: string | null;
+  /** YYYYMMDD. */
+  uploadDate?: string | null;
   /** Set when this request is one entry of a playlist download; jobs share one groupId/groupTitle. */
   groupId?: string | null;
   groupTitle?: string | null;

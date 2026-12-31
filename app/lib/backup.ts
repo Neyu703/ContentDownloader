@@ -20,6 +20,7 @@ const SETTING_KEYS = {
   language: "contentdownloader.languageSetting",
   display: "contentdownloader.displayPreferences",
   format: "contentdownloader.formatPreference",
+  downloadOptions: "contentdownloader.downloadOptions",
 } as const;
 
 type SettingName = keyof typeof SETTING_KEYS;

@@ -421,3 +421,17 @@ describe("SettingsScreen backup", () => {
     expect(await screen.findByText("English")).toBeTruthy();
   });
 });
+
+describe("files", () => {
+  it("shows the chosen options in the list and opens their pages", async () => {
+    await renderSettings();
+    await fireEvent.press(screen.getByRole("switch", { name: "Überall abspielbar" }));
+    expect(JSON.parse((await AsyncStorage.getItem("contentdownloader.downloadOptions"))!)).toMatchObject({ playsEverywhere: true });
+    await fireEvent.press(screen.getByText("Werbung im Video entfernen"));
+    await fireEvent.press(screen.getByRole("switch", { name: "Werbung im Video entfernen" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Zurück zu Einstellungen" }));
+    expect(screen.getByText("An")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Dateinamen"));
+    expect(screen.getByTestId("file-name-example")).toBeTruthy();
+  });
+});

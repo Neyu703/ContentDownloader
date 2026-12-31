@@ -99,6 +99,11 @@ export function makeSettingsStyles(colors: ThemeColors, isBackgroundActive: bool
       padding: ROW_PADDING,
       gap: 16,
     },
+    fileNameExample: {
+      color: colors.textPrimary,
+      fontSize: 16,
+      lineHeight: 22,
+    },
     gallery: {
       flexDirection: "row",
       flexWrap: "wrap",

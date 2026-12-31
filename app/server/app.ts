@@ -6,7 +6,7 @@ import { hasValidKey } from "./auth.js";
 import { deleteCookies, getCookiesStatus, saveCookies } from "./cookies.js";
 import { deleteDownloadFiles } from "./downloadFiles.js";
 import { cancelDownload, DownloadPausedError, enqueueDownload, moveDownloadToFront, pauseDownload, resumeDownload } from "./downloadQueue.js";
-import { AUDIO_QUALITIES, DOWNLOADS_DIR, VIDEO_QUALITIES } from "./environment.js";
+import { AUDIO_QUALITIES, DOWNLOADS_DIR, SEGMENT_KINDS, VIDEO_QUALITIES } from "./environment.js";
 import { createJob, finishJob, getJob, markPaused, markResumed, removeJob, updateJob } from "./jobStore.js";
 import { detectPlatform } from "./platforms/registry.js";
 import type { ProgressUpdate } from "./progress.js";
@@ -284,6 +284,13 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
       return;
     }
 
+    const wantedSegments = Array.isArray(body?.skipSegments) ? body.skipSegments : [];
+    const options = {
+      playsEverywhere: body?.playsEverywhere === true,
+      // They end up in yt-dlp's command, so only known ones may pass.
+      skipSegments: SEGMENT_KINDS.filter((kind) => wantedSegments.includes(kind)),
+    };
+
     const jobId = randomUUID();
     createJob(jobId);
     sendJson(res, 200, { jobId });
@@ -298,7 +305,7 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
         updateJob(jobId, update.stage === "converting" ? update : { ...update, progress: update.progress || lastProgress || update.progress });
       };
       try {
-        const result = await platform.download(format as MediaFormat, quality, onProgress, signal, jobId);
+        const result = await platform.download(format as MediaFormat, quality, onProgress, signal, jobId, options);
         finishJob(jobId, {
           stage: "done",
           messageKey: "job.done",
@@ -306,6 +313,9 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
           resultId: result.id,
           title: result.title,
           ext: result.ext,
+          uploader: result.uploader,
+          uploadDate: result.uploadDate,
+          resolution: result.resolution,
         });
       } catch (err) {
         if (err instanceof DownloadPausedError) {

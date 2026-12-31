@@ -63,10 +63,12 @@ class YtdlpModule : Module() {
         AsyncFunction("enqueue") { request: Map<String, Any?> ->
             val text = { name: String -> request[name] as String? }
             val metadata = text("title")?.let {
-                JobMetadata(it, text("thumbnail"), text("uploader"), (request["duration"] as Number?)?.toDouble())
+                JobMetadata(it, text("thumbnail"), text("uploader"), (request["duration"] as Number?)?.toDouble(), text("uploadDate"))
             }
+            val texts = { name: String -> (request[name] as List<*>).map { it as String } }
+            val options = DownloadOptions(request["playsEverywhere"] as Boolean, texts("skipSegments"), texts("nameParts"))
             DownloadQueue.enqueue(
-                context, text("url")!!, text("format")!!, text("quality")!!, text("groupId"), text("groupTitle"), metadata
+                context, text("url")!!, text("format")!!, text("quality")!!, text("groupId"), text("groupTitle"), metadata, options
             )
         }
 

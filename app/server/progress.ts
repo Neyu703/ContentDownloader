@@ -50,7 +50,10 @@ export function parseProgressLine(line: string, format: MediaFormat): ProgressUp
       eta: eta ?? undefined,
     };
   }
-  if (line.includes("[ExtractAudio]") || line.includes("[ffmpeg]")) {
+  if (line.includes("[ModifyChapters] Removing") || line.includes("[ModifyChapters] Re-encoding")) {
+    return { stage: "converting", messageKey: "job.removingSegments", progress: null };
+  }
+  if (line.includes("[ExtractAudio]") || line.includes("[ffmpeg]") || line.includes("[VideoConvertor] Converting")) {
     return {
       stage: "converting",
       messageKey: format === "audio" ? "job.convertingAudio" : "job.convertingVideo",

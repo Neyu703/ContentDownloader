@@ -15,6 +15,7 @@ import { ServerKeyModal } from "../components/ServerKeyModal";
 import { WifiAccessModal } from "../components/WifiAccessModal";
 import { useServerAccess } from "../hooks/useServerAccess";
 import { downloader } from "../downloader";
+import { saveDownloadOptions, useDownloadOptions } from "../downloader/downloadOptions";
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import { useBackup } from "../hooks/useBackup";
 import i18n from "../i18n";
@@ -24,7 +25,9 @@ import { Enter } from "../motion/Enter";
 import { AppIconPage } from "../settings/AppIconPage";
 import { BackgroundPage } from "../settings/BackgroundPage";
 import { DisplayPage } from "../settings/DisplayPage";
+import { FileNamePage } from "../settings/FileNamePage";
 import { LanguagePage } from "../settings/LanguagePage";
+import { SegmentsPage } from "../settings/SegmentsPage";
 import { ThemePage } from "../settings/ThemePage";
 import { useLanguageNames } from "../settings/useLanguageNames";
 import { useUpdateRows } from "../settings/useUpdateRows";
@@ -33,7 +36,7 @@ import { useStyles } from "../styles/useStyles";
 import { useTopInset } from "../styles/useTopInset";
 import { useTheme } from "../theme/ThemeContext";
 
-type PageId = "theme" | "background" | "appIcon" | "display" | "language";
+type PageId = "theme" | "background" | "appIcon" | "display" | "language" | "fileName" | "segments";
 
 /** From this width on the list and the open page stand side by side. */
 const TWO_PANE_MIN_WIDTH = 840;
@@ -47,6 +50,8 @@ const PAGE_TITLE_KEYS: Record<PageId, string> = {
   appIcon: "appIcon.title",
   display: "settings.displayButton",
   language: "settings.language",
+  fileName: "fileName.title",
+  segments: "segments.title",
 };
 
 /** Fills of the icon tiles; each keeps the white icon on it readable, in light and dark alike. */
@@ -74,6 +79,7 @@ export function SettingsScreen() {
   const [appIconId, setAppIconId] = useState<AppIconId>(STANDARD_APP_ICON_ID);
   const [isChangelogVisible, setIsChangelogVisible] = useState(false);
   const [isCookieImportVisible, setIsCookieImportVisible] = useState(false);
+  const downloadOptions = useDownloadOptions();
   const access = useServerAccess();
   // Another device in the home network: it downloads, the computer with the server is managed there.
   const isPairedDevice = access === "paired" || access === "pairingRequired";
@@ -154,6 +160,8 @@ export function SettingsScreen() {
     appIcon: <AppIconPage value={appIconId} onChange={handleAppIconChange} />,
     display: <DisplayPage />,
     language: <LanguagePage value={languageSetting} onChange={handleLanguageChange} />,
+    fileName: <FileNamePage />,
+    segments: <SegmentsPage />,
   };
 
   const list = (
@@ -198,6 +206,18 @@ export function SettingsScreen() {
           />
         )}
         {downloadsFolderName && <ListRow label={translate("settings.resetFolderButton")} onClick={handleResetDownloadsFolder} />}
+        <ListRow
+          {...pageRow("fileName")}
+          icon="pricetag"
+          iconColor={TILE.violet}
+          value={downloadOptions.nameParts.map((part) => translate(`fileName.part.${part}`)).join(", ")}
+        />
+        <ListRow
+          {...pageRow("segments")}
+          icon="cut"
+          iconColor={TILE.pink}
+          value={translate(downloadOptions.isSkippingSegments ? "segments.on" : "segments.off")}
+        />
         {!isPairedDevice && (
           <ListRow
             label={translate("settings.cookieImportButton")}
@@ -219,6 +239,16 @@ export function SettingsScreen() {
             onClick={() => setIsServerKeyVisible(true)}
           />
         )}
+      </ListGroup>
+
+      <ListGroup title={translate("settings.sectionVideos")} footer={translate("settings.playsEverywhereFooter")}>
+        <SwitchRow
+          label={translate("settings.playsEverywhere")}
+          icon="tv"
+          iconColor={TILE.indigo}
+          checked={downloadOptions.playsEverywhere}
+          onChange={(playsEverywhere) => void saveDownloadOptions({ ...downloadOptions, playsEverywhere })}
+        />
       </ListGroup>
 
       <ListGroup title={translate("backup.title")} footer={translate("backup.footer")}>

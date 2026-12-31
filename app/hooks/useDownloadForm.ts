@@ -3,9 +3,11 @@ import type { TextInput } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useTranslation } from "react-i18next";
 import { downloader } from "../downloader";
+import { useDownloadOptions } from "../downloader/downloadOptions";
 import { DEFAULT_FORMAT_PREFERENCE, loadFormatPreference, saveFormatPreference, type FormatPreference } from "../downloader/formatPreference";
 import type { JobState, MediaFormat } from "../downloader/types";
 import { addLink, findLinks, isPlaylistOnly, parseLinkField, removeLink, videoOfPlaylistLink } from "../lib/links";
+import { planMedia } from "../lib/mediaPlan";
 import { detectPlatformId, type PlatformId } from "../lib/platformDetection";
 import { useStoredSetting } from "../lib/restoredSettings";
 import { usePlaylistPicker, type SubmitFn } from "./usePlaylistPicker";
@@ -57,6 +59,8 @@ export function useDownloadForm({
   const urlLines = useMemo(() => parseLinkField(url), [url]);
   const singleLink = urlLines.length === 1 ? (videoOfPlaylistLink(urlLines[0]) ?? urlLines[0]) : null;
   const { preview, isPreviewLoading, hasPreviewError, isOffline, getPendingInfo } = usePreview(singleLink);
+  const { playsEverywhere } = useDownloadOptions();
+  const plan = useMemo(() => preview && planMedia(preview.info, format, quality, playsEverywhere), [preview, format, quality, playsEverywhere]);
   const knownEntry = useKnownMedia(singleLink);
   const urlValidation = useMemo(() => classifySingleLineUrl(urlLines), [urlLines]);
   const isUrlInvalid = urlValidation !== null && urlValidation.platformId === null;
@@ -107,6 +111,7 @@ export function useDownloadForm({
         durationSeconds: info?.duration,
         thumbnail: info?.thumbnail,
         uploader: info?.uploader,
+        uploadDate: info?.uploadDate,
         groupId: info?.groupId,
         groupTitle: info?.groupTitle,
       });
@@ -236,6 +241,8 @@ export function useDownloadForm({
     resolveAmbiguousLink,
     dismissAmbiguousLink: () => setAmbiguousLink(null),
     preview,
+    /** What downloading the previewed video with the current choices loads. */
+    plan,
     isPreviewLoading,
     hasPreviewError: hasPreviewError && !isUrlInvalid,
     isOffline,

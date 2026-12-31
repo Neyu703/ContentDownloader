@@ -2,6 +2,29 @@ import type { ProgressUpdate } from "../progress.js";
 
 export type MediaFormat = "audio" | "video";
 
+/** One stream of the source under yt-dlp's own names. */
+export interface SourceFormat {
+  ext?: string | null;
+  vcodec?: string | null;
+  acodec?: string | null;
+  width?: number | null;
+  height?: number | null;
+  filesize?: number | null;
+  filesize_approx?: number | null;
+  /** Bitrate in kbps. */
+  tbr?: number | null;
+}
+
+/** Wishes that go beyond format and quality. */
+export interface DownloadOptions {
+  /** H.264 and AAC, converted only if the source has neither. */
+  playsEverywhere: boolean;
+  /** SponsorBlock's names of the kinds of segments to cut out, only heeded by YouTube. */
+  skipSegments: string[];
+}
+
+export const STANDARD_OPTIONS: DownloadOptions = { playsEverywhere: false, skipSegments: [] };
+
 export interface VideoInfo {
   title: string;
   duration: number;
@@ -9,6 +32,8 @@ export interface VideoInfo {
   uploader: string | null;
   /** yt-dlp's upload_date (YYYYMMDD), kept for the download log's INFO section. */
   uploadDate: string | null;
+  /** What the source offers, worst first; left out where it names nothing. Reduced by the app, see lib/mediaPlan.ts. */
+  formats?: SourceFormat[];
   /** yt-dlp's own video id, kept for the download log's INFO section and as a last-resort title fallback. */
   videoId: string | null;
 }
@@ -17,6 +42,10 @@ export interface ConvertResult {
   id: string;
   title: string;
   ext: "mp3" | "m4a" | "opus" | "flac" | "mp4";
+  uploader: string | null;
+  uploadDate: string | null;
+  /** The shorter side of the finished video. */
+  resolution: number | null;
 }
 
 export interface PlaylistEntry {
@@ -51,7 +80,7 @@ export interface Platform {
   fetchInfo(): Promise<VideoInfo>;
   /** Like fetchInfo(), but shares and remembers the result per URL for a while. */
   lookUpInfo(): Promise<VideoInfo>;
-  buildFormatArgs(format: MediaFormat, quality: string): string[];
+  buildFormatArgs(format: MediaFormat, quality: string, options?: DownloadOptions): string[];
   /**
    * Aborting `signal` stops the download and removes its files, except with a DownloadPausedError: then they
    * stay, and a call with the same `id` goes on from there.
@@ -61,7 +90,8 @@ export interface Platform {
     quality: string,
     onProgress: (update: ProgressUpdate) => void,
     signal?: AbortSignal,
-    id?: string
+    id?: string,
+    options?: DownloadOptions
   ): Promise<ConvertResult>;
   /** Whether a failed download attempt is worth retrying, or is a known-permanent failure. */
   isRetryableError(err: unknown): boolean;

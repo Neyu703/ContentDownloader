@@ -64,6 +64,21 @@ class JobStoreTest {
     }
 
     @Test
+    fun `the options and the date survive, also for lists from before there were any`() {
+        val options = DownloadOptions(playsEverywhere = true, skipSegments = listOf("sponsor"), nameParts = listOf("date", "title"))
+        val stored = DownloadJob("a", "https://youtu.be/a", "video", "best", options = options).apply {
+            phase = JobPhase.PAUSED
+            uploadDate = "20261224"
+        }
+        val job = reload(stored).single()
+        assertEquals(options to "20261224", job.options to job.uploadDate)
+
+        val old = JSONArray(storeFile.readText()).apply { getJSONObject(0).remove("options") }
+        storeFile.writeText(old.toString())
+        assertEquals(DownloadOptions(), JobStore.load(context).single().options)
+    }
+
+    @Test
     fun `a file Android has cleared makes the download failed`() {
         val job = reload(job("a") { phase = JobPhase.DONE; filePath = "/gone/song.mp3" }).single()
         assertEquals(JobPhase.ERROR, job.phase)

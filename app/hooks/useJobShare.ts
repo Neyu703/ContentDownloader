@@ -16,11 +16,13 @@ export function useJobShare(setError: (message: string | null) => void) {
     setSharingId(job.id);
     setError(null);
     try {
-      const name = sanitizeFilename(filenameOverride ?? displayTitle(job.title) ?? "download");
+      const [downloadUrl, query] = job.result.split("?");
+      // The web's link already holds the name put together as the settings say.
+      const ownName = Platform.OS === "web" ? new URLSearchParams(query).get("name") : null;
+      const name = sanitizeFilename(filenameOverride ?? ownName ?? displayTitle(job.title) ?? "download");
       if (Platform.OS === "web") {
         // Navigating to a file the server no longer has would replace the whole app with its error.
         if (downloader.checkResult && !(await downloader.checkResult(job))) return;
-        const [downloadUrl] = job.result.split("?");
         window.location.href = `${downloadUrl}?name=${encodeURIComponent(name)}`;
       } else if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(toFileUri(job.result), { mimeType: mimeTypeForExt(job.ext), dialogTitle: name });

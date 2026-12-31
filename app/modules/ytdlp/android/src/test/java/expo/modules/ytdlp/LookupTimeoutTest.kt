@@ -103,13 +103,13 @@ class LookupTimeoutTest {
     }
 
     @Test
-    fun `fetchMetadata reads the channel and ignores the NA placeholder`() {
+    fun `fetchMetadata reads the channel if there is one`() {
         val job = DownloadJob("id", "u", "audio", "320")
         val platform = TikTok("https://www.tiktok.com/@u/video/1")
-        every { engine.execute(any(), any(), any(), null) } returns response("A Title|||NA|||Some Channel")
+        every { engine.execute(any(), any(), any(), null) } returns response("""{"title":"A Title","uploader":"Some Channel"}""")
         assertEquals("Some Channel", platform.fetchMetadata(job, null).uploader)
 
-        every { engine.execute(any(), any(), any(), null) } returns response("A Title|||NA|||NA")
+        every { engine.execute(any(), any(), any(), null) } returns response("""{"title":"A Title"}""")
         assertNull(platform.fetchMetadata(job, null).uploader)
     }
 }

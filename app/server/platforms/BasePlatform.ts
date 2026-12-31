@@ -9,17 +9,35 @@ import { DownloadPausedError } from "../downloadQueue.js";
 import { DownloadLogger } from "../downloadLog.js";
 import { cachedInfo, hasCachedInfo } from "../infoCache.js";
 import { DOWNLOADS_DIR, getYtDlpVersion, isFfmpegAvailable } from "../environment.js";
+import { readResolution } from "../mediaFile.js";
 import { runYtDlp, runYtDlpQuery, YtDlpTimeoutError } from "../ytdlpProcess.js";
 import { parseProgressLine, type ProgressUpdate } from "../progress.js";
 import { describeFailure, isPermanentFailure } from "./failures.js";
 import { pickTitle } from "./titleQuality.js";
-import type { ConvertResult, MediaFormat, Platform, UserFacingError, VideoInfo } from "./Platform.js";
+import { STANDARD_OPTIONS, type ConvertResult, type DownloadOptions, type MediaFormat, type Platform, type SourceFormat, type UserFacingError, type VideoInfo } from "./Platform.js";
 
 /** Total download attempts per job (including the first try) before a transient failure gives up. */
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 2000;
 /** What yt-dlp says when the source refuses to go on in the middle of a file; it then starts from the beginning. */
 const UNABLE_TO_RESUME_PATTERN = /unable to resume/i;
+
+const H264 = "[vcodec~='^(avc|h264)']";
+const AAC = "[acodec~='^(mp4a|aac)']";
+/** For "plays everywhere"; only the last two, for sources without such streams, have to be converted. */
+const PLAYS_EVERYWHERE = [`bestvideo*${H264}+bestaudio${AAC}`, `best${H264}${AAC}`, "bestvideo*[ext=webm]+bestaudio[ext=webm]", "bestvideo*+bestaudio", "best"].join("/");
+/** A stream that already has the wanted codec is kept as it is instead of being encoded once more. */
+const AUDIO_SOURCES: Record<string, string> = { m4a: `bestaudio${AAC}/bestaudio/best`, opus: "bestaudio[acodec=opus]/bestaudio/best" };
+
+/** Whether only SponsorBlock did not answer; yt-dlp then finishes the file and reports a failure all the same. */
+function isOnlySponsorBlockMissing(err: unknown): boolean {
+  const errors = errorMessage(err).split("\n").filter((line) => line.startsWith("ERROR:"));
+  return errors.length > 0 && errors.every((line) => line.includes("SponsorBlock"));
+}
+
+function toSourceFormat({ ext, vcodec, acodec, width, height, filesize, filesize_approx, tbr }: SourceFormat): SourceFormat {
+  return { ext, vcodec, acodec, width, height, filesize, filesize_approx, tbr };
+}
 
 /** A numeric audio quality is an MP3 bitrate, every other one names the codec itself. */
 function audioExt(quality: string): "mp3" | "m4a" | "opus" | "flac" {
@@ -69,14 +87,20 @@ export abstract class BasePlatform implements Platform {
       uploader: data.uploader ?? null,
       uploadDate: data.upload_date ?? null,
       videoId: data.id ?? null,
+      formats: Array.isArray(data.formats) ? data.formats.map(toSourceFormat) : undefined,
     };
   }
 
-  buildFormatArgs(format: MediaFormat, quality: string): string[] {
+  /** Extra arguments that cut segments out of the finished file. */
+  protected segmentArgs(_options: DownloadOptions): string[] {
+    return [];
+  }
+
+  buildFormatArgs(format: MediaFormat, quality: string, { playsEverywhere }: DownloadOptions = STANDARD_OPTIONS): string[] {
     if (format === "audio") {
       return [
         "-f",
-        "bestaudio/best",
+        AUDIO_SOURCES[quality] ?? "bestaudio/best",
         "-x",
         "--audio-format",
         audioExt(quality),
@@ -90,9 +114,9 @@ export abstract class BasePlatform implements Platform {
     // Sorted by "res", the shorter side, instead of filtered by height: a portrait video is higher than its quality says.
     return [
       "-f",
-      "bestvideo*+bestaudio/best",
+      playsEverywhere ? PLAYS_EVERYWHERE : "bestvideo*+bestaudio/best",
       ...(quality === "best" ? [] : ["-S", `res:${quality}`]),
-      "--merge-output-format",
+      playsEverywhere ? "--recode-video" : "--merge-output-format",
       "mp4",
     ];
   }
@@ -134,7 +158,8 @@ export abstract class BasePlatform implements Platform {
     quality: string,
     onProgress: (update: ProgressUpdate) => void,
     signal?: AbortSignal,
-    id: string = randomUUID()
+    id: string = randomUUID(),
+    options: DownloadOptions = STANDARD_OPTIONS
   ): Promise<ConvertResult> {
     signal?.throwIfAborted();
     const logger = new DownloadLogger(id);
@@ -160,7 +185,8 @@ export abstract class BasePlatform implements Platform {
       const outputTemplate = path.join(DOWNLOADS_DIR, `${id}.%(ext)s`);
       const ext: ConvertResult["ext"] = format === "audio" ? audioExt(quality) : "mp4";
       const downloadArgs = [
-        ...this.buildFormatArgs(format, quality),
+        ...this.buildFormatArgs(format, quality, options),
+        ...this.segmentArgs(options),
         "--no-playlist",
         "--no-warnings",
         ...cookiesArgs(),
@@ -169,13 +195,14 @@ export abstract class BasePlatform implements Platform {
         this.url,
       ];
 
-      await this.downloadWithRetry(downloadArgs, format, info.title, onProgress, logger, signal);
-
       const filePath = path.join(DOWNLOADS_DIR, `${id}.${ext}`);
+      await this.downloadWithRetry(downloadArgs, filePath, format, info.title, onProgress, logger, signal);
+
       const sizeMB = BasePlatform.fileSizeMB(filePath);
       logger.section("RESULT");
       logger.line(`SUCCESS after ${BasePlatform.elapsedSince(startedAt)} total, file=${filePath} size=${sizeMB}MB`);
-      return { id, title: info.title, ext };
+      const resolution = format === "video" ? await readResolution(filePath) : null;
+      return { id, title: info.title, ext, uploader: info.uploader, uploadDate: info.uploadDate, resolution };
     } catch (err) {
       logger.section("RESULT");
       if (signal?.reason instanceof DownloadPausedError) {
@@ -209,6 +236,7 @@ export abstract class BasePlatform implements Platform {
    */
   private async downloadWithRetry(
     downloadArgs: string[],
+    filePath: string,
     format: MediaFormat,
     title: string,
     onProgress: (update: ProgressUpdate) => void,
@@ -244,6 +272,10 @@ export abstract class BasePlatform implements Platform {
         await this.whenOnline(runAttempt, onProgress, logger, signal);
         return;
       } catch (err) {
+        if (isOnlySponsorBlockMissing(err) && fs.existsSync(filePath)) {
+          logger.line("SponsorBlock did not answer, nothing was cut out");
+          return;
+        }
         logger.line(`attempt ${attempt}/${MAX_ATTEMPTS} failed after ${BasePlatform.elapsedSince(attemptStartedAt)}: ${errorMessage(err)}`);
         if (signal?.aborted || attempt >= MAX_ATTEMPTS || !this.isRetryableError(err)) throw err;
         await delay(RETRY_DELAY_MS, signal);

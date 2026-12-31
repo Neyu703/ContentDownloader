@@ -130,3 +130,20 @@ describe("lookup time limit", () => {
     expect(youtube().describeError(new YtDlpTimeoutError(1000))).toEqual({ key: "errors.lookupTimedOut" });
   });
 });
+
+it("cuts out segments only when some were chosen", async () => {
+  for (const skipSegments of [[], ["sponsor", "intro"]]) {
+    const infoChild = createFakeChild();
+    const downloadChild = createFakeChild();
+    mockNextSpawn(infoChild);
+    mockNextSpawn(downloadChild);
+    const result = youtube(`https://youtu.be/${skipSegments.length}`).download("audio", "320", jest.fn(), undefined, "job-1", { playsEverywhere: false, skipSegments });
+    await resolveSpawn(infoChild, JSON.stringify({ title: "T" }));
+    await resolveSpawn(infoChild, "");
+    downloadChild.emit("close", 0);
+    await result;
+  }
+  const [, without, , withSegments] = jest.mocked(spawn).mock.calls.map(([, args]) => args);
+  expect(without).not.toContain("--sponsorblock-remove");
+  expect(withSegments).toEqual(expect.arrayContaining(["--sponsorblock-remove", "sponsor,intro"]));
+});

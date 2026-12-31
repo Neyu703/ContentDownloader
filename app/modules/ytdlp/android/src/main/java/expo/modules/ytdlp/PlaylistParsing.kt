@@ -5,7 +5,7 @@ import org.json.JSONObject
 internal fun nonEmptyTrimmedLines(text: String): List<String> = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
 
 /** The text at [key]; null if it is missing, blank or JSON's null, which optString() would turn into "null". */
-private fun JSONObject.textOrNull(key: String): String? =
+internal fun JSONObject.textOrNull(key: String): String? =
     if (isNull(key)) null else optString(key).takeIf(String::isNotBlank)
 
 /** yt-dlp's key for a flat-playlist entry's playlist title (falls back to the older "playlist" key). */

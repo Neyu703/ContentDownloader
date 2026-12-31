@@ -1,7 +1,8 @@
 import { AppState } from "react-native";
 import i18n from "../i18n";
 import Ytdlp, { type NativeJob, type NativeState } from "../modules/ytdlp";
-import type { Downloader, DownloadRequest, JobState, SetupState } from "./types";
+import { loadDownloadOptions, segmentsToSkip } from "./downloadOptions";
+import type { Downloader, DownloadRequest, JobState, SetupState, SourceFormat } from "./types";
 import { mimeTypeForExt, sanitizeFilename, toFileUri } from "../lib/format";
 import { displayTitle } from "../lib/title";
 
@@ -130,6 +131,7 @@ export const downloader: Downloader = {
   async enqueue(request: DownloadRequest) {
     requestNotifications();
     await ensureInitialized();
+    const options = await loadDownloadOptions();
     return Ytdlp.enqueue({
       url: request.url,
       format: request.format,
@@ -140,6 +142,10 @@ export const downloader: Downloader = {
       thumbnail: request.thumbnail ?? null,
       uploader: request.uploader ?? null,
       duration: request.durationSeconds ?? null,
+      uploadDate: request.uploadDate ?? null,
+      playsEverywhere: options.playsEverywhere,
+      skipSegments: segmentsToSkip(options),
+      nameParts: options.nameParts,
     });
   },
 
@@ -150,7 +156,8 @@ export const downloader: Downloader = {
     await ensureInitialized();
     // React Native's signals have no throwIfAborted().
     if (signal?.aborted) throw new Error("aborted");
-    return withTranslatedErrors(["errors.noConnection"], Ytdlp.getVideoInfo(url, requestId));
+    const { formats, ...info } = await withTranslatedErrors(["errors.noConnection"], Ytdlp.getVideoInfo(url, requestId));
+    return { ...info, formats: formats ? (JSON.parse(formats) as SourceFormat[]) : undefined };
   },
 
   async getPlaylistInfo(url: string, start: number) {

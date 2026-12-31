@@ -1,14 +1,18 @@
 package expo.modules.ytdlp
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowMediaMetadataRetriever
+import org.robolectric.shadows.util.DataSource
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
@@ -30,6 +34,50 @@ class FileNamingTest {
     @Test
     fun `sanitizeFilename falls back to download when nothing legal remains`() {
         assertEquals("download", FileNaming.sanitizeFilename("///:::"))
+    }
+
+    // --- compose() ---
+
+    private val allParts = listOf("channel", "title", "date", "quality")
+
+    private fun named(format: String, quality: String, parts: List<String> = allParts) =
+        DownloadJob("id", "u", format, quality, options = DownloadOptions(nameParts = parts)).apply {
+            uploader = "Band"
+            uploadDate = "20261224"
+        }
+
+    @Test
+    fun `compose joins the parts in their order`() {
+        assertEquals("Band - Song - 2026-12-24 - 1080p", FileNaming.compose(named("video", "best"), "Song", 1080))
+        assertEquals("Song", FileNaming.compose(named("video", "best", listOf("title")), "Song", 1080))
+    }
+
+    @Test
+    fun `compose names the quality as it was chosen`() {
+        val quality = listOf("title", "quality")
+        assertEquals("Song - 320 kbps", FileNaming.compose(named("audio", "320", quality), "Song", null))
+        assertEquals("Song - OPUS", FileNaming.compose(named("audio", "opus", quality), "Song", null))
+        assertEquals("Song - 720p", FileNaming.compose(named("video", "720", quality), "Song", null))
+        assertEquals("Song", FileNaming.compose(named("video", "best", quality), "Song", null))
+    }
+
+    @Test
+    fun `compose leaves out what is unknown and never ends without a name`() {
+        val job = DownloadJob("id", "u", "video", "best", options = DownloadOptions(nameParts = listOf("channel", "date")))
+        assertEquals("Song", FileNaming.compose(job, "Song", null))
+    }
+
+    // --- readResolution() ---
+
+    @Test
+    fun `readResolution returns the shorter side, or null for a file that is no video`() {
+        val file = File(context.cacheDir, "portrait.mp4").apply { writeText("x") }
+        val source = DataSource.toDataSource(file.path)
+        ShadowMediaMetadataRetriever.addMetadata(source, MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH, "1080")
+        ShadowMediaMetadataRetriever.addMetadata(source, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT, "1920")
+
+        assertEquals(1080, FileNaming.readResolution(file))
+        assertNull(FileNaming.readResolution(File(context.cacheDir, "none.mp4")))
     }
 
     // --- renameToTitledFile() ---

@@ -281,6 +281,17 @@ describe("POST /api/convert", () => {
     expect(finalRes.body).toMatchObject({ stage: "done", resultId: "file-id", title: "Song", ext: "mp3" });
   });
 
+  it.each([
+    [{}, { playsEverywhere: false, skipSegments: [] }],
+    [{ playsEverywhere: true, skipSegments: ["intro", "--exec rm", 3] }, { playsEverywhere: true, skipSegments: ["intro"] }],
+  ])("takes over only options it knows from %j", async (sent, options) => {
+    platform.download.mockResolvedValueOnce({ id: "x", title: "T", ext: "mp4", uploader: "Band", uploadDate: "20261224", resolution: 1080 });
+    const { body } = await request(app).post("/api/convert").send({ url: VALID_URL, format: "video", quality: "best", ...sent });
+    expect(platform.download).toHaveBeenLastCalledWith("video", "best", expect.any(Function), expect.any(AbortSignal), body.jobId, options);
+    const job = await request(app).get(`/api/job/${body.jobId}`);
+    expect(job.body).toMatchObject({ uploader: "Band", uploadDate: "20261224", resolution: 1080 });
+  });
+
   it("evicts a finished job from the map after the TTL elapses", async () => {
     jest.useFakeTimers();
     try {

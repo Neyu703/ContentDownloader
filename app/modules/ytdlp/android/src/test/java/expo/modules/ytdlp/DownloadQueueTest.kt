@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.documentfile.provider.DocumentFile
 import androidx.test.core.app.ApplicationProvider
 import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLException
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import com.yausername.youtubedl_android.YoutubeDLResponse
 import expo.modules.ytdlp.platforms.YouTube
@@ -373,7 +374,7 @@ class DownloadQueueTest {
 
     private suspend fun runFinishedJob(): DownloadJob {
         val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320")
-        every { engine.execute(any(), any(), any(), null) } returns response("Song|||NA")
+        every { engine.execute(any(), any(), any(), null) } returns response("""{"title":"Song"}""")
         every { engine.execute(any(), any(), any(), isNull(inverse = true)) } answers {
             File(firstArg<YoutubeDLRequest>().getOption("-o")!!.replace("%(ext)s", "mp3")).writeText("audio-bytes")
             response("")
@@ -758,7 +759,7 @@ class DownloadQueueTest {
     private suspend fun runInterruptedJob(failure: Throwable): DownloadJob {
         File(context.cacheDir, "ytdlp").deleteRecursively()
         val job = DownloadJob("id-1", "https://www.youtube.com/watch?v=x", "audio", "320")
-        every { engine.execute(any(), any(), any(), null) } returns response("Song|||NA")
+        every { engine.execute(any(), any(), any(), null) } returns response("""{"title":"Song"}""")
         every { engine.execute(any(), any(), any(), isNull(inverse = true)) } answers {
             val outputDir = File(firstArg<YoutubeDLRequest>().getOption("-o")!!).parentFile!!
             File(outputDir, "id-1.webm.part").writeText("half")
@@ -814,17 +815,17 @@ class DownloadQueueTest {
     @Test
     fun `getVideoInfo returns what the lookup found`() = runTest {
         every { engine.execute(any(), "preview-1", any(), null) } returns
-            YoutubeDLResponse(emptyList(), 0, 0L, "Song|||https://i/t.jpg|||Band|||61.5", "")
+            YoutubeDLResponse(emptyList(), 0, 0L, """{"title":"Song","thumbnail":"https://i/t.jpg","uploader":"Band","duration":61.5}""", "")
 
         assertEquals(
-            mapOf("title" to "Song", "thumbnail" to "https://i/t.jpg", "uploader" to "Band", "duration" to 61.5),
+            mapOf("title" to "Song", "thumbnail" to "https://i/t.jpg", "uploader" to "Band", "duration" to 61.5, "uploadDate" to null, "formats" to null),
             DownloadQueue.getVideoInfo(context, "https://youtu.be/x", "preview-1")
         )
     }
 
     @Test
     fun `getVideoInfo reports an unknown length as zero and refuses unsupported links`() = runTest {
-        every { engine.execute(any(), any(), any(), null) } returns YoutubeDLResponse(emptyList(), 0, 0L, "Song|||NA|||NA|||NA", "")
+        every { engine.execute(any(), any(), any(), null) } returns YoutubeDLResponse(emptyList(), 0, 0L, """{"title":"Song"}""", "")
 
         assertEquals(0.0, DownloadQueue.getVideoInfo(context, "https://youtu.be/x", "p")["duration"])
         assertEquals(
@@ -836,7 +837,7 @@ class DownloadQueueTest {
     @Test
     fun `getVideoInfo fails for a video nothing is known about`() = runTest {
         every { engine.execute(any(), any(), any(), null) } returns
-            YoutubeDLResponse(emptyList(), 0, 0L, "youtube video #abc|||NA|||NA|||NA", "")
+            YoutubeDLResponse(emptyList(), 0, 0L, """{"title":"youtube video #abc"}""", "")
 
         assertEquals(
             "errors.videoGone",
@@ -901,7 +902,7 @@ class DownloadQueueTest {
     @Test
     fun `runJob downloads successfully end to end and marks the job DONE`() = runTest {
         val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320")
-        every { engine.execute(any(), any(), any(), null) } returns response("My Video Title|||https://example.com/thumb.jpg")
+        every { engine.execute(any(), any(), any(), null) } returns response("""{"title":"My Video Title","thumbnail":"https://example.com/thumb.jpg"}""")
         every { engine.execute(any(), any(), any(), isNull(inverse = true)) } answers {
             val request = firstArg<YoutubeDLRequest>()
             val callback = arg<(Float, Long, String) -> Unit>(3)
@@ -922,6 +923,54 @@ class DownloadQueueTest {
         assertTrue(File(job.filePath!!).name.startsWith("My Video Title"))
         assertNotNull(job.finishedAt)
         assertTrue(DebugLog.snapshot().contains("RESULT job=id-1: SUCCESS"))
+    }
+
+    /** Runs a download whose yt-dlp call ends with [failure], after writing the file if [isFinished]. */
+    private suspend fun runFailingJob(failure: String, isFinished: Boolean): DownloadJob {
+        val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320")
+        DownloadQueue.isOnline = { true }
+        every { engine.execute(any(), any(), any(), null) } returns response("""{"title":"Song"}""")
+        every { engine.execute(any(), any(), any(), isNull(inverse = true)) } answers {
+            if (isFinished) File(firstArg<YoutubeDLRequest>().getOption("-o")!!.replace("%(ext)s", "mp3")).writeText("audio-bytes")
+            throw YoutubeDLException(failure)
+        }
+        DownloadQueue.runJob(context, job)
+        return job
+    }
+
+    private val sponsorBlockFailure = "WARNING: x\nERROR: Preprocessing: Unable to communicate with SponsorBlock API: timed out"
+
+    @Test
+    fun `runJob keeps a finished file although SponsorBlock did not answer`() = runTest {
+        assertEquals(JobPhase.DONE, runFailingJob(sponsorBlockFailure, isFinished = true).phase)
+    }
+
+    @Test
+    fun `runJob fails if more than SponsorBlock went wrong`() = runTest {
+        assertEquals(JobPhase.ERROR, runFailingJob(sponsorBlockFailure, isFinished = false).phase)
+        assertEquals(JobPhase.ERROR, runFailingJob("$sponsorBlockFailure\nERROR: Postprocessing: no space", isFinished = true).phase)
+        assertEquals(JobPhase.ERROR, runFailingJob("exit code 1", isFinished = true).phase)
+    }
+
+    @Test
+    fun `runJob looks a missing date up only if the name needs it, and names the file after it`() = runTest {
+        val answer = """{"title":"Song","uploader":"Band","upload_date":"20261224"}"""
+        every { engine.execute(any(), any(), any(), null) } returns response(answer)
+        every { engine.execute(any(), any(), any(), isNull(inverse = true)) } answers {
+            File(firstArg<YoutubeDLRequest>().getOption("-o")!!.replace("%(ext)s", "mp4")).writeText("video-bytes")
+            response("")
+        }
+        val run: suspend (List<String>) -> String = { parts ->
+            val job = DownloadJob("id-1", "https://youtu.be/x", "video", "720", options = DownloadOptions(nameParts = parts))
+            job.title = "Song"
+            job.uploader = "Band"
+            DownloadQueue.runJob(context, job)
+            File(job.filePath!!).run { delete(); name }
+        }
+
+        assertEquals("Song.mp4", run(listOf("title")))
+        verify(exactly = 0) { engine.execute(any(), any(), any(), null) }
+        assertEquals("2026-12-24 - Song - 720p.mp4", run(listOf("date", "title", "quality")))
     }
 
     @Test
@@ -1256,6 +1305,15 @@ class DownloadQueueTest {
         DownloadQueue.onOutput(job, 0f, 0L, "[ExtractAudio] Destination: x.mp3")
 
         assertEquals(JobPhase.CONVERTING, job.phase)
+    }
+
+    @Test
+    fun `onOutput switches phase to CONVERTING while a video is converted or cut`() {
+        for (line in listOf("[VideoConvertor] Converting video from webm to mp4", "[ModifyChapters] Removing chapters from x.mp4")) {
+            val job = DownloadJob("id-1", "https://youtu.be/x", "video", "best")
+            DownloadQueue.onOutput(job, 0f, 0L, line)
+            assertEquals(JobPhase.CONVERTING, job.phase)
+        }
     }
 
     @Test
