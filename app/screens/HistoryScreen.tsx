@@ -5,12 +5,13 @@ import { useTranslation } from "react-i18next";
 import { Button, IconButton } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
 import { Field } from "../components/Field";
-import { HistoryEntryCard } from "../components/HistoryEntryCard";
+import { HistoryRow, type HistoryRowActions } from "../components/HistoryRow";
 import { Icon } from "../components/Icon";
 import { Notice } from "../components/Notice";
 import { OverlayModal } from "../components/OverlayModal";
 import { UndoBar } from "../components/UndoBar";
 import { useHistoryTransfer } from "../hooks/useHistoryTransfer";
+import { useStableActions } from "../hooks/useStableActions";
 import { downloader } from "../downloader";
 import { appendHistoryEntries, loadHistory, removeHistoryEntries, setHistoryEntryPinned, type HistoryEntry } from "../lib/downloadHistory";
 import { Enter } from "../motion/Enter";
@@ -120,6 +121,12 @@ export function HistoryScreen() {
   }
 
   const orderedMatches = pinnedFirst(matches);
+  const rowActions = useStableActions<HistoryRowActions>({
+    onRedownload: handleRedownload,
+    onTogglePin: handleTogglePin,
+    onRemove: (entry) => setLeavingIds((ids) => new Set(ids).add(entry.id)),
+    onRemoved: finishRemoval,
+  });
   const header = (
     <View style={styles.historyHeader}>
       <View style={styles.historyTitleRow}>
@@ -186,26 +193,21 @@ export function HistoryScreen() {
             </View>
           )
         }
-        renderItem={({ item: entry, index }) => (
-          <Reveal isOpen={!leavingIds.has(entry.id)} startsOpen={!restoredIds.has(entry.id)} onClosed={() => finishRemoval(entry)}>
-            <View
-              style={[
-                styles.historyEntry,
-                index === 0 && styles.historyEntryFirst,
-                index === orderedMatches.length - 1 && styles.historyEntryLast,
-              ]}
-            >
-              {index > 0 && <View style={styles.settingsSeparator} />}
-              <HistoryEntryCard
-                entry={entry}
-                isSubmitting={redownloadingId === entry.id}
-                isLocked={redownloadingId !== null}
-                onRedownload={() => handleRedownload(entry)}
-                onTogglePin={() => handleTogglePin(entry)}
-                onRemove={() => setLeavingIds((ids) => new Set(ids).add(entry.id))}
-              />
-            </View>
-          </Reveal>
+        // Rows are tall: a few at a time keeps scrolling smooth.
+        initialNumToRender={8}
+        maxToRenderPerBatch={4}
+        windowSize={9}
+        renderItem={({ item, index }) => (
+          <HistoryRow
+            entry={item}
+            isFirst={index === 0}
+            isLast={index === orderedMatches.length - 1}
+            isLeaving={leavingIds.has(item.id)}
+            isRestored={restoredIds.has(item.id)}
+            isSubmitting={redownloadingId === item.id}
+            isLocked={redownloadingId !== null}
+            actions={rowActions}
+          />
         )}
       />
       {lastRemoved && (
