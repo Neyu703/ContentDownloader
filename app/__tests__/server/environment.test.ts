@@ -87,7 +87,7 @@ describe("updateYtDlp", () => {
     await resolveSpawn(child, "Successfully installed yt-dlp\n");
     await promise;
     expect(logSpy).toHaveBeenCalledWith("Successfully installed yt-dlp");
-    expect(spawn).toHaveBeenCalledWith("pip3", ["install", "--user", "--upgrade", "--pre", "yt-dlp"], expect.anything());
+    expect(spawn).toHaveBeenCalledWith("pip3", ["install", "--user", "--upgrade", "--pre", "yt-dlp[default]"], expect.anything());
   });
 
   it("retries with --break-system-packages when the plain pip upgrade fails, then logs the fallback's output", async () => {
@@ -104,7 +104,7 @@ describe("updateYtDlp", () => {
     expect(logSpy).toHaveBeenCalledWith("Successfully installed yt-dlp");
     expect(spawn).toHaveBeenLastCalledWith(
       "pip3",
-      ["install", "--user", "--upgrade", "--pre", "--break-system-packages", "yt-dlp"],
+      ["install", "--user", "--upgrade", "--pre", "--break-system-packages", "yt-dlp[default]"],
       expect.anything()
     );
   });
@@ -203,7 +203,7 @@ describe("startPeriodicYtDlpUpdates", () => {
 
       await jest.advanceTimersByTimeAsync(6 * 60 * 60 * 1000);
 
-      expect(spawn).toHaveBeenCalledWith("pip3", ["install", "--user", "--upgrade", "--pre", "yt-dlp"], expect.anything());
+      expect(spawn).toHaveBeenCalledWith("pip3", ["install", "--user", "--upgrade", "--pre", "yt-dlp[default]"], expect.anything());
     } finally {
       jest.useRealTimers();
     }

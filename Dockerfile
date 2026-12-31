@@ -8,9 +8,10 @@ RUN apt-get update -qq \
  && rm -rf /var/lib/apt/lists/*
 
 # yt-dlp — same install pattern as .claude/hooks/session-start.sh. --pre pulls nightly builds:
-# YouTube's current PO-token/SABR enforcement is only handled there, not yet in stable.
-RUN pip3 install --user --pre yt-dlp \
- || pip3 install --user --pre --break-system-packages yt-dlp
+# YouTube's current PO-token/SABR enforcement is only handled there, not yet in stable. The
+# [default] extras bring mutagen, which writes the cover into Opus and FLAC files.
+RUN pip3 install --user --pre "yt-dlp[default]" \
+ || pip3 install --user --pre --break-system-packages "yt-dlp[default]"
 ENV PATH="/root/.local/bin:${PATH}"
 
 # bgutil-ytdlp-pot-provider — supplies the PO tokens yt-dlp needs for reliable YouTube downloads

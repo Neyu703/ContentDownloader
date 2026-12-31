@@ -736,3 +736,55 @@ afterEach(() => {
     for (const f of fs.readdirSync(DOWNLOADS_DIR)) fs.rmSync(path.join(DOWNLOADS_DIR, f), { force: true });
   }
 });
+
+describe("GET /api/thumbnail", () => {
+  const realFetch = global.fetch;
+  const fetchMock = jest.fn();
+
+  beforeEach(() => {
+    jest.mocked(detectPlatform).mockReturnValue(platform as unknown as Platform);
+    platform.lookUpInfo.mockResolvedValue({ thumbnail: "https://i.example/x.jpg" });
+    global.fetch = fetchMock;
+  });
+
+  afterEach(() => {
+    global.fetch = realFetch;
+  });
+
+  const get = () => request(app).get(`/api/thumbnail?url=${encodeURIComponent(VALID_URL)}`);
+
+  it("passes the picture on", async () => {
+    fetchMock.mockResolvedValue(new Response("png", { headers: { "content-type": "image/png" } }));
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toBe("image/png");
+    expect(res.body.toString()).toBe("png");
+  });
+
+  it.each([
+    ["an error status", new Response("", { status: 404, headers: { "content-type": "image/png" } })],
+    ["no picture", new Response("<html>")],
+    ["no content type", new Response(null)],
+  ])("answers 502 to %s", async (_name, answer) => {
+    fetchMock.mockResolvedValue(answer);
+    const res = await get();
+    expect(res.status).toBe(502);
+    expect(res.body.errorKey).toBe("errors.thumbnailFailed");
+  });
+
+  it.each([null, "file:///etc/passwd"])("never fetches %s", async (thumbnail) => {
+    platform.lookUpInfo.mockResolvedValue({ thumbnail });
+    expect((await get()).status).toBe(502);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed lookup", async () => {
+    platform.lookUpInfo.mockRejectedValue(new Error("gone"));
+    expect((await get()).body.errorKey).toBe("errors.raw");
+  });
+
+  it("rejects an unsupported link", async () => {
+    jest.mocked(detectPlatform).mockReturnValue(null);
+    expect((await get()).status).toBe(400);
+  });
+});

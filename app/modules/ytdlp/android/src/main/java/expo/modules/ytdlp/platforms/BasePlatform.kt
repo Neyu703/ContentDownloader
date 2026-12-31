@@ -15,6 +15,11 @@ import expo.modules.ytdlp.toJsonObjectOrNull
 /** Joins title/thumbnail in a single --print template so fetchMetadata() stays one lightweight yt-dlp call. */
 private const val METADATA_FIELD_SEPARATOR = "|||"
 
+private val AUDIO_CODECS = setOf("m4a", "opus", "flac")
+
+/** A numeric audio quality is an MP3 bitrate, every other one names the codec itself. */
+fun audioExt(quality: String): String = if (quality in AUDIO_CODECS) quality else "mp3"
+
 /**
  * Generic yt-dlp behavior shared by every platform: metadata lookup, request building, and
  * generic error classification. Concrete platforms only override what actually differs (see
@@ -89,8 +94,9 @@ abstract class BasePlatform(protected val url: String) : Platform {
         if (job.format == "audio") {
             options += "-f" to "bestaudio/best"
             options += "-x" to null
-            options += "--audio-format" to "mp3"
-            options += "--audio-quality" to "${job.quality}K"
+            val ext = audioExt(job.quality)
+            options += "--audio-format" to ext
+            options += "--audio-quality" to if (ext == "mp3") "${job.quality}K" else "0"
         } else {
             val heightFilter = if (job.quality == "best") "" else "[height<=${job.quality}]"
             options += "-f" to "bestvideo$heightFilter+bestaudio/best$heightFilter/best$heightFilter"

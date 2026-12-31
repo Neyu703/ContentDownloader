@@ -73,10 +73,6 @@ export function makeFormStyles(colors: ThemeColors, scale = 1) {
       alignItems: "center",
       justifyContent: "center",
     },
-    pasteButtonIcon: {
-      fontSize: 18 * scale,
-      ...noSelect,
-    },
     serverNotice: {
       gap: 8,
       backgroundColor: colors.surfaceVariant,

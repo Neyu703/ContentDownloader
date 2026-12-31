@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { type JobState } from "../downloader/types";
 import { useDisplayPreferences } from "../display/DisplayPreferencesContext";
 import { useJobSave } from "../hooks/useJobSave";
+import { ThumbnailSaveButton } from "./ThumbnailSaveButton";
 import {
   estimateAudioSizeMB,
   formatDuration,
@@ -66,7 +67,7 @@ export function JobCard({
         : FALLBACK_PROGRESS_ACTIVE;
   const progressPercent = job.progress ?? fallbackProgress;
   const estimatedFinalMB =
-    job.format === "audio" && hasPositiveDuration(job.duration)
+    job.format === "audio" && Number.isFinite(Number(job.quality)) && hasPositiveDuration(job.duration)
       ? estimateAudioSizeMB(job.duration, parseInt(job.quality, 10))
       : null;
   const etaLabel = job.etaSeconds != null && job.etaSeconds > 0 ? formatSecondsShort(job.etaSeconds) : null;
@@ -129,6 +130,9 @@ export function JobCard({
         : coreEtaValue != null
           ? translate("jobCard.coreLineEtaOnly", { eta: coreEtaValue })
           : null;
+  // Several cards have the same buttons, so each one also says which download it belongs to.
+  const actionLabel = (action: string): string =>
+    translate("jobCard.actionAccessibilityLabel", { action, title: displayTitle(job.title) ?? job.url });
   const statusLabel = (
     <Text style={styles.statusText}>
       {translate(`phase.${job.phase}`)}
@@ -249,12 +253,12 @@ export function JobCard({
 
       <View style={styles.jobActions}>
         {!isFinished && (
-          <Pressable style={withFeedback(styles, styles.jobSecondaryButton)} onPress={onCancel} accessibilityRole="button">
+          <Pressable style={withFeedback(styles, styles.jobSecondaryButton)} onPress={onCancel} accessibilityRole="button" accessibilityLabel={actionLabel(translate("jobCard.cancel"))}>
             <Text style={styles.jobSecondaryButtonText}>{translate("jobCard.cancel")}</Text>
           </Pressable>
         )}
         {job.phase === "error" && (
-          <Pressable style={withFeedback(styles, styles.jobSecondaryButton)} onPress={onRetry} accessibilityRole="button">
+          <Pressable style={withFeedback(styles, styles.jobSecondaryButton)} onPress={onRetry} accessibilityRole="button" accessibilityLabel={actionLabel(translate("jobCard.tryAgain"))}>
             <Text style={styles.jobSecondaryButtonText}>{translate("jobCard.tryAgain")}</Text>
           </Pressable>
         )}
@@ -279,6 +283,7 @@ export function JobCard({
               onPress={() => onShare(customName ?? undefined)}
               disabled={isSharing}
               accessibilityRole="button"
+              accessibilityLabel={actionLabel(translate("jobCard.share"))}
             >
               <Text style={styles.jobSecondaryButtonText}>{isSharing ? translate("jobCard.sharingEllipsis") : translate("jobCard.share")}</Text>
             </Pressable>
@@ -297,6 +302,9 @@ export function JobCard({
           </Pressable>
         )}
       </View>
+      {job.thumbnail && isFinished && (
+        <ThumbnailSaveButton video={{ url: job.url, thumbnail: job.thumbnail, title: job.title }} />
+      )}
       {saveState === "error" && (
         <Text style={styles.errorText} accessibilityRole="alert">
           {translate("jobCard.saveFailed")}

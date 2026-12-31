@@ -4,7 +4,10 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import { Text } from "react-native";
 import { downloader } from "../../downloader";
 import { initI18n } from "../../i18n";
-import { appendHistoryEntries, loadHistory, removeHistoryEntries, type HistoryEntry } from "../../lib/downloadHistory";
+import * as DocumentPicker from "expo-document-picker";
+import { saveTextFile } from "../../lib/saveTextFile";
+import { serialiseHistory } from "../../lib/historyTransfer";
+import { appendHistoryEntries, loadHistory, removeHistoryEntries, setHistoryEntryPinned, type HistoryEntry } from "../../lib/downloadHistory";
 import type { RootTabParamList } from "../../navigation/types";
 import { HistoryScreen } from "../../screens/HistoryScreen";
 
@@ -17,8 +20,12 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 jest.mock("../../lib/downloadHistory", () => ({
   loadHistory: jest.fn(),
   removeHistoryEntries: jest.fn().mockResolvedValue(undefined),
-  appendHistoryEntries: jest.fn().mockResolvedValue(undefined),
+  appendHistoryEntries: jest.fn().mockResolvedValue(1),
+  setHistoryEntryPinned: jest.fn().mockResolvedValue(undefined),
+  isHistoryEntry: jest.fn(() => true),
 }));
+jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
+jest.mock("../../lib/saveTextFile", () => ({ saveTextFile: jest.fn() }));
 jest.mock("../../downloader", () => ({ downloader: { enqueue: jest.fn() } }));
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
@@ -249,5 +256,100 @@ describe("HistoryScreen search", () => {
     await fireEvent.press(screen.getByText("Suche zurücksetzen"));
     expect(screen.getByText("Other")).toBeTruthy();
     expect(removeHistoryEntries).not.toHaveBeenCalled();
+  });
+});
+
+describe("favourites", () => {
+  it("lists pinned entries first and keeps them when the history is cleared", async () => {
+    jest.mocked(loadHistory).mockResolvedValue([
+      makeEntry({ id: "old", title: "Old favourite", pinned: true }),
+      makeEntry({ id: "new", title: "Newer" }),
+    ]);
+    await renderHistoryScreen();
+    await waitFor(() => expect(screen.getByText("Old favourite")).toBeTruthy());
+
+    const labels = screen.getAllByLabelText(/erneut herunterladen/).map((node) => node.props.accessibilityLabel);
+    expect(labels[0]).toContain("Old favourite");
+
+    await fireEvent.press(screen.getByText("Verlauf leeren"));
+    expect(removeHistoryEntries).toHaveBeenCalledWith(["new"]);
+  });
+
+  it("does not offer to clear a history of favourites only", async () => {
+    jest.mocked(loadHistory).mockResolvedValue([makeEntry({ pinned: true })]);
+    await renderHistoryScreen();
+    await waitFor(() => expect(screen.getByText("First")).toBeTruthy());
+    expect(screen.queryByText("Verlauf leeren")).toBeNull();
+  });
+
+  it.each([
+    [false, "Anheften", true],
+    [true, "Lösen", false],
+  ])("toggles the pin of an entry (pinned: %s)", async (pinned, button, expected) => {
+    jest.mocked(loadHistory).mockResolvedValue([makeEntry({ pinned })]);
+    await renderHistoryScreen();
+    await waitFor(() => expect(screen.getByText(button)).toBeTruthy());
+    await fireEvent.press(screen.getByText(button));
+    expect(setHistoryEntryPinned).toHaveBeenCalledWith("a", expected);
+  });
+});
+
+describe("export and import", () => {
+  const pick = jest.mocked(DocumentPicker.getDocumentAsync);
+  function pickText(read: () => Promise<string>) {
+    pick.mockResolvedValue({ canceled: false, assets: [{ uri: "file:///x.json" }] } as never);
+    global.fetch = jest.fn().mockResolvedValue({ text: read }) as never;
+  }
+
+  async function renderWithEntries(entries: HistoryEntry[]) {
+    jest.mocked(loadHistory).mockResolvedValue(entries);
+    await renderHistoryScreen();
+    await waitFor(() => expect(screen.getByText("Importieren")).toBeTruthy());
+  }
+
+  it("exports the history without the local result paths", async () => {
+    await renderWithEntries([makeEntry()]);
+    await waitFor(() => expect(screen.getByText("Exportieren")).toBeTruthy());
+    await fireEvent.press(screen.getByText("Exportieren"));
+    expect(saveTextFile).toHaveBeenCalledWith("reaper-history.json", serialiseHistory([makeEntry()]));
+  });
+
+  it("says when the export fails", async () => {
+    jest.mocked(saveTextFile).mockRejectedValueOnce(new Error("no share sheet"));
+    await renderWithEntries([makeEntry()]);
+    await waitFor(() => expect(screen.getByText("Exportieren")).toBeTruthy());
+    await fireEvent.press(screen.getByText("Exportieren"));
+    await waitFor(() => expect(screen.getByText("Export fehlgeschlagen.")).toBeTruthy());
+  });
+
+  it.each([
+    [2, "2 Einträge importiert."],
+    [0, "Die Datei enthält keine neuen Einträge."],
+  ])("imports into an empty history (%s new)", async (added, message) => {
+    pickText(async () => serialiseHistory([makeEntry()]));
+    jest.mocked(appendHistoryEntries).mockResolvedValueOnce(added);
+    await renderWithEntries([]);
+    expect(screen.queryByText("Exportieren")).toBeNull();
+    await fireEvent.press(screen.getByText("Importieren"));
+    await waitFor(() => expect(screen.getByText(message)).toBeTruthy());
+    expect(appendHistoryEntries).toHaveBeenCalledWith([makeEntry({ result: null })]);
+  });
+
+  it.each([
+    ["a foreign file", async () => "{}"],
+    ["an unreadable file", () => Promise.reject(new Error("gone"))],
+  ])("rejects %s", async (_name, read) => {
+    pickText(read);
+    await renderWithEntries([]);
+    await fireEvent.press(screen.getByText("Importieren"));
+    await waitFor(() => expect(screen.getByText("Das ist kein Verlauf-Export von Reaper.")).toBeTruthy());
+    expect(appendHistoryEntries).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when no file is picked", async () => {
+    pick.mockResolvedValue({ canceled: true, assets: null });
+    await renderWithEntries([]);
+    await fireEvent.press(screen.getByText("Importieren"));
+    expect(appendHistoryEntries).not.toHaveBeenCalled();
   });
 });

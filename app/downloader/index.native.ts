@@ -3,6 +3,7 @@ import i18n from "../i18n";
 import Ytdlp, { type NativeJob, type NativeState } from "../modules/ytdlp";
 import type { Downloader, DownloadRequest, JobState, SetupState } from "./types";
 import { mimeTypeForExt, sanitizeFilename, toFileUri } from "../lib/format";
+import { displayTitle } from "../lib/title";
 
 /** Narrows a native bridge's loosely-typed params object to the shape JobState/SetupState expect. */
 function toParams(params: Record<string, unknown> | null): Record<string, string | number> | undefined {
@@ -141,6 +142,10 @@ export const downloader: Downloader = {
       ? `${sanitizeFilename(filenameOverride)}.${autoFilename.split(".").pop()}`
       : autoFilename;
     await Ytdlp.saveToDownloads(job.result, filename, mimeTypeForExt(job.ext));
+  },
+
+  async saveThumbnail({ thumbnail, title }) {
+    await Ytdlp.saveThumbnail(thumbnail, sanitizeFilename(displayTitle(title) ?? "thumbnail"));
   },
 
   async pickDownloadsFolder() {

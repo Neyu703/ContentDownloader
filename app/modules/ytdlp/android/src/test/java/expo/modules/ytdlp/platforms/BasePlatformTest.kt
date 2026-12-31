@@ -227,4 +227,17 @@ class BasePlatformTest {
     fun `describeError wraps any message as errors raw with the raw text as a param`() {
         assertEquals("errors.raw" to mapOf("raw" to "boom"), tiktok().describeError(RuntimeException("boom")))
     }
+
+    @Test
+    fun `a named audio quality picks the codec at its best quality, a number an MP3 bitrate`() {
+        fun audioOptions(quality: String): Map<String, String?> =
+            tiktok().requestOptions(DownloadJob("id-1", "https://www.tiktok.com/@someuser/video/123", "audio", quality), "/out", null).toMap()
+
+        for (codec in listOf("m4a", "opus", "flac")) {
+            assertEquals(codec, audioOptions(codec)["--audio-format"])
+            assertEquals("0", audioOptions(codec)["--audio-quality"])
+        }
+        assertEquals("mp3", audioOptions("192")["--audio-format"])
+        assertEquals("192K", audioOptions("192")["--audio-quality"])
+    }
 }

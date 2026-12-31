@@ -1,21 +1,27 @@
 import { useCallback, useState } from "react";
-import { Image, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useFocusEffect, useNavigation, type NavigationProp } from "@react-navigation/native";
 import { useTranslation } from "react-i18next";
+import { HistoryEntryCard } from "../components/HistoryEntryCard";
 import { UndoBar } from "../components/UndoBar";
+import { useHistoryTransfer } from "../hooks/useHistoryTransfer";
 import { downloader } from "../downloader";
-import { appendHistoryEntries, loadHistory, removeHistoryEntries, type HistoryEntry } from "../lib/downloadHistory";
+import { appendHistoryEntries, loadHistory, removeHistoryEntries, setHistoryEntryPinned, type HistoryEntry } from "../lib/downloadHistory";
 import type { RootTabParamList } from "../navigation/types";
 import { useStyles } from "../styles/useStyles";
 import { searchHistory } from "../lib/historySearch";
-import { displayTitle } from "../lib/title";
 import { withFeedback } from "../styles/interactive";
 import { useTheme } from "../theme/ThemeContext";
+
+/** Favourites on top, otherwise the given order. */
+function pinnedFirst(entries: HistoryEntry[]): HistoryEntry[] {
+  return [...entries].sort((first, second) => Number(Boolean(second.pinned)) - Number(Boolean(first.pinned)));
+}
 
 export function HistoryScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
-  const { t: translate, i18n } = useTranslation();
+  const { t: translate } = useTranslation();
   const navigation = useNavigation<NavigationProp<RootTabParamList>>();
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   // The last removal (single entry or "clear all"), offered for undo instead of a confirm dialog.
@@ -32,6 +38,10 @@ export function HistoryScreen() {
     setEntries([...history].reverse());
   }, []);
 
+  const { message, clearMessage, exportHistory, importHistory } = useHistoryTransfer(entries, reloadEntries);
+  // "Clear history" keeps the favourites.
+  const clearable = entries.filter((entry) => !entry.pinned);
+
   // Reloads every time this tab gains focus, so a download finished while on Home shows up
   // immediately on switching here, without duplicating historyRecorder's own capture logic. A
   // pending undo from an earlier visit is dropped — it would no longer be next to its context.
@@ -39,6 +49,7 @@ export function HistoryScreen() {
     useCallback(() => {
       setLastRemoved(null);
       setRedownloadError(null);
+      clearMessage();
       reloadEntries();
     }, [reloadEntries])
   );
@@ -54,6 +65,11 @@ export function HistoryScreen() {
     const restoredEntries = lastRemoved!;
     setLastRemoved(null);
     await appendHistoryEntries(restoredEntries);
+    await reloadEntries();
+  }
+
+  async function handleTogglePin(entry: HistoryEntry) {
+    await setHistoryEntryPinned(entry.id, !entry.pinned);
     await reloadEntries();
   }
 
@@ -114,63 +130,54 @@ export function HistoryScreen() {
               clearButtonMode="never"
             />
             {/* "Clear history" empties everything, so it is not offered next to a filtered list. */}
-            <Pressable
-              style={withFeedback(styles, styles.linkButton)}
-              onPress={() => (query ? setQuery("") : handleRemove(entries))}
-              accessibilityRole="button"
-            >
-              <Text style={styles.linkText}>{translate(query ? "history.clearSearch" : "history.clearAll")}</Text>
-            </Pressable>
+            {(query !== "" || clearable.length > 0) && (
+              <Pressable
+                style={withFeedback(styles, styles.linkButton)}
+                onPress={() => (query ? setQuery("") : handleRemove(clearable))}
+                accessibilityRole="button"
+              >
+                <Text style={styles.linkText}>{translate(query ? "history.clearSearch" : "history.clearAll")}</Text>
+              </Pressable>
+            )}
             {matches.length === 0 && (
               <Text style={styles.searchMessage} accessibilityLiveRegion="polite">
                 {translate("history.noMatches")}
               </Text>
             )}
             <ScrollView style={styles.jobList} keyboardShouldPersistTaps="handled">
-              {matches.map((entry) => (
-                <View key={entry.id} style={styles.jobCard}>
-                  <View style={styles.jobHeader}>
-                    {entry.thumbnail && (
-                      <Image testID="history-thumbnail" source={{ uri: entry.thumbnail }} style={styles.jobThumbnail} />
-                    )}
-                    <View style={styles.jobHeaderInfo}>
-                      <Text style={styles.jobTitle} numberOfLines={1}>
-                        {displayTitle(entry.title) ?? entry.url}
-                      </Text>
-                      <Text style={styles.jobDuration}>
-                        {[entry.uploader, new Date(entry.completedAt).toLocaleDateString(i18n.language), (entry.ext ?? "").toUpperCase()]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.jobActions}>
-                    <Pressable
-                      style={withFeedback(styles, [styles.downloadButton, redownloadingId !== null && styles.buttonDisabled])}
-                      onPress={() => handleRedownload(entry)}
-                      disabled={redownloadingId !== null}
-                      accessibilityRole="button"
-                    >
-                      <Text style={styles.downloadButtonText}>
-                        {redownloadingId === entry.id
-                          ? translate("home.downloadButtonSubmitting")
-                          : translate("history.reDownloadButton")}
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      style={withFeedback(styles, styles.jobSecondaryButton)}
-                      onPress={() => handleRemove([entry])}
-                      accessibilityRole="button"
-                      accessibilityLabel={translate("history.removeAccessibilityLabel", { title: displayTitle(entry.title) ?? entry.url })}
-                    >
-                      <Text style={styles.jobSecondaryButtonText}>{translate("history.removeButton")}</Text>
-                    </Pressable>
-                  </View>
-                </View>
+              {pinnedFirst(matches).map((entry) => (
+                <HistoryEntryCard
+                  key={entry.id}
+                  entry={entry}
+                  isSubmitting={redownloadingId === entry.id}
+                  isLocked={redownloadingId !== null}
+                  onRedownload={() => handleRedownload(entry)}
+                  onTogglePin={() => handleTogglePin(entry)}
+                  onRemove={() => handleRemove([entry])}
+                />
               ))}
             </ScrollView>
           </>
         )}
+        {message && (
+          <Text
+            style={message.isError ? styles.errorText : styles.searchMessage}
+            accessibilityRole={message.isError ? "alert" : undefined}
+            accessibilityLiveRegion="polite"
+          >
+            {message.text}
+          </Text>
+        )}
+        <View style={styles.historyTransferRow}>
+          {entries.length > 0 && (
+            <Pressable style={withFeedback(styles, styles.linkButton)} onPress={exportHistory} accessibilityRole="button">
+              <Text style={styles.linkText}>{translate("history.export")}</Text>
+            </Pressable>
+          )}
+          <Pressable style={withFeedback(styles, styles.linkButton)} onPress={importHistory} accessibilityRole="button">
+            <Text style={styles.linkText}>{translate("history.import")}</Text>
+          </Pressable>
+        </View>
         {lastRemoved && <UndoBar count={lastRemoved.length} onUndo={handleUndo} />}
       </View>
     </View>

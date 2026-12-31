@@ -7,7 +7,7 @@ import { runYtDlp } from "./ytdlpProcess.js";
 
 export const DOWNLOADS_DIR = path.join(process.cwd(), "downloads");
 
-export const AUDIO_QUALITIES = ["128", "192", "320"] as const;
+export const AUDIO_QUALITIES = ["128", "192", "320", "m4a", "opus", "flac"] as const;
 export const VIDEO_QUALITIES = ["360", "480", "720", "1080", "best"] as const;
 export type AudioQuality = (typeof AUDIO_QUALITIES)[number];
 export type VideoQuality = (typeof VIDEO_QUALITIES)[number];
@@ -55,12 +55,13 @@ export function startPeriodicYtDlpUpdates(): void {
 // is_non_updateable() check just tells you to use pip instead), so keeping pace with YouTube's
 // frequently-changing PO-token/SABR enforcement — only handled in pre-release builds, not yet in
 // stable — has to go through pip instead. Same install command and --break-system-packages
-// fallback as the initial install (Dockerfile / session-start.sh), just with --upgrade added.
+// fallback as the initial install (Dockerfile / session-start.sh), just with --upgrade added. The
+// [default] extras bring mutagen, which writes the cover into Opus and FLAC files.
 async function upgradeYtDlpViaPip(): Promise<string> {
   try {
-    return await spawnForOutput("pip3", ["install", "--user", "--upgrade", "--pre", "yt-dlp"]);
+    return await spawnForOutput("pip3", ["install", "--user", "--upgrade", "--pre", "yt-dlp[default]"]);
   } catch {
-    return await spawnForOutput("pip3", ["install", "--user", "--upgrade", "--pre", "--break-system-packages", "yt-dlp"]);
+    return await spawnForOutput("pip3", ["install", "--user", "--upgrade", "--pre", "--break-system-packages", "yt-dlp[default]"]);
   }
 }
 

@@ -1,3 +1,4 @@
+import { StyleSheet } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Dropdown } from "../../components/Dropdown";
 
@@ -14,18 +15,18 @@ const OPTIONS = [
 
 describe("Dropdown", () => {
   it("shows the label of the matching value", async () => {
-    await render(<Dropdown options={OPTIONS} value="a" onChange={jest.fn()} />);
+    await render(<Dropdown label="Field" options={OPTIONS} value="a" onChange={jest.fn()} />);
     expect(screen.getByText("Option A")).toBeTruthy();
   });
 
   it("shows an empty label when no option matches the current value", async () => {
-    await render(<Dropdown options={OPTIONS} value="c" onChange={jest.fn()} />);
+    await render(<Dropdown label="Field" options={OPTIONS} value="c" onChange={jest.fn()} />);
     expect(screen.queryByText("Option A")).toBeNull();
     expect(screen.queryByText("Option B")).toBeNull();
   });
 
   it("opens the menu on button press", async () => {
-    await render(<Dropdown options={OPTIONS} value="a" onChange={jest.fn()} />);
+    await render(<Dropdown label="Field" options={OPTIONS} value="a" onChange={jest.fn()} />);
     expect(screen.queryByText("Option B")).toBeNull();
     await fireEvent.press(screen.getByText("Option A"));
     expect(screen.getByText("Option B")).toBeTruthy();
@@ -33,7 +34,7 @@ describe("Dropdown", () => {
 
   it("calls onChange and closes when an option is pressed", async () => {
     const onChange = jest.fn();
-    await render(<Dropdown options={OPTIONS} value="a" onChange={onChange} />);
+    await render(<Dropdown label="Field" options={OPTIONS} value="a" onChange={onChange} />);
     await fireEvent.press(screen.getByText("Option A"));
     await fireEvent.press(screen.getByText("Option B"));
     expect(onChange).toHaveBeenCalledWith("b");
@@ -41,7 +42,7 @@ describe("Dropdown", () => {
 
   it("closes without calling onChange when the overlay is pressed", async () => {
     const onChange = jest.fn();
-    await render(<Dropdown options={OPTIONS} value="a" onChange={onChange} />);
+    await render(<Dropdown label="Field" options={OPTIONS} value="a" onChange={onChange} />);
     await fireEvent.press(screen.getByText("Option A"));
     await fireEvent.press(screen.getByTestId("dropdown-overlay"));
     expect(onChange).not.toHaveBeenCalled();
@@ -49,7 +50,7 @@ describe("Dropdown", () => {
   });
 
   it("closes on the Modal's onRequestClose (e.g. Android back button)", async () => {
-    await render(<Dropdown options={OPTIONS} value="a" onChange={jest.fn()} />);
+    await render(<Dropdown label="Field" options={OPTIONS} value="a" onChange={jest.fn()} />);
     await fireEvent.press(screen.getByText("Option A"));
     await fireEvent(screen.getByTestId("dropdown-modal"), "requestClose");
     expect(screen.queryByText("Option B")).toBeNull();
@@ -66,20 +67,20 @@ describe("Dropdown — scale prop", () => {
   }
 
   it("uses the static (unscaled) button/label styles when scale is not provided", async () => {
-    await render(<Dropdown options={OPTIONS} value="a" onChange={jest.fn()} />);
+    await render(<Dropdown label="Field" options={OPTIONS} value="a" onChange={jest.fn()} />);
     expect(resolvedButtonStyle(screen.getByRole("button")).padding).toBe(12);
-    expect(screen.getByText("Option A").props.style.fontSize).toBe(14);
+    expect(StyleSheet.flatten(screen.getByText("Option A").props.style).fontSize).toBe(14);
   });
 
   it("uses the static (unscaled) styles when scale is exactly 1 (no-op)", async () => {
-    await render(<Dropdown options={OPTIONS} value="a" onChange={jest.fn()} scale={1} />);
+    await render(<Dropdown label="Field" options={OPTIONS} value="a" onChange={jest.fn()} scale={1} />);
     expect(resolvedButtonStyle(screen.getByRole("button")).padding).toBe(12);
-    expect(screen.getByText("Option A").props.style.fontSize).toBe(14);
+    expect(StyleSheet.flatten(screen.getByText("Option A").props.style).fontSize).toBe(14);
   });
 
   it("scales both the button padding and label font size when a scale is provided", async () => {
-    await render(<Dropdown options={OPTIONS} value="a" onChange={jest.fn()} scale={2} />);
+    await render(<Dropdown label="Field" options={OPTIONS} value="a" onChange={jest.fn()} scale={2} />);
     expect(resolvedButtonStyle(screen.getByRole("button")).padding).toBe(24);
-    expect(screen.getByText("Option A").props.style.fontSize).toBe(28);
+    expect(StyleSheet.flatten(screen.getByText("Option A").props.style).fontSize).toBe(28);
   });
 });

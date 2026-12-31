@@ -37,7 +37,7 @@ export interface NativeJob {
   lastLineKey: string | null;
   lastLineParams: Record<string, unknown> | null;
   filePath: string | null;
-  ext: "mp3" | "mp4" | null;
+  ext: "mp3" | "m4a" | "opus" | "flac" | "mp4" | null;
   /** A translation key (e.g. "errors.signInRequired"), not display text, once set. */
   error: string | null;
   errorParams: Record<string, unknown> | null;
@@ -76,6 +76,8 @@ declare class NativeYtdlp extends NativeModule<YtdlpEvents> {
   requestNotificationPermission(): Promise<boolean>;
   /** Copies a cache file into the public Downloads collection (or the picked folder, if any); returns the resulting content URI. */
   saveToDownloads(filePath: string, filename: string, mimeType: string): Promise<string>;
+  /** Downloads a picture and saves it like saveToDownloads(), named `baseName` plus the matching extension. */
+  saveThumbnail(imageUrl: string, baseName: string): Promise<string>;
   /** Opens the Storage Access Framework folder picker; returns the picked folder's display name, or null if cancelled. */
   pickDownloadsFolder(): Promise<string | null>;
   /** The currently picked folder's display name, or null when using the default public Downloads folder. */

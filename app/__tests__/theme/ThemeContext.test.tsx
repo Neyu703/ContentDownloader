@@ -4,6 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { ThemeProvider, useTheme } from "../../theme/ThemeContext";
 import { darkColors, lightColors } from "../../theme/colors";
+import { findPalette } from "../../theme/palettes";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock")
@@ -11,13 +12,17 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 
 /** Renders the theme's current setting/background color as text, and exposes buttons to change it. */
 function ThemeProbe() {
-  const { colors, themeSetting, setThemeSetting } = useTheme();
+  const { colors, themeSetting, setThemeSetting, palette, setPaletteId } = useTheme();
   return (
     <>
       <Text testID="setting">{themeSetting}</Text>
       <Text testID="background">{colors.background}</Text>
       <Text testID="set-light" onPress={() => setThemeSetting("light")}>
         set-light
+      </Text>
+      <Text testID="palette">{palette.id}</Text>
+      <Text testID="set-nord" onPress={() => setPaletteId("nord")}>
+        set-nord
       </Text>
     </>
   );
@@ -81,6 +86,40 @@ describe("ThemeProvider", () => {
   });
 });
 
+describe("ThemeProvider palettes", () => {
+  async function renderProbe() {
+    await render(
+      <ThemeProvider>
+        <ThemeProbe />
+      </ThemeProvider>
+    );
+  }
+
+  it("applies and persists a chosen palette", async () => {
+    jest.spyOn(ReactNative, "useColorScheme").mockReturnValue("light");
+    await renderProbe();
+    expect(screen.getByTestId("palette")).toHaveTextContent("reaper");
+
+    await fireEvent.press(screen.getByTestId("set-nord"));
+
+    expect(screen.getByTestId("background")).toHaveTextContent(findPalette("nord").light!.background);
+    await waitFor(async () => expect(await AsyncStorage.getItem("contentdownloader.palette")).toBe("nord"));
+  });
+
+  it("keeps a dark-only palette dark on a light system", async () => {
+    jest.spyOn(ReactNative, "useColorScheme").mockReturnValue("light");
+    await AsyncStorage.setItem("contentdownloader.palette", "dracula");
+    await renderProbe();
+    await waitFor(() => expect(screen.getByTestId("background")).toHaveTextContent(findPalette("dracula").dark.background));
+  });
+
+  it("falls back to the app's own palette for a saved id that no longer exists", async () => {
+    await AsyncStorage.setItem("contentdownloader.palette", "gone");
+    await renderProbe();
+    await waitFor(() => expect(screen.getByTestId("palette")).toHaveTextContent("reaper"));
+  });
+});
+
 describe("useTheme outside a ThemeProvider", () => {
   it("returns the default dark palette with a no-op setter, instead of throwing", async () => {
     await render(<ThemeProbe />);
@@ -91,5 +130,7 @@ describe("useTheme outside a ThemeProvider", () => {
     await fireEvent.press(screen.getByTestId("set-light"));
     expect(screen.getByTestId("setting")).toHaveTextContent("system");
     expect(screen.getByTestId("background")).toHaveTextContent(darkColors.background);
+    await fireEvent.press(screen.getByTestId("set-nord"));
+    expect(screen.getByTestId("palette")).toHaveTextContent("reaper");
   });
 });

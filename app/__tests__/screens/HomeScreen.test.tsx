@@ -153,16 +153,16 @@ afterEach(() => {
 describe("format/quality selection", () => {
   it("resets quality to the format's default when the format changes", async () => {
     await render(<HomeScreen />);
-    await fireEvent.press(screen.getByText("Nur Audio (MP3)"));
+    await fireEvent.press(screen.getByText("Nur Audio"));
     await fireEvent.press(screen.getByText("Video (MP4)"));
     expect(screen.getByText("Beste verfügbare Qualität")).toBeTruthy();
   });
 
   it("lets the user pick a specific quality", async () => {
     await render(<HomeScreen />);
-    await fireEvent.press(screen.getByText("Beste (320 kbps)"));
-    await fireEvent.press(screen.getByText("Gut (192 kbps)"));
-    expect(screen.getByText("Gut (192 kbps)")).toBeTruthy();
+    await fireEvent.press(screen.getByText("MP3 · Beste (320 kbps)"));
+    await fireEvent.press(screen.getByText("MP3 · Gut (192 kbps)"));
+    expect(screen.getByText("MP3 · Gut (192 kbps)")).toBeTruthy();
   });
 
   it("restores a saved format/quality preference on mount instead of the hardcoded default", async () => {
@@ -175,12 +175,12 @@ describe("format/quality selection", () => {
   it("ignores an invalid saved preference and keeps the hardcoded default", async () => {
     await AsyncStorage.setItem("contentdownloader.formatPreference", JSON.stringify({ format: "audio", quality: "not-a-real-quality" }));
     await render(<HomeScreen />);
-    await waitFor(() => expect(screen.getByText("Beste (320 kbps)")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("MP3 · Beste (320 kbps)")).toBeTruthy());
   });
 
   it("persists a format change for the next launch", async () => {
     await render(<HomeScreen />);
-    await fireEvent.press(screen.getByText("Nur Audio (MP3)"));
+    await fireEvent.press(screen.getByText("Nur Audio"));
     await fireEvent.press(screen.getByText("Video (MP4)"));
     await waitFor(async () => {
       const stored = await AsyncStorage.getItem("contentdownloader.formatPreference");
@@ -190,8 +190,8 @@ describe("format/quality selection", () => {
 
   it("persists a quality change for the next launch", async () => {
     await render(<HomeScreen />);
-    await fireEvent.press(screen.getByText("Beste (320 kbps)"));
-    await fireEvent.press(screen.getByText("Gut (192 kbps)"));
+    await fireEvent.press(screen.getByText("MP3 · Beste (320 kbps)"));
+    await fireEvent.press(screen.getByText("MP3 · Gut (192 kbps)"));
     await waitFor(async () => {
       const stored = await AsyncStorage.getItem("contentdownloader.formatPreference");
       expect(stored && JSON.parse(stored)).toEqual({ format: "audio", quality: "192" });

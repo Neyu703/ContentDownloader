@@ -178,52 +178,6 @@ export function makeLayoutStyles(colors: ThemeColors, isBackgroundActive: boolea
       fontSize: 13,
       ...noSelect,
     },
-    // Full-width, bordered action rows used for the Settings screen's tappable entries
-    // (changelog, cookie import, downloads folder) — replaces plain underlined links there.
-    settingsActions: {
-      gap: 8,
-    },
-    settingsAction: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      backgroundColor: colors.surfaceVariant,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: RADIUS_MD,
-      paddingVertical: 12,
-      paddingHorizontal: 14,
-    },
-    settingsActionPressed: {
-      backgroundColor: colors.accentSelected,
-      borderColor: colors.borderStrong,
-    },
-    settingsActionText: {
-      color: colors.textPrimary,
-      fontSize: 14,
-      fontWeight: "500",
-      ...noSelect,
-    },
-    settingsActionChevron: {
-      color: colors.textMuted,
-      fontSize: 20,
-      lineHeight: 20,
-    },
-    // Groups Settings into titled sections (general / appearance / downloads / about) instead of
-    // one undifferentiated stack.
-    settingsSectionHeader: {
-      color: colors.textSecondary,
-      fontSize: 13,
-      fontWeight: "600",
-      marginTop: 24,
-      marginBottom: 8,
-    },
-    // Settings' content scrolls inside the card on short windows (phone landscape) instead of being
-    // clipped by card's maxHeight — same web-only flex split as jobList (see its comment in jobCard.ts).
-    settingsScroll: {
-      flex: Platform.select({ web: 1, default: undefined }),
-      minHeight: Platform.select({ web: 0, default: undefined }),
-    },
     // Empty-state call to action (e.g. History with nothing recorded yet) — points to the next step.
     emptyStateAction: {
       alignSelf: "center",
@@ -239,12 +193,6 @@ export function makeLayoutStyles(colors: ThemeColors, isBackgroundActive: boolea
       color: colors.success,
       textAlign: "center",
       fontSize: 13,
-    },
-    legalNotice: {
-      color: colors.textMuted,
-      fontSize: 12,
-      textAlign: "center",
-      marginTop: 20,
     },
     // Zeroes a marginTop that only makes sense when stacked below another element — used when the
     // clear-finished link or the job list is the first thing in the right column instead.
@@ -262,7 +210,7 @@ export function makeLayoutStyles(colors: ThemeColors, isBackgroundActive: boolea
     interactivePressed: {
       opacity: 0.65,
     },
-    // Shared checkbox-row indicator — used by PlaylistEntryRow and the display-settings field list.
+    // Shared checkbox-row indicator — used by PlaylistEntryRow.
     checkbox: {
       width: 22,
       height: 22,

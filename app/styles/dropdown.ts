@@ -31,10 +31,8 @@ export function makeDropdownStyles(colors: ThemeColors) {
   return {
     dropdownButton: dropdownButtonShape(colors),
     dropdownButtonText: dropdownButtonTextShape(colors),
-    dropdownChevron: {
-      color: colors.textMuted,
-      fontSize: 12,
-      ...noSelect,
+    dropdownButtonLabel: {
+      flexShrink: 1,
     },
     dropdownOverlay: {
       flex: 1,

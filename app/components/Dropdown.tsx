@@ -4,18 +4,22 @@ import { useStyles } from "../styles/useStyles";
 import { withFeedback } from "../styles/interactive";
 import { dropdownButtonShape, dropdownButtonTextShape } from "../styles/dropdown";
 import { useTheme } from "../theme/ThemeContext";
+import { Icon } from "./Icon";
 
 export function Dropdown<T extends string>({
   options,
   value,
   onChange,
   scale,
+  label,
 }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
   /** Optional size multiplier (default 1, no-op) — only HomeScreen's Format/Quality dropdowns pass one, scaled by the "Formular-Größe" display preference. */
   scale?: number;
+  /** Names the field for screen readers, which would otherwise only read the chosen value. */
+  label: string;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -33,10 +37,11 @@ export function Dropdown<T extends string>({
         style={withFeedback(styles, buttonStyle)}
         onPress={() => setOpen(true)}
         accessibilityRole="button"
+        accessibilityLabel={`${label}: ${selected?.label ?? ""}`}
         aria-expanded={open}
       >
-        <Text style={textStyle}>{selected?.label ?? ""}</Text>
-        <Text style={styles.dropdownChevron}>▾</Text>
+        <Text style={[textStyle, styles.dropdownButtonLabel]}>{selected?.label ?? ""}</Text>
+        <Icon name="chevron-down" size={16} color={colors.textMuted} />
       </Pressable>
       <Modal
         testID="dropdown-modal"

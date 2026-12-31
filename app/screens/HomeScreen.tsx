@@ -25,9 +25,11 @@ import {
   type SetupState,
 } from "../downloader/types";
 import { Dropdown } from "../components/Dropdown";
+import { Icon } from "../components/Icon";
 import { JobCard } from "../components/JobCard";
 import { PlaylistPickerModal } from "../components/PlaylistPickerModal";
 import { ServerNotice } from "../components/ServerNotice";
+import { ThumbnailSaveButton } from "../components/ThumbnailSaveButton";
 import { UndoBar } from "../components/UndoBar";
 import { useDebugLog } from "../hooks/useDebugLog";
 import { usePreview } from "../hooks/usePreview";
@@ -157,6 +159,9 @@ export function HomeScreen() {
         { value: "128", label: translate("home.audioQuality128") },
         { value: "192", label: translate("home.audioQuality192") },
         { value: "320", label: translate("home.audioQuality320") },
+        { value: "m4a", label: translate("home.audioQualityM4a") },
+        { value: "opus", label: translate("home.audioQualityOpus") },
+        { value: "flac", label: translate("home.audioQualityFlac") },
       ],
       video: [
         { value: "360", label: translate("home.videoQuality360") },
@@ -426,6 +431,7 @@ export function HomeScreen() {
           autoCapitalize="none"
           autoCorrect={false}
           multiline
+          accessibilityLabel={translate("home.urlAccessibilityLabel")}
         />
         <Pressable
           style={withFeedback(styles, styles.pasteButton)}
@@ -433,7 +439,7 @@ export function HomeScreen() {
           accessibilityLabel={translate("home.pasteAccessibilityLabel")}
           accessibilityRole="button"
         >
-          <Text style={styles.pasteButtonIcon}>📋</Text>
+          <Icon name="clipboard-outline" size={22} color={colors.onSecondary} />
         </Pressable>
       </View>
 
@@ -465,15 +471,21 @@ export function HomeScreen() {
           </View>
         </View>
       )}
+      {preview?.info.thumbnail && (
+        <ThumbnailSaveButton
+          key={preview.url}
+          video={{ url: preview.url, thumbnail: preview.info.thumbnail, title: preview.info.title }}
+        />
+      )}
 
       <View style={styles.optionsRow}>
         <View style={styles.optionsCol}>
           <Text style={styles.label}>{translate("home.formatLabel")}</Text>
-          <Dropdown options={formatOptions} value={format} onChange={handleFormatChange} scale={formScale} />
+          <Dropdown label={translate("home.formatLabel")} options={formatOptions} value={format} onChange={handleFormatChange} scale={formScale} />
         </View>
         <View style={styles.optionsCol}>
           <Text style={styles.label}>{translate("home.qualityLabel")}</Text>
-          <Dropdown options={qualityOptions[format]} value={quality} onChange={handleQualityChange} scale={formScale} />
+          <Dropdown label={translate("home.qualityLabel")} options={qualityOptions[format]} value={quality} onChange={handleQualityChange} scale={formScale} />
         </View>
       </View>
 

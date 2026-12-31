@@ -4,12 +4,14 @@ import type { ComponentType } from "react";
 export interface BackgroundDefinition<TParams extends object = Record<string, unknown>> {
   /** Stable id, persisted in AsyncStorage — never rename once shipped. */
   id: string;
-  /** i18n key for its name in the picker Dropdown. */
+  /** i18n key for its name in the gallery. */
   labelKey: string;
   /** Renders the full-screen animated background itself, driven live by `params`. */
   component: ComponentType<{ params: TParams }>;
-  /** Renders the curated controls shown in the Settings modal for this background. */
-  ParamsPanel: ComponentType<{ params: TParams; onChange: (params: TParams) => void }>;
+  /** Still picture for the gallery; fills its parent. Never the live background: twenty of those would run at once. */
+  Preview: ComponentType;
+  /** Renders the curated controls shown in Settings; left out by backgrounds with nothing to adjust. */
+  ParamsPanel?: ComponentType<{ params: TParams; onChange: (params: TParams) => void }>;
   /** Seed values applied when the user first selects this background. */
   defaultParams: TParams;
 }
