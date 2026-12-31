@@ -215,10 +215,11 @@ describe("paste", () => {
     });
   });
 
-  it("leaves the url field untouched when the clipboard is empty", async () => {
-    (Clipboard.getStringAsync as jest.Mock).mockResolvedValueOnce("");
+  it("leaves the url field untouched when the clipboard holds no link, and says so", async () => {
+    (Clipboard.getStringAsync as jest.Mock).mockResolvedValueOnce("Bis morgen!");
     await render(<HomeScreen />);
     await fireEvent.press(screen.getByLabelText("Einfügen"));
+    expect(await screen.findByText("Im kopierten Text steht kein Link.")).toBeTruthy();
     await waitFor(() => {
       expect(screen.getByPlaceholderText("Link hier einfügen").props.value).toBe("");
     });
@@ -528,36 +529,44 @@ describe("handleConvert — batch queue (multi-line input)", () => {
     await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledTimes(2));
   });
 
-  it("skips a playlist line, submits the video lines, and shows a singular skip message", async () => {
-    await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
-    await fireEvent.changeText(input, "https://youtu.be/a\nhttps://youtube.com/playlist?list=PL1\nhttps://youtu.be/b");
-    await fireEvent.press(screen.getByText("Herunterladen"));
-    await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledTimes(2));
-    expect(mockDownloader.enqueue).toHaveBeenCalledWith(expect.objectContaining({ url: "https://youtu.be/a" }));
-    expect(mockDownloader.enqueue).toHaveBeenCalledWith(expect.objectContaining({ url: "https://youtu.be/b" }));
-    expect(mockDownloader.getPlaylistInfo).not.toHaveBeenCalled();
-    await waitFor(() =>
-      expect(screen.getByText("1 Playlist-Link übersprungen — er steht noch im Feld und muss einzeln heruntergeladen werden.")).toBeTruthy()
-    );
-  });
-
-  it("surfaces a real submit failure instead of the playlist-skip message, even when later lines succeed", async () => {
-    mockDownloader = makeDownloader({
-      enqueue: jest.fn().mockRejectedValueOnce(new Error("Video nicht verfügbar")).mockResolvedValue("job-2"),
-    });
+  it("starts the videos first and then opens one playlist after the other", async () => {
+    const getPlaylistInfo = jest.fn().mockImplementation(async (url: string) => makePlaylistInfo({ title: url.slice(-3) }));
+    mockDownloader = makeDownloader({ getPlaylistInfo });
     await render(<HomeScreen />);
     const input = screen.getByPlaceholderText(URL_PLACEHOLDER);
-    await fireEvent.changeText(input, "https://youtu.be/a\nhttps://youtube.com/playlist?list=PL1\nhttps://youtu.be/b");
+    await fireEvent.changeText(
+      input,
+      "https://youtube.com/playlist?list=PL1\nhttps://youtu.be/a?list=PL9\nhttps://youtube.com/playlist?list=PL2"
+    );
     await fireEvent.press(screen.getByText("Herunterladen"));
-    await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledTimes(2));
-    expect(screen.getByRole("alert").props.children).toBe("Video nicht verfügbar");
-    expect(screen.queryByText(/übersprungen/)).toBeNull();
+    expect(await screen.findByText("PL1 (2)")).toBeTruthy();
+    expect(mockDownloader.enqueue).toHaveBeenCalledTimes(1);
+    expect(mockDownloader.enqueue).toHaveBeenCalledWith(expect.objectContaining({ url: "https://youtu.be/a" }));
+
+    // Cancelling moves on and leaves the link in the field, confirming takes it out.
+    await fireEvent.press(screen.getByLabelText("Schließen"));
+    expect(await screen.findByText("PL2 (2)")).toBeTruthy();
+    await fireEvent.press(screen.getByText("2 Audios herunterladen"));
+    await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledTimes(3));
+    expect(input.props.value).toBe("https://youtube.com/playlist?list=PL1");
+  });
+
+  it("moves on when a playlist cannot be loaded, and says so", async () => {
+    const getPlaylistInfo = jest.fn().mockRejectedValueOnce(new Error("Privat")).mockResolvedValueOnce(makePlaylistInfo());
+    mockDownloader = makeDownloader({ getPlaylistInfo });
+    await render(<HomeScreen />);
+    const lines = "https://youtube.com/playlist?list=PL1\nhttps://youtube.com/playlist?list=PL2";
+    await fireEvent.changeText(screen.getByPlaceholderText(URL_PLACEHOLDER), lines);
+    await fireEvent.press(screen.getByText("Herunterladen"));
+    expect(await screen.findByText("My Playlist (2)")).toBeTruthy();
+    expect(screen.getByText("Privat")).toBeTruthy();
+    expect(screen.getByPlaceholderText(URL_PLACEHOLDER).props.value).toBe(lines);
   });
 
   it("keeps exactly the lines that were not started in the field, in input order", async () => {
     mockDownloader = makeDownloader({
       enqueue: jest.fn().mockResolvedValueOnce("job-1").mockRejectedValueOnce(new Error("Server weg")),
+      getPlaylistInfo: jest.fn().mockRejectedValue(new Error("Privat")),
     });
     await render(<HomeScreen />);
     const input = screen.getByPlaceholderText(URL_PLACEHOLDER);
@@ -577,13 +586,13 @@ describe("handleConvert — batch queue (multi-line input)", () => {
   it("does not submit an unsupported line and says it is still in the field", async () => {
     await render(<HomeScreen />);
     const input = screen.getByPlaceholderText(URL_PLACEHOLDER);
-    await fireEvent.changeText(input, "https://youtu.be/a\nhttps://example.com/x\nhttps://youtube.com/playlist?list=PL1");
+    await fireEvent.changeText(input, "https://youtu.be/a\nhttps://example.com/x");
     await fireEvent.press(screen.getByText("Herunterladen"));
     await waitFor(() =>
       expect(screen.getByText("1 Link wird nicht unterstützt und steht noch im Feld.")).toBeTruthy()
     );
     expect(mockDownloader.enqueue).toHaveBeenCalledTimes(1);
-    expect(input.props.value).toBe("https://example.com/x\nhttps://youtube.com/playlist?list=PL1");
+    expect(input.props.value).toBe("https://example.com/x");
   });
 
   it("starts nothing and keeps the field when no line can be downloaded", async () => {
@@ -617,30 +626,64 @@ describe("handleConvert — batch queue (multi-line input)", () => {
     expect(input.props.value).toBe("https://youtu.be/new");
   });
 
-  it("uses the plural skip message for more than one skipped playlist line", async () => {
+  it("finds the links in a line of text", async () => {
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
-    await fireEvent.changeText(
-      input,
-      "https://youtube.com/playlist?list=PL1\nhttps://youtu.be/a\nhttps://youtube.com/playlist?list=PL2"
-    );
+    await fireEvent.changeText(screen.getByPlaceholderText(URL_PLACEHOLDER), "Schau mal: https://youtu.be/a, und youtube.com/watch?v=b!");
     await fireEvent.press(screen.getByText("Herunterladen"));
+    await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledTimes(2));
+    expect(mockDownloader.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ url: "youtube.com/watch?v=b" }));
+  });
+});
+
+describe("a link to a video inside a playlist", () => {
+  const LINK = "https://www.youtube.com/watch?v=abc&list=PL1&index=3";
+
+  it("asks which one is meant and takes the video alone", async () => {
+    const getVideoInfo = jest.fn().mockResolvedValue({ title: "Ein Lied", duration: 60, thumbnail: null, uploader: null });
+    mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview: jest.fn() });
+    await render(<HomeScreen />);
+    await fireEvent.changeText(screen.getByPlaceholderText(URL_PLACEHOLDER), LINK);
+    expect(screen.getByText("YouTube · Video aus einer Playlist")).toBeTruthy();
+    expect(await screen.findByText("Ein Lied")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Herunterladen"));
+    expect(screen.getAllByText("Ein Lied")).toHaveLength(2);
+    await fireEvent.press(screen.getByText("Nur dieses Video"));
     await waitFor(() =>
-      expect(screen.getByText("2 Playlist-Links übersprungen — sie stehen noch im Feld und müssen einzeln heruntergeladen werden.")).toBeTruthy()
+      expect(mockDownloader.enqueue).toHaveBeenCalledWith(
+        expect.objectContaining({ url: "https://www.youtube.com/watch?v=abc", title: "Ein Lied" })
+      )
     );
   });
 
-  it("enqueues nothing and keeps the field when the batch is only playlist links", async () => {
+  it("opens the picker for the whole playlist, or does nothing when closed", async () => {
+    mockDownloader = makeDownloader({ getPlaylistInfo: jest.fn().mockResolvedValue(makePlaylistInfo()) });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText(URL_PLACEHOLDER);
-    const lines = "https://youtube.com/playlist?list=PL1\nhttps://youtube.com/playlist?list=PL2";
-    await fireEvent.changeText(input, lines);
+    await fireEvent.changeText(screen.getByPlaceholderText(URL_PLACEHOLDER), LINK);
     await fireEvent.press(screen.getByText("Herunterladen"));
-    await waitFor(() =>
-      expect(screen.getByText("2 Playlist-Links übersprungen — sie stehen noch im Feld und müssen einzeln heruntergeladen werden.")).toBeTruthy()
-    );
-    expect(mockDownloader.enqueue).not.toHaveBeenCalled();
-    expect(input.props.value).toBe(lines);
+    await fireEvent.press(screen.getByLabelText("Schließen"));
+    await waitFor(() => expect(screen.queryByText("Ganze Playlist")).toBeNull());
+    expect(mockDownloader.getPlaylistInfo).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText("Herunterladen"));
+    await fireEvent.press(screen.getByText("Ganze Playlist"));
+    expect(await screen.findByText("My Playlist (2)")).toBeTruthy();
+    expect(mockDownloader.getPlaylistInfo).toHaveBeenCalledWith(LINK, 1);
+  });
+});
+
+describe("a link that was downloaded before", () => {
+  const entry = { url: "https://youtube.com/watch?v=old", format: "audio", quality: "320", title: null, thumbnail: null, result: null, createdAt: 0, completedAt: Date.UTC(2026, 4, 3, 12) };
+
+  it.each([
+    [{ ext: "opus" }, "OPUS"],
+    [{ ext: null }, "MP3"],
+    [{ ext: null, format: "video" }, "MP4"],
+  ])("names date and format, but can still be started (%s)", async (overrides, format) => {
+    await AsyncStorage.setItem("contentdownloader.downloadHistory", JSON.stringify([{ id: "1", ...entry, ...overrides }]));
+    await render(<HomeScreen />);
+    await fireEvent.changeText(screen.getByPlaceholderText(URL_PLACEHOLDER), "https://youtu.be/old");
+    expect(await screen.findByText(`Schon einmal geladen: 3.5.2026 als ${format}`)).toBeTruthy();
+    await fireEvent.press(screen.getByText("Herunterladen"));
+    await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalled());
   });
 });
 
@@ -1567,6 +1610,19 @@ describe("sheet after sharing a link", () => {
       )
     );
     expect(screen.getByPlaceholderText(URL_PLACEHOLDER).props.value).toBe("");
+  });
+
+  it("collects links that are shared one after another and starts them together", async () => {
+    mockShareIntent("https://youtu.be/one");
+    const view = await render(<HomeScreen />);
+    await fireEvent.press(await screen.findByText("Weiter sammeln"));
+    mockShareIntent("https://youtu.be/two");
+    await view.rerender(<HomeScreen />);
+    expect(await screen.findByText("2 Links gesammelt")).toBeTruthy();
+    expect(screen.getByPlaceholderText(URL_PLACEHOLDER).props.value).toBe("https://youtu.be/one\nhttps://youtu.be/two");
+    await fireEvent.press(screen.getByText(/^Video: /));
+    await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledTimes(2));
+    expect(mockDownloader.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ url: "https://youtu.be/two", format: "video" }));
   });
 
   it("leaves the link in the field when it is closed", async () => {

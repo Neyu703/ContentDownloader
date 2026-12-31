@@ -43,10 +43,13 @@ export function usePlaylistPicker(params: {
   quality: string;
   submit: SubmitFn;
   setSubmitError: (message: string | null) => void;
-  onUrlConsumed: () => void;
+  /** The playlist's downloads are on their way, so its link is no longer needed. */
+  onUrlConsumed: (url: string) => void;
+  /** The picker is gone, confirmed or not. */
+  onClosed: () => void;
   translate: TFunction;
 }) {
-  const { format, quality, submit, setSubmitError, onUrlConsumed, translate } = params;
+  const { format, quality, submit, setSubmitError, onUrlConsumed, onClosed, translate } = params;
   const [playlistPicker, setPlaylistPicker] = useState<PlaylistPickerState | null>(null);
   const [isPlaylistLoading, setIsPlaylistLoading] = useState(false);
   // The picker as it is right now, for the loop that loads the rest across many renders.
@@ -61,8 +64,8 @@ export function usePlaylistPicker(params: {
     setPlaylistPicker(next);
   }
 
-  async function startPlaylistFetch(url: string) {
-    setSubmitError(null);
+  /** Opens the picker; false if the playlist could not be loaded. */
+  async function startPlaylistFetch(url: string): Promise<boolean> {
     setIsPlaylistLoading(true);
     try {
       const [info, media] = await Promise.all([downloader.getPlaylistInfo(url, 1), loadKnownMedia()]);
@@ -79,8 +82,10 @@ export function usePlaylistPicker(params: {
         isConfirming: false,
         noMorePages: info.entries.length === 0,
       });
+      return true;
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : translate("errors.playlistInfoFailed"));
+      return false;
     } finally {
       setIsPlaylistLoading(false);
     }
@@ -190,12 +195,11 @@ export function usePlaylistPicker(params: {
     // never calls onConfirm) while its `picker` prop — this same playlistPicker — is null.
     /* istanbul ignore next */
     if (!pickerRef.current) return;
-    const { info, selected } = pickerRef.current;
+    const { url, info, selected } = pickerRef.current;
     const entries = info.entries.filter((_, index) => selected.has(index));
     const groupId = generateGroupId();
     showPicker(null);
-    setSubmitError(null);
-    onUrlConsumed();
+    onUrlConsumed(url);
 
     // Sequential, not Promise.all: keeps job cards appearing (and queuing for a download slot) in
     // playlist order.
@@ -208,6 +212,7 @@ export function usePlaylistPicker(params: {
         groupTitle: info.title,
       });
     }
+    onClosed();
   }
 
   return {
@@ -220,6 +225,9 @@ export function usePlaylistPicker(params: {
     selectOnlyPlaylistEntries,
     loadMorePlaylistEntries,
     confirmPlaylistDownload,
-    closePlaylistPicker: () => showPicker(null),
+    closePlaylistPicker: () => {
+      showPicker(null);
+      onClosed();
+    },
   };
 }

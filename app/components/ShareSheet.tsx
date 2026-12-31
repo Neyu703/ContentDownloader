@@ -18,19 +18,22 @@ const CHOICES: { format: MediaFormat; icon: IconName; labelKey: string }[] = [
   { format: "video", icon: "videocam", labelKey: "shareSheet.video" },
 ];
 
-/** Asks for audio or video right after a link was shared to the app. Closing leaves the link in the field. */
+/** Asks for audio or video right after a link was shared to the app. Closing leaves the link in the field, where further ones add up. */
 export function ShareSheet({
   link,
+  linkCount,
   lastFormat,
   qualityLabels,
   onChoose,
   onClose,
 }: {
   link: SharedLink | null;
+  /** How many links the field holds by now; all of them start together. */
+  linkCount: number;
   /** The format chosen last stands out. */
   lastFormat: MediaFormat;
   qualityLabels: Record<MediaFormat, string>;
-  onChoose: (url: string, format: MediaFormat) => void;
+  onChoose: (format: MediaFormat) => void;
   onClose: () => void;
 }) {
   const styles = useStyles();
@@ -40,7 +43,7 @@ export function ShareSheet({
       {link && (
         <>
           <Text style={styles.shareSheetLink} numberOfLines={2}>
-            {displayTitle(link.title) ?? link.url}
+            {linkCount > 1 ? translate("shareSheet.collected", { count: linkCount }) : (displayTitle(link.title) ?? link.url)}
           </Text>
           {CHOICES.map(({ format, icon, labelKey }) => (
             <Button
@@ -48,10 +51,11 @@ export function ShareSheet({
               kind={format === lastFormat ? "primary" : "tinted"}
               icon={icon}
               label={translate(labelKey, { quality: qualityLabels[format] })}
-              onPress={() => onChoose(link.url, format)}
+              onPress={() => onChoose(format)}
               style={styles.shareSheetChoice}
             />
           ))}
+          <Button kind="plain" label={translate("shareSheet.collect")} onPress={onClose} />
         </>
       )}
     </OverlayModal>
