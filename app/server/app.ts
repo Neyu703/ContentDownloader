@@ -9,6 +9,7 @@ import { withDownloadSlot } from "./downloadSlots.js";
 import { AUDIO_QUALITIES, DOWNLOADS_DIR, VIDEO_QUALITIES } from "./environment.js";
 import { createJob, finishJob, getJob, removeJob, updateJob } from "./jobStore.js";
 import { detectPlatform } from "./platforms/registry.js";
+import { isHttpOrHttps } from "./utils.js";
 import { isPlaylistCapable, type MediaFormat, type Platform } from "./platforms/Platform.js";
 
 fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
@@ -20,6 +21,7 @@ const DOWNLOAD_ID_PATTERN = /^[0-9a-f-]{36}$/i;
 // Every request body is a handful of short fields or a cookies.txt export (at most tens of KB) —
 // a generous but bounded limit blocks abuse without risking a legitimate request.
 const JSON_BODY_LIMIT = 512 * 1024;
+const THUMBNAIL_TIMEOUT_MS = 20_000;
 const PUBLIC_DIR = path.join(process.cwd(), "public");
 
 const MIME_TYPES: Record<string, string> = {
@@ -160,6 +162,34 @@ async function handleInfo(res: ServerResponse, query: URLSearchParams): Promise<
   } catch (err) {
     respondWithPlatformError(res, platform, err);
   }
+}
+
+/** The video's preview picture, passed on so that the web page can save it (its host sends no CORS headers). */
+async function handleThumbnail(res: ServerResponse, query: URLSearchParams): Promise<void> {
+  const platform = requirePlatform(query.get("url"), res);
+  if (!platform) return;
+
+  try {
+    const { thumbnail } = await platform.lookUpInfo();
+    const picture = await fetchPicture(thumbnail);
+    if (!picture) {
+      sendJson(res, 502, { errorKey: "errors.thumbnailFailed" });
+      return;
+    }
+    res.writeHead(200, { "Content-Type": picture.type, "Content-Length": picture.data.length });
+    res.end(picture.data);
+  } catch (err) {
+    respondWithPlatformError(res, platform, err);
+  }
+}
+
+/** Null unless `url` answers with a picture. */
+async function fetchPicture(url: string | null): Promise<{ type: string; data: Buffer } | null> {
+  if (!url || !isHttpOrHttps(new URL(url))) return null;
+  const response = await fetch(url, { signal: AbortSignal.timeout(THUMBNAIL_TIMEOUT_MS) });
+  const type = response.headers.get("content-type") ?? "";
+  if (!response.ok || !type.startsWith("image/")) return null;
+  return { type, data: Buffer.from(await response.arrayBuffer()) };
 }
 
 async function handlePlaylistInfo(res: ServerResponse, query: URLSearchParams): Promise<void> {
@@ -390,6 +420,7 @@ export const app = async (req: IncomingMessage, res: ServerResponse): Promise<vo
 
     if (method === "GET" && pathname === "/api/ping") return await handlePing(res);
     if (method === "GET" && pathname === "/api/info") return await handleInfo(res, searchParams);
+    if (method === "GET" && pathname === "/api/thumbnail") return await handleThumbnail(res, searchParams);
     if (method === "GET" && pathname === "/api/playlist-info") return await handlePlaylistInfo(res, searchParams);
     if (method === "POST" && pathname === "/api/convert") return await handleConvert(req, res);
     if (method === "GET" && pathname === "/api/cookies") return await handleGetCookies(res);

@@ -16,6 +16,11 @@ import type { ConvertResult, MediaFormat, Platform, UserFacingError, VideoInfo }
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 2000;
 
+/** A numeric audio quality is an MP3 bitrate, every other one names the codec itself. */
+function audioExt(quality: string): "mp3" | "m4a" | "opus" | "flac" {
+  return quality === "m4a" || quality === "opus" || quality === "flac" ? quality : "mp3";
+}
+
 /**
  * Generic yt-dlp behavior shared by every platform: metadata lookup, format-arg selection, and a
  * retrying download. Concrete platforms only override what actually differs (see YouTube).
@@ -69,9 +74,9 @@ export abstract class BasePlatform implements Platform {
         "bestaudio/best",
         "-x",
         "--audio-format",
-        "mp3",
+        audioExt(quality),
         "--audio-quality",
-        `${quality}K`,
+        audioExt(quality) === "mp3" ? `${quality}K` : "0",
         "--embed-thumbnail",
         "--embed-metadata",
       ];
@@ -147,7 +152,7 @@ export abstract class BasePlatform implements Platform {
       );
 
       const outputTemplate = path.join(DOWNLOADS_DIR, `${id}.%(ext)s`);
-      const ext: ConvertResult["ext"] = format === "audio" ? "mp3" : "mp4";
+      const ext: ConvertResult["ext"] = format === "audio" ? audioExt(quality) : "mp4";
       const downloadArgs = [
         ...this.buildFormatArgs(format, quality),
         "--no-playlist",

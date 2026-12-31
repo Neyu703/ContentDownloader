@@ -29,7 +29,7 @@ export function BackgroundSettingsModal({ visible, onClose }: { visible: boolean
       <Pressable style={styles.backgroundSettingsModal} onPress={() => {}} accessibilityRole="none">
         <ScrollView contentContainerStyle={styles.backgroundSettingsContent}>
           <Text style={styles.backgroundSettingsTitle}>{translate("background.title")}</Text>
-          <Dropdown options={options} value={backgroundId} onChange={handleSelect} />
+          <Dropdown label={translate("background.title")} options={options} value={backgroundId} onChange={handleSelect} />
           {definition && (
             <definition.ParamsPanel params={params} onChange={(nextParams) => setBackground(backgroundId, nextParams)} />
           )}

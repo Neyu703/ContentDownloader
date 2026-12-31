@@ -17,7 +17,7 @@ export interface ConvertResult {
   id: string;
   filePath: string;
   title: string;
-  ext: "mp3" | "mp4";
+  ext: "mp3" | "m4a" | "opus" | "flac" | "mp4";
 }
 
 export interface PlaylistEntry {

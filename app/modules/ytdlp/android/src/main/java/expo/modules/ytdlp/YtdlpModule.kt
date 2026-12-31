@@ -86,6 +86,10 @@ class YtdlpModule : Module() {
             MediaStoreSaver.saveToDownloads(context, filePath, filename, mimeType)
         }
 
+        AsyncFunction("saveThumbnail") { imageUrl: String, baseName: String ->
+            ThumbnailSaver.save(context, imageUrl, baseName)
+        }
+
         // Opens Android's Storage Access Framework folder picker so the user can choose where
         // saveToDownloads() writes files instead of the default public Downloads folder. Returns
         // the picked folder's display name, or null if the user cancelled (or the picker was

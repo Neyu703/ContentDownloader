@@ -3,6 +3,12 @@ import type { ThemeColors } from "../theme/colors";
 
 export function makeHistoryStyles(colors: ThemeColors) {
   return {
+    historyTransferRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "center",
+      gap: 16,
+    },
     historySearch: {
       borderWidth: 1,
       borderColor: colors.borderStrong,

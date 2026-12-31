@@ -859,3 +859,26 @@ describe("server key", () => {
     await expect(downloader.setServerKey!("abc")).resolves.toBe("unreachable");
   });
 });
+
+describe("saveThumbnail", () => {
+  const video = { url: "https://youtu.be/a", thumbnail: "https://i/x.jpg", title: null };
+
+  it("saves the picture the server passes on", async () => {
+    const link = { href: "", download: "", click: jest.fn() };
+    Object.assign(global, { document: { createElement: () => link } });
+    URL.createObjectURL = jest.fn(() => "blob:x");
+    URL.revokeObjectURL = jest.fn();
+    jest.mocked(fetch).mockResolvedValue({ ok: true, blob: async () => ({ type: "image/webp" }) } as Response);
+
+    await freshDownloader().saveThumbnail(video);
+    expect(link.download).toBe("thumbnail.webp");
+    await freshDownloader().saveThumbnail({ ...video, title: "Song" });
+    expect(link.download).toBe("Song.webp");
+    Reflect.deleteProperty(global, "document");
+  });
+
+  it("throws the server's error", async () => {
+    jest.mocked(fetch).mockResolvedValue(jsonResponse({ errorKey: "errors.thumbnailFailed" }, false));
+    await expect(freshDownloader().saveThumbnail(video)).rejects.toThrow("Vorschaubild");
+  });
+});

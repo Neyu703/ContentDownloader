@@ -66,42 +66,42 @@ export function AeroShardsParamsPanel({
   return (
     <View>
       <Text style={styles.label}>{translate("background.shardColorLabel")}</Text>
-      <Dropdown
+      <Dropdown label={translate("background.shardColorLabel")}
         options={SHARD_COLOR_PRESETS.map((preset) => ({ value: preset.value, label: translate(preset.labelKey) }))}
         value={params.shardColor}
         onChange={(shardColor) => onChange({ ...params, shardColor })}
       />
 
       <Text style={[styles.label, styles.fieldSpacing]}>{translate("background.accentColorLabel")}</Text>
-      <Dropdown
+      <Dropdown label={translate("background.accentColorLabel")}
         options={ACCENT_COLOR_PRESETS.map((preset) => ({ value: preset.value, label: translate(preset.labelKey) }))}
         value={params.accentColor}
         onChange={(accentColor) => onChange({ ...params, accentColor })}
       />
 
       <Text style={[styles.label, styles.fieldSpacing]}>{translate("background.placementLabel")}</Text>
-      <Dropdown
+      <Dropdown label={translate("background.placementLabel")}
         options={PLACEMENT_OPTIONS.map((option) => ({ value: option.value, label: translate(option.labelKey) }))}
         value={params.placement}
         onChange={(placement) => onChange({ ...params, placement })}
       />
 
       <Text style={[styles.label, styles.fieldSpacing]}>{translate("background.materialLabel")}</Text>
-      <Dropdown
+      <Dropdown label={translate("background.materialLabel")}
         options={MATERIAL_OPTIONS.map((option) => ({ value: option.value, label: translate(option.labelKey) }))}
         value={params.material}
         onChange={(material) => onChange({ ...params, material })}
       />
 
       <Text style={[styles.label, styles.fieldSpacing]}>{translate("background.detailLabel")}</Text>
-      <Dropdown
+      <Dropdown label={translate("background.detailLabel")}
         options={DETAIL_OPTIONS.map((option) => ({ value: option.value, label: translate(option.labelKey) }))}
         value={params.detail}
         onChange={(detail) => onChange({ ...params, detail })}
       />
 
       <Text style={[styles.label, styles.fieldSpacing]}>{translate("background.flowLabel")}</Text>
-      <Dropdown
+      <Dropdown label={translate("background.flowLabel")}
         options={FLOW_OPTIONS.map((option) => ({ value: option.value, label: translate(option.labelKey) }))}
         value={params.flow}
         onChange={(flow) => onChange({ ...params, flow })}
