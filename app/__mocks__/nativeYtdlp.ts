@@ -9,7 +9,6 @@ export function createNativeYtdlpMock() {
     getPlaylistInfo: jest.fn().mockResolvedValue({ title: "", entries: [], totalCount: null }),
     cancel: jest.fn().mockResolvedValue(undefined),
     removeIfFinished: jest.fn().mockResolvedValue(undefined),
-    clearFinished: jest.fn().mockResolvedValue(undefined),
     getDebugLogFile: jest.fn().mockResolvedValue("/cache/ytdlp-debug-log.txt"),
     requestNotificationPermission: jest.fn().mockResolvedValue(true),
     saveToDownloads: jest.fn().mockResolvedValue("content://downloads/x"),

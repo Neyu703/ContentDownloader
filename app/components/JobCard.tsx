@@ -59,7 +59,7 @@ export function JobCard({
   const jobScale = SIZE_SCALE_FACTORS[preferences.jobCardSize];
   // User-edited filename for a finished job, overriding the auto-picked title — null until touched.
   const [customName, setCustomName] = useState<string | null>(null);
-  const { saveState, handleSavePress } = useJobSave(onSave, customName, job.savedTo !== undefined);
+  const { saveState, saveError, handleSavePress } = useJobSave(onSave, customName, job.savedTo !== undefined);
   // Collapsed by default — the always-visible core line below (speed/ETA, or the phase label as a
   // fallback) already gives a glance-worthy summary without the full metadata box.
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
@@ -292,7 +292,7 @@ export function JobCard({
                 text={translate("jobCard.autoSaveFailed", { reason: translate(job.saveErrorKey, job.saveErrorParams) })}
               />
             )}
-            {saveState === "error" && <Notice kind="error" text={translate("jobCard.saveFailed")} />}
+            {saveState === "error" && <Notice kind="error" text={translate("jobCard.saveFailed", { reason: saveError })} />}
           </View>
         </Reveal>
       </View>

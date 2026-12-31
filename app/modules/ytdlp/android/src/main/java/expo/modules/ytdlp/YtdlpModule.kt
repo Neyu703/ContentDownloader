@@ -14,9 +14,14 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val STATE_EVENT = "onStateChange"
+
+/** yt-dlp reports progress far more often than anyone can read it. */
+private const val EVENT_INTERVAL_MS = 250L
 
 private const val FOLDER_GRANT_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
@@ -54,8 +59,9 @@ class YtdlpModule : Module() {
             DownloadQueue.snapshot()
         }
 
-        AsyncFunction("enqueue") { url: String, format: String, quality: String, groupId: String?, groupTitle: String? ->
-            DownloadQueue.enqueue(context, url, format, quality, groupId, groupTitle)
+        AsyncFunction("enqueue") { url: String, format: String, quality: String, groupId: String?, groupTitle: String?,
+            title: String?, thumbnail: String? ->
+            DownloadQueue.enqueue(context, url, format, quality, groupId, groupTitle, title, thumbnail)
         }
 
         AsyncFunction("getPlaylistInfo") Coroutine { url: String, start: Int ->
@@ -70,20 +76,17 @@ class YtdlpModule : Module() {
             DownloadQueue.removeIfFinished(id)
         }
 
-        AsyncFunction("clearFinished") {
-            DownloadQueue.clearFinished()
-        }
-
         AsyncFunction("getDebugLogFile") {
             DebugLog.writeToFile(context)
         }
 
-        AsyncFunction("saveToDownloads") { filePath: String, filename: String, mimeType: String ->
-            MediaStoreSaver.saveToDownloads(context, filePath, filename, mimeType)
+        // Copying and downloading take a while, and all plain AsyncFunctions share one thread: "cancel" would wait.
+        AsyncFunction("saveToDownloads") Coroutine { filePath: String, filename: String, mimeType: String ->
+            withContext(Dispatchers.IO) { MediaStoreSaver.saveToDownloads(context, filePath, filename, mimeType) }
         }
 
-        AsyncFunction("saveThumbnail") { imageUrl: String, baseName: String ->
-            ThumbnailSaver.save(context, imageUrl, baseName)
+        AsyncFunction("saveThumbnail") Coroutine { imageUrl: String, baseName: String ->
+            withContext(Dispatchers.IO) { ThumbnailSaver.save(context, imageUrl, baseName) }
         }
 
         AsyncFunction("getAutoSave") {
@@ -165,6 +168,8 @@ class YtdlpModule : Module() {
             observerJob = CoroutineScope(Dispatchers.Main.immediate).launch {
                 DownloadQueue.revision.collect {
                     sendEvent(STATE_EVENT, DownloadQueue.snapshot())
+                    // The flow keeps only its newest value, so the last change is never lost.
+                    delay(EVENT_INTERVAL_MS)
                 }
             }
         }

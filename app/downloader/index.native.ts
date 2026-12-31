@@ -40,6 +40,20 @@ function toJobState(job: NativeJob): JobState {
   };
 }
 
+// Every report holds all downloads; only those that changed may become new objects, or each card renders again.
+let knownStates = new Map<string, { json: string; state: JobState }>();
+
+function toJobStates(jobs: NativeJob[]): JobState[] {
+  const nextStates: typeof knownStates = new Map();
+  for (const job of jobs) {
+    const json = JSON.stringify(job);
+    const known = knownStates.get(job.id);
+    nextStates.set(job.id, known?.json === json ? known : { json, state: toJobState(job) });
+  }
+  knownStates = nextStates;
+  return Array.from(nextStates.values(), ({ state }) => state);
+}
+
 function toSetupState(state: NativeState["setup"]): SetupState {
   return {
     phase: state.phase,
@@ -74,13 +88,13 @@ export const downloader: Downloader = {
     let cancelled = false;
     function pushCurrentState() {
       Ytdlp.getState().then((state) => {
-        if (!cancelled) listener(state.jobs.map(toJobState), toSetupState(state.setup));
+        if (!cancelled) listener(toJobStates(state.jobs), toSetupState(state.setup));
       });
     }
     pushCurrentState();
 
     const subscription = Ytdlp.addListener("onStateChange", (state) => {
-      listener(state.jobs.map(toJobState), toSetupState(state.setup));
+      listener(toJobStates(state.jobs), toSetupState(state.setup));
     });
 
     // Foreground-service updates land natively even while JS is suspended; re-sync on resume so
@@ -104,7 +118,9 @@ export const downloader: Downloader = {
       request.format,
       request.quality,
       request.groupId ?? null,
-      request.groupTitle ?? null
+      request.groupTitle ?? null,
+      request.title ?? null,
+      request.thumbnail ?? null
     );
   },
 

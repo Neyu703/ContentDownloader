@@ -47,7 +47,7 @@ private val MIME_TYPES = mapOf(
     "mp4" to "video/mp4"
 )
 
-/** Total download attempts per job (including the first try) before a transient failure gives up. Mirrors MAX_ATTEMPTS in server/src/platforms/BasePlatform.ts. */
+/** Total download attempts per job (including the first try) before a transient failure gives up. Mirrors MAX_ATTEMPTS in server/platforms/BasePlatform.ts. */
 private const val MAX_ATTEMPTS = 3
 private const val RETRY_DELAY_MS = 2000L
 
@@ -189,11 +189,16 @@ object DownloadQueue {
         format: String,
         quality: String,
         groupId: String? = null,
-        groupTitle: String? = null
+        groupTitle: String? = null,
+        title: String? = null,
+        thumbnail: String? = null
     ): String {
         val appContext = context.applicationContext
         restore(appContext)
         val job = DownloadJob(UUID.randomUUID().toString(), normalizeUrl(url), format, quality, groupId, groupTitle)
+        // Known from a playlist or a preview; replaced by what the download finds itself.
+        job.title = title
+        job.thumbnail = thumbnail
         synchronized(lock) { jobs.add(job) }
         persist()
         touch()
@@ -261,17 +266,6 @@ object DownloadQueue {
         }
     }
 
-    fun clearFinished() {
-        val removed = synchronized(lock) {
-            val finished = jobs.filter { it.phase.isFinished }
-            jobs.removeAll(finished)
-            finished
-        }
-        removed.forEach { job -> job.filePath?.let { runCatching { File(it).delete() } } }
-        persist()
-        touch()
-    }
-
     internal suspend fun runJob(context: Context, job: DownloadJob) {
         if (job.phase == JobPhase.CANCELLED) return
         var platform: Platform? = null
@@ -299,8 +293,7 @@ object DownloadQueue {
 
             downloadWithRetry(platform, job, outputDir, ext, cookiesPath)
             if (job.phase == JobPhase.CANCELLED) {
-                // cancel() already removed this job from the list; the finished file it just
-                // produced would otherwise never be cleaned up by clearFinished().
+                // cancel() already removed this job from the list, so nothing else would delete the finished file.
                 job.filePath?.let { runCatching { File(it).delete() } }
                 return
             }
@@ -326,8 +319,16 @@ object DownloadQueue {
         } finally {
             if (job.finishedAt == null) job.finishedAt = System.currentTimeMillis()
             synchronized(lock) { coroutines.remove(job.id) }
+            deletePartialFiles(context, job)
             touch()
         }
+    }
+
+    /** yt-dlp names everything it writes after the job; what still has that name is left over, unless it is the result. */
+    private fun deletePartialFiles(context: Context, job: DownloadJob) {
+        File(context.cacheDir, OUTPUT_DIR_NAME).listFiles()
+            ?.filter { it.name.startsWith("${job.id}.") && it.absolutePath != job.filePath }
+            ?.forEach { it.delete() }
     }
 
     /** Saves the finished file like a tap on its save button would, if the user wants that for every download. */
@@ -389,7 +390,7 @@ object DownloadQueue {
     /**
      * Runs [downloadAndFinalize], retrying up to MAX_ATTEMPTS times on a transient failure (e.g.
      * HTTP 403 / PO-token issues) with a fixed delay in between. Mirrors download()'s retry loop in
-     * server/src/platforms/BasePlatform.ts. Cancellation always propagates immediately, never retried.
+     * server/platforms/BasePlatform.ts. Cancellation always propagates immediately, never retried.
      */
     private suspend fun downloadWithRetry(platform: Platform, job: DownloadJob, outputDir: File, ext: String, cookiesPath: String?) {
         var attempt = 1

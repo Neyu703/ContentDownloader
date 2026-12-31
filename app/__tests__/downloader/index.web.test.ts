@@ -373,6 +373,29 @@ describe("pollJob (driven via enqueue + fake timers)", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it("asks only for the oldest downloads of a long list, and for the next ones once those have ended", async () => {
+    const downloader = freshDownloader();
+    const ended = new Set<string>();
+    let count = 0;
+    jest.mocked(fetch).mockImplementation(async (input) => {
+      const path = String(input);
+      if (path.endsWith("/api/ping")) return jsonResponse({ service: "content-downloader-server" });
+      if (path.endsWith("/api/convert")) return jsonResponse({ jobId: `job-${++count}` });
+      return jsonResponse(ended.has(path.split("/").pop()!) ? { stage: "error" } : { stage: "downloading", progress: 1 });
+    });
+    for (let index = 0; index < 6; index++) await downloader.enqueue({ url: "u", format: "audio", quality: "320" });
+    const polled = async () => {
+      jest.mocked(fetch).mockClear();
+      await jest.advanceTimersByTimeAsync(600);
+      return jest.mocked(fetch).mock.calls.map(([input]) => String(input).split("/").pop());
+    };
+
+    expect(await polled()).toEqual(["job-1", "job-2", "job-3", "job-4"]);
+    ended.add("job-1").add("job-2");
+    await polled();
+    expect(await polled()).toEqual(["job-3", "job-4", "job-5", "job-6"]);
+  });
+
   it("schedules no further poll once the job was cancelled while one was in flight", async () => {
     const downloader = freshDownloader();
     await enqueueAndGetId(downloader);

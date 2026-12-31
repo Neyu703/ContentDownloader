@@ -53,6 +53,7 @@ import {
   sanitizeFilename,
   toFileUri,
 } from "../lib/format";
+import { errorText } from "../lib/errorText";
 import { displayTitle } from "../lib/title";
 import { Reveal } from "../motion/Reveal";
 import type { RootTabParamList } from "../navigation/types";
@@ -393,27 +394,19 @@ export function HomeScreen() {
   async function handleShare(job: JobState, filenameOverride?: string) {
     if (!job.result) return;
     setSharingId(job.id);
+    setSubmitError(null);
     try {
+      const name = sanitizeFilename(filenameOverride ?? displayTitle(job.title) ?? "download");
       if (Platform.OS === "web") {
-        setSubmitError(null);
-        try {
-          // Navigating to a file the server no longer has would replace the whole app with its error.
-          if (downloader.checkResult && !(await downloader.checkResult(job))) return;
-          const name = sanitizeFilename(filenameOverride ?? displayTitle(job.title) ?? "download");
-          const [downloadUrl] = job.result.split("?");
-          window.location.href = `${downloadUrl}?name=${encodeURIComponent(name)}`;
-        } catch (err) {
-          setSubmitError((err as Error).message);
-        }
-        return;
+        // Navigating to a file the server no longer has would replace the whole app with its error.
+        if (downloader.checkResult && !(await downloader.checkResult(job))) return;
+        const [downloadUrl] = job.result.split("?");
+        window.location.href = `${downloadUrl}?name=${encodeURIComponent(name)}`;
+      } else if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(toFileUri(job.result), { mimeType: mimeTypeForExt(job.ext), dialogTitle: name });
       }
-      const fileUri = toFileUri(job.result);
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(fileUri, {
-          mimeType: mimeTypeForExt(job.ext),
-          dialogTitle: sanitizeFilename(filenameOverride ?? displayTitle(job.title) ?? "download"),
-        });
-      }
+    } catch (err) {
+      setSubmitError(errorText(err));
     } finally {
       setSharingId(null);
     }

@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Alert } from "react-native";
 import { useTranslation } from "react-i18next";
+import { errorText } from "../lib/errorText";
 
 /** Drives a finished job's save button: save state plus the "already saved — overwrite?" guard. */
 export function useJobSave(onSave: ((filenameOverride?: string) => Promise<void>) | undefined, customName: string | null, isAlreadySaved: boolean) {
   const { t: translate } = useTranslation();
   const [ownState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [saveError, setSaveError] = useState("");
   // Saved without a tap, which can also happen after the card appeared.
   const saveState = ownState === "idle" && isAlreadySaved ? "saved" : ownState;
 
@@ -16,7 +18,8 @@ export function useJobSave(onSave: ((filenameOverride?: string) => Promise<void>
     try {
       await onSave!(customName ?? undefined);
       setSaveState("saved");
-    } catch {
+    } catch (err) {
+      setSaveError(errorText(err));
       setSaveState("error");
     }
   }
@@ -39,5 +42,5 @@ export function useJobSave(onSave: ((filenameOverride?: string) => Promise<void>
     doSave();
   }
 
-  return { saveState, handleSavePress };
+  return { saveState, saveError, handleSavePress };
 }

@@ -158,6 +158,26 @@ describe("subscribe", () => {
     );
   });
 
+  it("hands out the same object again for a download that did not change", async () => {
+    const downloader = freshDownloader();
+    const listener = jest.fn();
+    downloader.subscribe(listener);
+    await flushPromises();
+    const handler = mockYtdlp.addListener.mock.calls[0][1] as (state: NativeState) => void;
+    const report = (progress: number) => {
+      const setup = { phase: "ready" as const, message: "", messageParams: null, ytdlpVersion: null };
+      handler({ setup, jobs: [nativeJob({ id: "waiting" }), nativeJob({ id: "running", progress })] });
+      return listener.mock.lastCall![0] as JobState[];
+    };
+
+    const [waiting, running] = report(1);
+    const [waitingAgain, runningAgain] = report(2);
+
+    expect(waitingAgain).toBe(waiting);
+    expect(runningAgain).not.toBe(running);
+    expect(runningAgain.progress).toBe(2);
+  });
+
   it("re-syncs state when the app becomes active, but not on other AppState changes", async () => {
     const downloader = freshDownloader();
     const listener = jest.fn();
@@ -211,16 +231,16 @@ describe("subscribe", () => {
 });
 
 describe("enqueue", () => {
-  it("initializes then forwards the request, defaulting missing group fields to null", async () => {
+  it("initializes then forwards the request, defaulting missing fields to null", async () => {
     const downloader = freshDownloader();
     const id = await downloader.enqueue({ url: "u", format: "video", quality: "1080" });
 
     expect(mockYtdlp.initialize).toHaveBeenCalledTimes(1);
-    expect(mockYtdlp.enqueue).toHaveBeenCalledWith("u", "video", "1080", null, null);
+    expect(mockYtdlp.enqueue).toHaveBeenCalledWith("u", "video", "1080", null, null, null, null);
     expect(id).toBe("native-job-id");
   });
 
-  it("forwards groupId/groupTitle when provided", async () => {
+  it("forwards the playlist and what is already known of the video", async () => {
     const downloader = freshDownloader();
     await downloader.enqueue({
       url: "u",
@@ -228,9 +248,11 @@ describe("enqueue", () => {
       quality: "320",
       groupId: "g1",
       groupTitle: "Playlist",
+      title: "Song",
+      thumbnail: "https://i/t.jpg",
     });
 
-    expect(mockYtdlp.enqueue).toHaveBeenCalledWith("u", "audio", "320", "g1", "Playlist");
+    expect(mockYtdlp.enqueue).toHaveBeenCalledWith("u", "audio", "320", "g1", "Playlist", "Song", "https://i/t.jpg");
   });
 });
 
