@@ -30,6 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
+import java.util.concurrent.CountDownLatch
 
 @RunWith(RobolectricTestRunner::class)
 class DownloadQueueTest {
@@ -321,6 +322,9 @@ class DownloadQueueTest {
 
     @Test
     fun `enqueue synchronously records a queued job with the given fields`() {
+        // The download itself starts on another thread and would otherwise often be further already.
+        val mayStart = CountDownLatch(1)
+        every { engine.init(any()) } answers { mayStart.await() }
         val id = DownloadQueue.enqueue(context, "https://youtu.be/x", "audio", "320", "g1", "My Playlist")
 
         val job = (DownloadQueue.snapshot()["jobs"] as List<*>).single() as Map<*, *>
@@ -331,6 +335,7 @@ class DownloadQueueTest {
         assertEquals("g1", job["groupId"])
         assertEquals("My Playlist", job["groupTitle"])
         assertEquals("queued", job["phase"])
+        mayStart.countDown()
         awaitEnqueuedJob(id)
     }
 
