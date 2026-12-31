@@ -49,6 +49,10 @@ export interface JobState {
   ext: MediaExt | null;
   errorKey?: string;
   errorParams?: Record<string, string | number>;
+  /** The source could not go on where the download had stopped, so it loads everything again. */
+  hasStartedOver?: boolean;
+  /** Web only: the place in the list, native reports its jobs in order. */
+  position?: number;
   /** Set once the file was saved without a tap: the folder's name, or null for the default place. */
   savedTo?: { folder: string | null };
   /** Why saving it without a tap failed; the file itself is still there. */
@@ -116,6 +120,12 @@ export interface Downloader {
   subscribe(listener: (jobs: JobState[], setup: SetupState) => void): () => void;
   enqueue(request: DownloadRequest): Promise<string>;
   cancel(id: string): void;
+  /** Stops a download but keeps what it has loaded. No-op while it is being converted. Rejects if the server can't do it. */
+  pause(id: string): Promise<void>;
+  /** Lines a paused download up again. */
+  resume(id: string): Promise<void>;
+  /** Makes a waiting download the next one to start. */
+  moveToFront(id: string): Promise<void>;
   /** Dismisses a single finished (done/error/cancelled) job, e.g. right before retrying it. No-op for an active job. */
   removeJob(id: string): void;
   /**

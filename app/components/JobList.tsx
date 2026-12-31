@@ -5,7 +5,7 @@ import { downloader } from "../downloader";
 import type { JobState } from "../downloader/types";
 import type { JobListState } from "../hooks/useJobList";
 import { useNow } from "../hooks/useNow";
-import { isFinishedPhase } from "../lib/format";
+import { isActivePhase, isFinishedPhase } from "../lib/format";
 import { displayTitle } from "../lib/title";
 import { Reveal } from "../motion/Reveal";
 import { useStyles } from "../styles/useStyles";
@@ -35,18 +35,22 @@ export function JobList({
   list,
   sharingId,
   actions,
+  onRetryAll,
 }: {
   list: JobListState;
   sharingId: string | null;
   /** Has to stay the same object between renders. */
   actions: JobRowActions;
+  onRetryAll: (failedJobs: JobState[]) => void;
 }) {
   const styles = useStyles();
   const { t: translate } = useTranslation();
   const visibleJobs = list.jobs.filter((job) => !list.dismissedIds.has(job.id));
-  const dismissedCount = list.jobs.length - visibleJobs.length;
   const hasFinishedJob = visibleJobs.some((job) => isFinishedPhase(job.phase));
-  const now = useNow(visibleJobs.some((job) => !isFinishedPhase(job.phase)));
+  const unfinishedCount = visibleJobs.filter((job) => !isFinishedPhase(job.phase)).length;
+  const failedJobs = visibleJobs.filter((job) => job.phase === "error");
+  const nextInLineId = visibleJobs.find((job) => job.phase === "queued")?.id;
+  const now = useNow(visibleJobs.some((job) => isActivePhase(job.phase)));
   const groupStats = computeGroupStats(visibleJobs);
 
   const renderedJobs: ReactNode[] = [];
@@ -73,6 +77,7 @@ export function JobList({
         job={job}
         now={now}
         isFirst={job.id === visibleJobs[0]?.id}
+        canMoveToFront={job.phase === "queued" && job.id !== nextInLineId}
         isDismissed={isDismissed}
         startsOpen={list.wasThereAtStart(job.id)}
         isSharing={sharingId === job.id}
@@ -90,13 +95,26 @@ export function JobList({
         </Text>
         {hasFinishedJob && <Button kind="plain" label={translate("home.clearFinished")} onPress={list.clearFinished} />}
       </View>
+      <Reveal isOpen={unfinishedCount > 1 || failedJobs.length > 1} startsOpen>
+        <View style={styles.downloadsActions}>
+          {unfinishedCount > 1 && <Button kind="plain" icon="close" label={translate("home.cancelAll")} onPress={list.cancelAll} />}
+          {failedJobs.length > 1 && (
+            <Button kind="plain" icon="refresh" label={translate("home.retryFailed")} onPress={() => onRetryAll(failedJobs)} />
+          )}
+        </View>
+      </Reveal>
       <View testID="job-list">{renderedJobs}</View>
       <Reveal isOpen={visibleJobs.length === 0} startsOpen>
         <EmptyState icon="cloud-download-outline" title={translate("home.empty")} hint={translate("home.emptyHint")} />
       </Reveal>
-      <Reveal isOpen={dismissedCount > 0}>
+      <Reveal isOpen={list.cancelledCount > 0}>
         <View style={styles.downloadsFooter}>
-          <UndoBar count={dismissedCount} onUndo={list.undoClear} />
+          <UndoBar text={translate("home.cancelledAll", { count: list.cancelledCount })} onUndo={list.undoCancelAll} />
+        </View>
+      </Reveal>
+      <Reveal isOpen={list.clearedCount > 0}>
+        <View style={styles.downloadsFooter}>
+          <UndoBar text={translate("history.removed", { count: list.clearedCount })} onUndo={list.undoClear} />
         </View>
       </Reveal>
     </View>

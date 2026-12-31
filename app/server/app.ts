@@ -5,10 +5,11 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { hasValidKey } from "./auth.js";
 import { deleteCookies, getCookiesStatus, saveCookies } from "./cookies.js";
 import { deleteDownloadFiles } from "./downloadFiles.js";
-import { withDownloadSlot } from "./downloadSlots.js";
+import { cancelDownload, DownloadPausedError, enqueueDownload, moveDownloadToFront, pauseDownload, resumeDownload } from "./downloadQueue.js";
 import { AUDIO_QUALITIES, DOWNLOADS_DIR, VIDEO_QUALITIES } from "./environment.js";
-import { createJob, finishJob, getJob, removeJob, updateJob } from "./jobStore.js";
+import { createJob, finishJob, getJob, markPaused, markResumed, removeJob, updateJob } from "./jobStore.js";
 import { detectPlatform } from "./platforms/registry.js";
+import type { ProgressUpdate } from "./progress.js";
 import { isHttpOrHttps } from "./utils.js";
 import { getWifiStatus, isWifiAccessAvailable, setWifiAccess } from "./wifi/access.js";
 import { isPaired, pairDevice, removeDevice } from "./wifi/devices.js";
@@ -284,22 +285,20 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
     }
 
     const jobId = randomUUID();
-    const signal = createJob(jobId);
+    createJob(jobId);
     sendJson(res, 200, { jobId });
 
-    withDownloadSlot(() => {
-      // Cancelled while it was still waiting for a slot: don't start yt-dlp at all.
-      signal.throwIfAborted();
-      return platform.download(
-        format as MediaFormat,
-        quality,
-        (update) => {
-          updateJob(jobId, update);
-        },
-        signal
-      );
-    })
-      .then((result) => {
+    enqueueDownload(jobId, async (signal) => {
+      // A resumed download goes through the lookup and the first messages again, but it has not lost anything.
+      let lastProgress = getJob(jobId)?.progress ?? null;
+      const onProgress = (update: ProgressUpdate) => {
+        // Stopped, but still coming to an end.
+        if (signal.aborted) return;
+        if (update.messageKey === "job.downloading") lastProgress = update.progress;
+        updateJob(jobId, update.stage === "converting" ? update : { ...update, progress: update.progress || lastProgress || update.progress });
+      };
+      try {
+        const result = await platform.download(format as MediaFormat, quality, onProgress, signal, jobId);
         finishJob(jobId, {
           stage: "done",
           messageKey: "job.done",
@@ -308,8 +307,12 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
           title: result.title,
           ext: result.ext,
         });
-      })
-      .catch((err) => {
+      } catch (err) {
+        if (err instanceof DownloadPausedError) {
+          // Cancelled while it was coming to a stop, when its files could not be deleted yet.
+          if (!getJob(jobId)) deleteDownloadFiles(jobId);
+          throw err;
+        }
         const { key, params } = platform.describeError(err);
         finishJob(jobId, {
           stage: "error",
@@ -318,7 +321,8 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
           errorKey: key,
           errorParams: params,
         });
-      });
+      }
+    });
   });
 }
 
@@ -361,8 +365,27 @@ async function handleDeleteJob(res: ServerResponse, jobId: string): Promise<void
     sendJson(res, 404, { errorKey: "errors.jobNotFound" });
     return;
   }
-  if (job.resultId) deleteDownloadFiles(job.resultId);
+  cancelDownload(jobId);
+  // Its files are named after it.
+  deleteDownloadFiles(jobId);
   sendJson(res, 200, { ok: true });
+}
+
+/** What can be done to a job; whatever does not fit its state leaves it as it is. */
+const JOB_ACTIONS: Record<string, (jobId: string) => void> = {
+  pause: (jobId) => {
+    if (markPaused(jobId)) pauseDownload(jobId);
+  },
+  resume: (jobId) => {
+    if (markResumed(jobId)) resumeDownload(jobId);
+  },
+  front: moveDownloadToFront,
+};
+
+/** Answers with the job as it is afterwards. */
+async function handleJobAction(res: ServerResponse, jobId: string, action: string): Promise<void> {
+  JOB_ACTIONS[action](jobId);
+  await handleGetJob(res, jobId);
 }
 
 /**
@@ -510,6 +533,9 @@ const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: Ser
 
     const deleteJobMatch = method === "DELETE" ? pathname.match(/^\/api\/job\/([^/]+)$/) : null;
     if (deleteJobMatch) return await handleDeleteJob(res, decodeURIComponent(deleteJobMatch[1]));
+
+    const actionMatch = method === "POST" ? pathname.match(/^\/api\/job\/([^/]+)\/(pause|resume|front)$/) : null;
+    if (actionMatch) return await handleJobAction(res, decodeURIComponent(actionMatch[1]), actionMatch[2]);
 
     const deviceMatch = method === "DELETE" ? pathname.match(/^\/api\/wifi\/devices\/([^/]+)$/) : null;
     if (deviceMatch) return await handleDeleteDevice(res, decodeURIComponent(deviceMatch[1]));

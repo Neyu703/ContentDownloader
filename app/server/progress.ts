@@ -1,7 +1,8 @@
 import type { MediaFormat } from "./platforms/Platform.js";
 
 export interface ProgressUpdate {
-  stage: "fetching_info" | "downloading" | "converting";
+  /** "waiting" while the site can't be reached. */
+  stage: "fetching_info" | "waiting" | "downloading" | "converting";
   messageKey: string;
   messageParams?: Record<string, string | number>;
   progress: number | null;
@@ -9,6 +10,8 @@ export interface ProgressUpdate {
   totalMB?: number;
   speedMBs?: number;
   eta?: string;
+  /** The source could not go on where the download had stopped. */
+  hasStartedOver?: boolean;
 }
 
 // Matches yt-dlp's --newline progress output, e.g. "[download]  42.3% of ~10.00MiB at 1.20MiB/s ETA 00:07".

@@ -75,8 +75,17 @@ export function HomeScreen() {
     form.inputRef.current?.focus();
   });
 
+  /** A server that is gone or too old is the only thing that can go wrong here. */
+  function changeJob(change: Promise<void>) {
+    setError(null);
+    change.catch((err: Error) => setError(err.message));
+  }
+
   const jobActions = useStableActions<JobRowActions>({
     onCancel: (job) => downloader.cancel(job.id),
+    onPause: (job) => changeJob(downloader.pause(job.id)),
+    onResume: (job) => changeJob(downloader.resume(job.id)),
+    onMoveToFront: (job) => changeJob(downloader.moveToFront(job.id)),
     onRetry: form.retry,
     onShare: shareJob,
     // Only offered where the downloader can save, see `canSave`.
@@ -84,7 +93,7 @@ export function HomeScreen() {
   });
 
   const formSection = <DownloadForm form={form} error={error} />;
-  const jobsSection = <JobList list={list} sharingId={sharingId} actions={jobActions} />;
+  const jobsSection = <JobList list={list} sharingId={sharingId} actions={jobActions} onRetryAll={form.retryAll} />;
   const hasSetupFailed = list.setup.phase === "failed";
   const setupMessage = isSetupMessagePhase(list.setup.phase) && (
     <View>

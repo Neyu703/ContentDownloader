@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Image, Pressable, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { type JobState } from "../downloader/types";
+import type { JobPhase, JobState } from "../downloader/types";
 import { SIZE_SCALE_FACTORS } from "../display/displayPreferences";
 import { useDisplayPreferences } from "../display/DisplayPreferencesContext";
 import { useJobSave } from "../hooks/useJobSave";
@@ -12,6 +12,7 @@ import {
   formatMB,
   formatSecondsShort,
   hasPositiveDuration,
+  isActivePhase,
   isFinishedPhase,
 } from "../lib/format";
 import { displayTitle } from "../lib/title";
@@ -23,7 +24,7 @@ import { withFeedback } from "../styles/interactive";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
 import { Button, IconButton } from "./Button";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { JobError } from "./JobError";
 import { MediaActionsSheet } from "./MediaActionsSheet";
 import { Notice } from "./Notice";
@@ -32,11 +33,17 @@ import { ThumbnailSaveButton } from "./ThumbnailSaveButton";
 
 // No fresh line from yt-dlp for this long: the job is still alive, YouTube is just slow to answer.
 const STALL_HINT_MS = 20_000;
+// These have nothing to report, however long they take.
+const SILENT_PHASES: readonly JobPhase[] = ["queued", "waiting"];
+const PAUSABLE_PHASES: readonly JobPhase[] = ["fetching_info", "waiting", "downloading"];
 
 export function JobCard({
   job,
   now,
   onCancel,
+  onPause,
+  onResume,
+  onMoveToFront,
   onRetry,
   onShare,
   isSharing,
@@ -45,6 +52,10 @@ export function JobCard({
   job: JobState;
   now: number;
   onCancel: () => void;
+  onPause: () => void;
+  onResume: () => void;
+  /** Only set for a download that waits behind another one. */
+  onMoveToFront?: () => void;
   onRetry: () => void;
   /** `filenameOverride` is set once the user edits the title field below, before it's finished (see `customName`). */
   onShare: (filenameOverride?: string) => void;
@@ -70,7 +81,7 @@ export function JobCard({
   // Only a download that finishes while it is on screen celebrates; the first state is just shown.
   const startPhase = useRef(job.phase).current;
   const isFinished = isFinishedPhase(job.phase);
-  const isStalled = !isFinished && now - job.updatedAt > STALL_HINT_MS;
+  const isStalled = isActivePhase(job.phase) && !SILENT_PHASES.includes(job.phase) && now - job.updatedAt > STALL_HINT_MS;
   const estimatedFinalMB =
     job.format === "audio" && Number.isFinite(Number(job.quality)) && hasPositiveDuration(job.duration)
       ? estimateAudioSizeMB(job.duration, parseInt(job.quality, 10))
@@ -136,6 +147,15 @@ export function JobCard({
   const actionLabel = (action: string): string =>
     translate("jobCard.actionAccessibilityLabel", { action, title: displayTitle(job.title) ?? job.url });
   const phaseLabel = translate(`phase.${job.phase}`);
+  const isPaused = job.phase === "paused";
+  // The one thing to do with it besides cancelling; nothing while it is being converted.
+  const progressAction: { icon: IconName; label: string; onPress: () => void } | null = isPaused
+    ? { icon: "play", label: translate("jobCard.resume"), onPress: onResume }
+    : PAUSABLE_PHASES.includes(job.phase)
+      ? { icon: "pause", label: translate("jobCard.pause"), onPress: onPause }
+      : onMoveToFront
+        ? { icon: "arrow-up", label: translate("jobCard.moveToFront"), onPress: onMoveToFront }
+        : null;
   // Says where the file went when it was saved without a tap. A browser does not tell the folder.
   const savedLabel = job.savedTo
     ? onSave
@@ -212,11 +232,22 @@ export function JobCard({
             ) : (
               <View style={styles.statusRow}>{statusLine}</View>
             )}
-            <ProgressBar percent={job.progress} label={phaseLabel} />
-            {/* Always there, so that the first figures do not push anything down. */}
-            <Text style={styles.statusFigures} numberOfLines={1}>
-              {coreLineText ?? " "}
-            </Text>
+            <View style={styles.jobProgressRow}>
+              <View style={styles.jobProgressBar}>
+                {/* Nothing moves for a paused one, not even without a percentage. */}
+                <ProgressBar percent={job.progress ?? (isPaused ? 0 : null)} label={phaseLabel} />
+                {/* Always there, so that the first figures do not push anything down. */}
+                <Text style={styles.statusFigures} numberOfLines={1}>
+                  {(!isPaused && coreLineText) || " "}
+                </Text>
+              </View>
+              {progressAction && (
+                <View style={styles.jobProgressAction}>
+                  <IconButton icon={progressAction.icon} label={actionLabel(progressAction.label)} onPress={progressAction.onPress} />
+                </View>
+              )}
+            </View>
+            {job.hasStartedOver && <Text style={styles.statusFigures}>{translate("jobCard.startedOver")}</Text>}
             <Reveal isOpen={hasDebugInfo && isDetailsExpanded}>
               <View testID="job-debug-box" style={styles.debugBox}>
                 {debugLines

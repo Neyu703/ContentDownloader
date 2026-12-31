@@ -4,9 +4,20 @@ export function errorMessage(err: unknown, fallback?: string): string {
   return err instanceof Error ? err.message : (fallback ?? String(err));
 }
 
-/** Resolves after `ms` milliseconds — used to space out retries. */
-export function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+/** Resolves after `ms` milliseconds — used to space out retries. Aborting `signal` rejects with its reason. */
+export function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal!.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 /** Spawns `command` with `args`, resolving with stdout on exit code 0, rejecting with an Error

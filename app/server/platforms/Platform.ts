@@ -52,12 +52,16 @@ export interface Platform {
   /** Like fetchInfo(), but shares and remembers the result per URL for a while. */
   lookUpInfo(): Promise<VideoInfo>;
   buildFormatArgs(format: MediaFormat, quality: string): string[];
-  /** Aborting `signal` stops the download and removes its files. */
+  /**
+   * Aborting `signal` stops the download and removes its files, except with a DownloadPausedError: then they
+   * stay, and a call with the same `id` goes on from there.
+   */
   download(
     format: MediaFormat,
     quality: string,
     onProgress: (update: ProgressUpdate) => void,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    id?: string
   ): Promise<ConvertResult>;
   /** Whether a failed download attempt is worth retrying, or is a known-permanent failure. */
   isRetryableError(err: unknown): boolean;

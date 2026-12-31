@@ -368,6 +368,84 @@ describe("download queue and DELETE /api/job/:jobId", () => {
     return res.body.jobId;
   }
 
+  /** Downloads are named after their job. */
+  function writeFileOf(jobId: string, ext: string): string {
+    fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
+    const filePath = path.join(DOWNLOADS_DIR, `${jobId}.${ext}`);
+    fs.writeFileSync(filePath, "audio");
+    return filePath;
+  }
+
+  const act = (jobId: string, action: string) => request(app).post(`/api/job/${jobId}/${action}`);
+
+  it("pauses a download, keeps its file and progress and goes on with the same name", async () => {
+    const jobId = await convert();
+    const filePath = writeFileOf(jobId, "mp3.part");
+    running[0].onProgress({ stage: "downloading", messageKey: "job.downloading", progress: 42, speedMBs: 1, eta: "00:10" });
+
+    const paused = await act(jobId, "pause");
+    expect(paused.body).toEqual({ stage: "paused", messageKey: "job.paused", progress: 42 });
+    running[0].onProgress({ stage: "downloading", messageKey: "job.downloading", progress: 43 });
+    running[0].reject(running[0].signal.reason);
+    await flush();
+    expect((await request(app).get(`/api/job/${jobId}`)).body.stage).toBe("paused");
+    expect(fs.existsSync(filePath)).toBe(true);
+
+    expect((await act(jobId, "resume")).body).toEqual(expect.objectContaining({ stage: "starting", progress: 42 }));
+    expect(running).toHaveLength(2);
+    expect(platform.download.mock.calls.map((call) => call[4])).toEqual([jobId, jobId]);
+
+    const progressAfter = async (update: object) => {
+      running[1].onProgress(update);
+      return (await request(app).get(`/api/job/${jobId}`)).body.progress;
+    };
+    expect(await progressAfter({ stage: "fetching_info", messageKey: "job.fetchingInfo", progress: null })).toBe(42);
+    expect(await progressAfter({ stage: "downloading", messageKey: "job.downloadingTitled", progress: 0 })).toBe(42);
+    expect(await progressAfter({ stage: "downloading", messageKey: "job.downloading", progress: 0 })).toBe(0);
+    expect(await progressAfter({ stage: "converting", messageKey: "job.convertingAudio", progress: null })).toBeNull();
+    await request(app).delete(`/api/job/${jobId}`);
+    expect(fs.existsSync(filePath)).toBe(false);
+  });
+
+  it("deletes what is left of a download that was cancelled while it stopped for a pause", async () => {
+    const jobId = await convert();
+    await act(jobId, "pause");
+    await request(app).delete(`/api/job/${jobId}`);
+    const filePath = writeFileOf(jobId, "mp3.part");
+
+    running[0].reject(running[0].signal.reason);
+    await flush();
+
+    expect(fs.existsSync(filePath)).toBe(false);
+  });
+
+  it("leaves a download alone that can not be paused or resumed", async () => {
+    const jobId = await convert();
+    expect((await act(jobId, "resume")).body.stage).toBe("starting");
+    running[0].onProgress({ stage: "converting", messageKey: "job.convertingAudio", progress: null });
+    expect((await act(jobId, "pause")).body.stage).toBe("converting");
+    expect(running[0].signal.aborted).toBe(false);
+  });
+
+  it("starts a download next that was moved to the front", async () => {
+    await convert();
+    await convert();
+    await convert();
+    const last = await convert();
+    expect((await act(last, "front")).status).toBe(200);
+
+    running[0].resolve({ id: "x", title: "T", ext: "mp3" });
+    await flush();
+
+    expect(platform.download.mock.lastCall![4]).toBe(last);
+  });
+
+  it.each(["pause", "resume", "front"])("404s for %s of an unknown job", async (action) => {
+    const res = await act("does-not-exist", action);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ errorKey: "errors.jobNotFound" });
+  });
+
   it("runs only two downloads at once and starts the next one when a slot frees up", async () => {
     await convert();
     await convert();
@@ -415,12 +493,9 @@ describe("download queue and DELETE /api/job/:jobId", () => {
   });
 
   it("deletes the file of a finished job", async () => {
-    const resultId = "77777777-7777-7777-7777-777777777777";
-    fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
-    const filePath = path.join(DOWNLOADS_DIR, `${resultId}.mp3`);
-    fs.writeFileSync(filePath, "audio");
     const jobId = await convert();
-    running[0].resolve({ id: resultId, title: "T", ext: "mp3" });
+    const filePath = writeFileOf(jobId, "mp3");
+    running[0].resolve({ id: jobId, title: "T", ext: "mp3" });
     await flush();
 
     const res = await request(app).delete(`/api/job/${jobId}`);

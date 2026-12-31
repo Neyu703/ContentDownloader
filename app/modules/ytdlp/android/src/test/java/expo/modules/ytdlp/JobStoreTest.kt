@@ -78,6 +78,16 @@ class JobStoreTest {
     }
 
     @Test
+    fun `a paused download stays paused`() {
+        val (known, unknown) = reload(
+            job("a") { phase = JobPhase.PAUSED; progress = 40.0 },
+            job("b") { phase = JobPhase.PAUSED }
+        )
+        assertEquals(listOf(JobPhase.PAUSED, 40.0, null, false), listOf(known.phase, known.progress, known.finishedAt, known.isFromLastRun))
+        assertNull(unknown.progress)
+    }
+
+    @Test
     fun `a failed download keeps its reason`() {
         val job = reload(job("a") {
             phase = JobPhase.ERROR

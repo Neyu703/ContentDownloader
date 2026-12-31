@@ -85,6 +85,18 @@ class YtdlpModule : Module() {
             DownloadQueue.cancel(id)
         }
 
+        AsyncFunction("pause") { id: String ->
+            DownloadQueue.pause(id)
+        }
+
+        AsyncFunction("resume") { id: String ->
+            DownloadQueue.resume(context, id)
+        }
+
+        AsyncFunction("moveToFront") { id: String ->
+            DownloadQueue.moveToFront(id)
+        }
+
         AsyncFunction("removeIfFinished") { id: String ->
             DownloadQueue.removeIfFinished(id)
         }

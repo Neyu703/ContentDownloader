@@ -23,11 +23,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.URI
 import java.util.UUID
 
 private const val TAG = "YtdlpQueue"
@@ -40,6 +41,8 @@ private const val MAX_PARALLEL = 2
 
 private const val OUTPUT_DIR_NAME = "ytdlp"
 
+private val PAUSABLE_PHASES = setOf(JobPhase.QUEUED, JobPhase.FETCHING_INFO, JobPhase.DOWNLOADING, JobPhase.WAITING)
+
 /** What yt-dlp calls a video that it found nothing about, usually because it does not exist. */
 private val PLACEHOLDER_TITLE = Regex("\\w+ video #\\S+")
 
@@ -51,9 +54,18 @@ internal val MIME_TYPES = mapOf(
     "mp4" to "video/mp4"
 )
 
+/** What yt-dlp says when the source refuses to go on in the middle of a file; it then starts from the beginning. */
+private const val UNABLE_TO_RESUME = "unable to resume"
+
 /** Total download attempts per job (including the first try) before a transient failure gives up. Mirrors MAX_ATTEMPTS in server/platforms/BasePlatform.ts. */
 private const val MAX_ATTEMPTS = 3
 private const val RETRY_DELAY_MS = 2000L
+private const val CONNECTION_TIMEOUT_MS = 5000
+private const val HTTPS_PORT = 443
+
+/** Whether the site behind [url] can be reached. Asking Android itself would need a permission. */
+internal fun canReach(url: String): Boolean =
+    runCatching { Socket().use { it.connect(InetSocketAddress(URI(url).host, HTTPS_PORT), CONNECTION_TIMEOUT_MS) } }.isSuccess
 
 /**
  * Owns every download, independent of whether any UI is attached. Lives in the application process,
@@ -64,7 +76,6 @@ object DownloadQueue {
     internal var tools: ToolInstaller = AssetToolInstaller()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val slots = Semaphore(MAX_PARALLEL)
     private val setupMutex = Mutex()
     private val lock = Any()
 
@@ -77,7 +88,15 @@ object DownloadQueue {
         return state.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
     }
 
+    /** Faked by tests. */
+    internal var isOnline: (url: String) -> Boolean = ::canReach
+    internal var connectionCheckDelayMs = 5000L
+
+    /** Waiting downloads start in the order of this list. */
     private val jobs = mutableListOf<DownloadJob>()
+
+    /** Downloads that take up a slot, also while they are still coming to a stop. */
+    private val runningIds = mutableSetOf<String>()
     private val coroutines = mutableMapOf<String, kotlinx.coroutines.Job>()
 
     /** Set by [restore], which comes before anything that changes the list. */
@@ -128,8 +147,9 @@ object DownloadQueue {
             storeContext = appContext
             jobs.addAll(0, JobStore.load(appContext))
             val keptPaths = jobs.mapNotNull { it.filePath }.toSet()
+            val paused = jobs.filter { it.phase == JobPhase.PAUSED }
             File(appContext.cacheDir, OUTPUT_DIR_NAME).listFiles()
-                ?.filter { it.isFile && it.absolutePath !in keptPaths }
+                ?.filter { it.isFile && it.absolutePath !in keptPaths && paused.none { job -> job.hasStarted(it) } }
                 ?.forEach { it.delete() }
         }
         touch()
@@ -142,13 +162,15 @@ object DownloadQueue {
 
     fun hasPendingWork(): Boolean {
         val busySetup = setupPhase == SetupPhase.PREPARING || setupPhase == SetupPhase.UPDATING
-        val busyJobs = synchronized(lock) { jobs.any { !it.phase.isFinished } }
+        val busyJobs = synchronized(lock) { jobs.any { !it.phase.isFinished && it.phase != JobPhase.PAUSED } }
         return busySetup || busyJobs
     }
 
     fun activeJob(): DownloadJob? = synchronized(lock) {
-        jobs.firstOrNull { it.phase != JobPhase.QUEUED && !it.phase.isFinished }
+        jobs.firstOrNull { it.phase != JobPhase.QUEUED && it.phase != JobPhase.PAUSED && !it.phase.isFinished }
     }
+
+    fun pausedJobs(): List<DownloadJob> = synchronized(lock) { jobs.filter { it.phase == JobPhase.PAUSED } }
 
     fun queuedCount(): Int = synchronized(lock) { jobs.count { it.phase == JobPhase.QUEUED } }
 
@@ -208,12 +230,82 @@ object DownloadQueue {
         touch()
 
         DownloadService.start(appContext)
-
-        val coroutine = scope.launch {
-            slots.withPermit { runJob(appContext, job) }
-        }
-        synchronized(lock) { coroutines[job.id] = coroutine }
+        startNext(appContext)
         return job.id
+    }
+
+    /** Fills the free slots with the first waiting downloads. */
+    private fun startNext(context: Context) {
+        synchronized(lock) {
+            jobs.filter { it.phase == JobPhase.QUEUED && it.id !in runningIds }
+                .take(MAX_PARALLEL - runningIds.size)
+                .forEach { job ->
+                    runningIds.add(job.id)
+                    coroutines[job.id] = scope.launch {
+                        try {
+                            runJob(context, job)
+                        } finally {
+                            synchronized(lock) { runningIds.remove(job.id) }
+                            startNext(context)
+                        }
+                    }
+                }
+        }
+    }
+
+    /**
+     * Stops a download but keeps what it has loaded, and gives its slot to the next one. Converting is left
+     * alone: it would have to start all over.
+     */
+    fun pause(id: String) {
+        synchronized(lock) {
+            val job = jobs.firstOrNull { it.id == id } ?: return
+            if (job.phase !in PAUSABLE_PHASES) return
+            job.isPauseRequested = job.phase != JobPhase.QUEUED || id in runningIds
+            job.phase = JobPhase.PAUSED
+            job.etaSeconds = null
+        }
+        scope.launch { runCatching { engine.destroyProcessById(id) } }
+        persist()
+        touch()
+    }
+
+    /** Lines a paused download up again; yt-dlp goes on where it stopped if the source allows it. */
+    fun resume(context: Context, id: String) {
+        val appContext = context.applicationContext
+        restore(appContext)
+        synchronized(lock) {
+            val job = jobs.firstOrNull { it.id == id && it.phase == JobPhase.PAUSED } ?: return
+            job.phase = JobPhase.QUEUED
+            job.updatedAt = System.currentTimeMillis()
+        }
+        persist()
+        touch()
+        DownloadService.start(appContext)
+        startNext(appContext)
+    }
+
+    fun pauseAll() {
+        // The waiting ones first, or they would take the slots that become free.
+        val ids = synchronized(lock) { jobs.sortedByDescending { it.phase == JobPhase.QUEUED }.map { it.id } }
+        ids.forEach { pause(it) }
+    }
+
+    fun resumeAll(context: Context) {
+        restore(context.applicationContext)
+        pausedJobs().forEach { resume(context, it.id) }
+    }
+
+    /** Makes a waiting download the next one to start. */
+    fun moveToFront(id: String) {
+        synchronized(lock) {
+            val job = jobs.firstOrNull { it.id == id && it.phase == JobPhase.QUEUED } ?: return
+            val front = jobs.indexOfFirst { it.phase == JobPhase.QUEUED }
+            jobs.remove(job)
+            jobs.add(front, job)
+        }
+        persist()
+        touch()
     }
 
     /**
@@ -233,29 +325,32 @@ object DownloadQueue {
         platform.fetchPlaylistInfo(start, count, CookiesStore.path(context.applicationContext))
     }
 
-    fun cancel(id: String) {
-        val job = synchronized(lock) { jobs.firstOrNull { it.id == id } } ?: return
-        if (job.phase.isFinished) return
+    fun cancel(id: String) = cancelWhere { it.id == id }
 
+    fun cancelAll() = cancelWhere { true }
+
+    /** All of them at once, or a waiting one would start in the slot of the one before. */
+    private fun cancelWhere(isMeant: (DownloadJob) -> Boolean) {
         val now = System.currentTimeMillis()
-        job.phase = JobPhase.CANCELLED
-        job.finishedAt = now
-        job.updatedAt = now
-
-        // Kills the running yt-dlp process; a queued job is stopped by cancelling its coroutine.
-        scope.launch { runCatching { engine.destroyProcessById(id) } }
-        synchronized(lock) {
-            coroutines.remove(id)?.cancel()
-            // Removed immediately rather than left sitting in the list until "Fertige entfernen".
-            jobs.remove(job)
+        val cancelled = synchronized(lock) {
+            jobs.filter { isMeant(it) && !it.phase.isFinished }.onEach { job ->
+                job.phase = JobPhase.CANCELLED
+                job.finishedAt = now
+                job.updatedAt = now
+                // Removed immediately rather than left sitting in the list until "Fertige entfernen".
+                jobs.remove(job)
+            }
+        }
+        if (cancelled.isEmpty()) return
+        for (job in cancelled) {
+            // Kills the running yt-dlp process; one that has not started yet is stopped by cancelling its coroutine.
+            scope.launch { runCatching { engine.destroyProcessById(job.id) } }
+            synchronized(lock) { coroutines.remove(job.id) }?.cancel()
+            // Of a paused one no run is left that would clean up.
+            storeContext?.let { deletePartialFiles(it, job) }
         }
         persist()
         touch()
-    }
-
-    fun cancelAll() {
-        val ids = synchronized(lock) { jobs.filter { !it.phase.isFinished }.map { it.id } }
-        ids.forEach { cancel(it) }
     }
 
     /** Dismisses a single finished (done/error/cancelled) job, e.g. right before retrying it. No-op for an active job. */
@@ -271,22 +366,27 @@ object DownloadQueue {
     }
 
     internal suspend fun runJob(context: Context, job: DownloadJob) {
-        if (job.phase == JobPhase.CANCELLED) return
+        synchronized(lock) {
+            if (job.phase != JobPhase.QUEUED) return
+            job.isPauseRequested = false
+        }
         var platform: Platform? = null
         val startedAt = System.currentTimeMillis()
         DebugLog.add("=== DOWNLOAD job=${job.id} url=${job.url} format=${job.format} quality=${job.quality} yt-dlp=${ytdlpVersion ?: "unknown"} ===")
         try {
             platform = detectPlatform(job.url) ?: throw IllegalArgumentException("errors.invalidUrl")
             prepare(context)
-            if (job.phase == JobPhase.CANCELLED) return
+            if (job.shouldStop) return
 
             val cookiesPath = CookiesStore.path(context)
             job.startedAt = System.currentTimeMillis()
             advance(job, JobPhase.FETCHING_INFO)
             // Only a preview knows the channel too, and it has already asked everything there is to know.
-            if (job.title == null || job.uploader == null) applyMetadata(job, platform.fetchMetadata(job, cookiesPath))
+            if (job.title == null || job.uploader == null) {
+                applyMetadata(job, whenOnline(job) { platform.fetchMetadata(job, cookiesPath) })
+            }
             DebugLog.add("job ${job.id}: title=\"${job.title}\"")
-            if (job.phase == JobPhase.CANCELLED) return
+            if (job.shouldStop) return
 
             val ext = if (job.format == "audio") audioExt(job.quality) else "mp4"
             job.ext = ext
@@ -304,12 +404,14 @@ object DownloadQueue {
             announceEnd(context, job)
             val sizeBytes = job.filePath?.let { runCatching { File(it).length() }.getOrNull() }
             DebugLog.add("=== RESULT job=${job.id}: SUCCESS after ${elapsedSeconds(startedAt)}s, file=${job.filePath} size=${sizeBytes ?: "unknown"} bytes ===")
-        } catch (cancelled: YoutubeDL.CanceledException) {
-            advance(job, JobPhase.CANCELLED)
+        } catch (stopped: YoutubeDL.CanceledException) {
+            if (!job.isPauseRequested) advance(job, JobPhase.CANCELLED)
         } catch (cancelled: CancellationException) {
             advance(job, JobPhase.CANCELLED)
             throw cancelled
         } catch (error: Throwable) {
+            // Stopping can look like a failure; whatever it was shows again after resuming.
+            if (job.isPauseRequested) return
             Log.e(TAG, "job ${job.id} failed", error)
             DebugLog.addError("job ${job.id} (${job.url}) failed", error)
             DebugLog.add("=== RESULT job=${job.id}: FAILED after ${elapsedSeconds(startedAt)}s ===")
@@ -320,17 +422,50 @@ object DownloadQueue {
             advance(job, JobPhase.ERROR)
             announceEnd(context, job)
         } finally {
-            if (job.finishedAt == null) job.finishedAt = System.currentTimeMillis()
             synchronized(lock) { coroutines.remove(job.id) }
-            deletePartialFiles(context, job)
+            if (job.phase.isFinished) {
+                if (job.finishedAt == null) job.finishedAt = System.currentTimeMillis()
+                deletePartialFiles(context, job)
+            }
             touch()
         }
     }
 
-    /** yt-dlp names everything it writes after the job; what still has that name is left over, unless it is the result. */
+    /**
+     * Runs [attempt]. If it fails while the site can't be reached, it waits until that is over and tries again,
+     * however long that takes.
+     */
+    private suspend fun <T> whenOnline(job: DownloadJob, attempt: suspend () -> T): T {
+        while (true) {
+            // Nothing is running yet that pausing or cancelling could have stopped.
+            if (job.shouldStop) throw YoutubeDL.CanceledException()
+            try {
+                return attempt()
+            } catch (stopped: YoutubeDL.CanceledException) {
+                throw stopped
+            } catch (stopped: CancellationException) {
+                throw stopped
+            } catch (error: Throwable) {
+                if (job.shouldStop || isOnline(job.url)) throw error
+                DebugLog.add("job ${job.id}: no connection: ${describeErrorRaw(error)}")
+            }
+            val phase = job.phase
+            advance(job, JobPhase.WAITING)
+            while (!isOnline(job.url)) {
+                delay(connectionCheckDelayMs)
+                if (job.shouldStop) throw YoutubeDL.CanceledException()
+            }
+            advance(job, phase)
+        }
+    }
+
+    /** yt-dlp names everything it writes after the job. */
+    private fun DownloadJob.hasStarted(file: File): Boolean = file.name.startsWith("$id.")
+
+    /** What still has the name of the job is left over, unless it is the result. */
     private fun deletePartialFiles(context: Context, job: DownloadJob) {
         File(context.cacheDir, OUTPUT_DIR_NAME).listFiles()
-            ?.filter { it.name.startsWith("${job.id}.") && it.absolutePath != job.filePath }
+            ?.filter { job.hasStarted(it) && it.absolutePath != job.filePath }
             ?.forEach { it.delete() }
     }
 
@@ -384,7 +519,11 @@ object DownloadQueue {
         val platform = detectPlatform(url) ?: throw IllegalArgumentException("errors.invalidUrl")
         prepare(context.applicationContext)
         val lookup = DownloadJob(requestId, normalizeUrl(url), "video", "best")
-        val metadata = platform.fetchMetadata(lookup, CookiesStore.path(context.applicationContext))
+        val metadata = try {
+            platform.fetchMetadata(lookup, CookiesStore.path(context.applicationContext))
+        } catch (error: Exception) {
+            throw if (isOnline(lookup.url)) error else IllegalStateException("errors.noConnection")
+        }
         if (PLACEHOLDER_TITLE.matches(metadata.title.orEmpty())) throw IllegalStateException("errors.videoGone")
         mapOf(
             "title" to metadata.title,
@@ -448,7 +587,7 @@ object DownloadQueue {
             }
             val attemptStartedAt = System.currentTimeMillis()
             try {
-                downloadAndFinalize(platform, job, outputDir, ext, cookiesPath)
+                whenOnline(job) { downloadAndFinalize(platform, job, outputDir, ext, cookiesPath) }
                 return
             } catch (cancelled: YoutubeDL.CanceledException) {
                 throw cancelled
@@ -466,7 +605,7 @@ object DownloadQueue {
     }
 
     internal fun onOutput(job: DownloadJob, progress: Float, eta: Long, line: String) {
-        if (job.phase.isFinished) return
+        if (job.phase.isFinished || job.isPauseRequested) return
 
         val trimmed = line.trim()
         if (trimmed.isNotEmpty()) {
@@ -478,6 +617,7 @@ object DownloadQueue {
             job.lastLineKey = null
             job.lastLineParams = null
         }
+        if (trimmed.contains(UNABLE_TO_RESUME, ignoreCase = true)) job.hasStartedOver = true
         if (progress >= 0f) job.progress = progress.toDouble()
         if (eta >= 0L) job.etaSeconds = eta
 
@@ -494,7 +634,11 @@ object DownloadQueue {
     }
 
     internal fun advance(job: DownloadJob, phase: JobPhase) {
-        job.phase = phase
+        synchronized(lock) {
+            // Paused in the meantime. A download that has ended all the same stays ended.
+            if (job.isPauseRequested && !phase.isFinished) return
+            job.phase = phase
+        }
         job.updatedAt = System.currentTimeMillis()
         DebugLog.add("job ${job.id} -> ${phase.jsName}")
         persist()

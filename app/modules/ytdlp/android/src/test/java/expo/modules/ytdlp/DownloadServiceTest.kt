@@ -43,6 +43,7 @@ class DownloadServiceTest {
     fun tearDown() {
         // Otherwise the service keeps watching the queue, and posts notifications during the next tests.
         controller.get().onDestroy()
+        DownloadQueue.isAppInForeground = DownloadQueue::hasVisibleActivity
         resetDownloadQueueState()
     }
 
@@ -165,6 +166,52 @@ class DownloadServiceTest {
         controller.get().onStartCommand(null, 0, 2)
 
         assertTrue(observerJobField.getBoolean(controller.get()))
+    }
+
+    private fun pausedNotification(): Notification? = shadowOf(notificationManager).getNotification(4712)
+
+    @Test
+    fun `pausing from the notification leaves one behind that can resume`() {
+        val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320").apply { title = "Song" }
+        seedJob(job)
+        DownloadQueue.isAppInForeground = { false }
+        controller.create()
+        controller.get().onStartCommand(null, 0, 1)
+
+        controller.get().onStartCommand(Intent(ACTION_PAUSE_ALL), 0, 2)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        assertEquals(JobPhase.PAUSED, job.phase)
+        assertTrue(shadowOf(controller.get()).isStoppedBySelf)
+        val actions = pausedNotification()!!.actions.map { shadowOf(it.actionIntent).savedIntent.action }
+        assertEquals(listOf(ACTION_RESUME_ALL, "expo.modules.ytdlp.CANCEL_ALL"), actions)
+        assertEquals("Song", pausedNotification()!!.extras.getString(Notification.EXTRA_TEXT))
+    }
+
+    @Test
+    fun `no notification about paused downloads while the app is on screen`() {
+        DownloadQueue.isAppInForeground = { true }
+        seedJob(DownloadJob("id-1", "https://youtu.be/x", "audio", "320").apply { phase = JobPhase.PAUSED })
+        controller.create()
+        controller.get().onStartCommand(null, 0, 1)
+        assertNull(pausedNotification())
+    }
+
+    @Test
+    fun `resuming from the notification goes on with an unsupported link and names it by its address`() {
+        val job = DownloadJob("id-1", "https://example.com/x", "audio", "320").apply { phase = JobPhase.PAUSED }
+        seedJob(job)
+        DownloadQueue.isAppInForeground = { false }
+        controller.create()
+        controller.get().onStartCommand(null, 0, 1)
+        assertEquals("https://example.com/x", pausedNotification()!!.extras.getString(Notification.EXTRA_TEXT))
+
+        controller.get().onStartCommand(Intent(ACTION_RESUME_ALL), 0, 2)
+
+        // Ends as failed, which is all that such a link can do.
+        val end = System.currentTimeMillis() + 5000
+        while (job.phase != JobPhase.ERROR && System.currentTimeMillis() < end) Thread.sleep(5)
+        assertEquals(JobPhase.ERROR, job.phase)
     }
 
     // --- Android's time limit ---
@@ -398,6 +445,8 @@ class DownloadServiceTest {
         assertEquals(context.getString(R.string.phase_downloading), controller.get().phaseLabel(JobPhase.DOWNLOADING))
         assertEquals(context.getString(R.string.phase_converting), controller.get().phaseLabel(JobPhase.CONVERTING))
         assertEquals(context.getString(R.string.phase_merging), controller.get().phaseLabel(JobPhase.MERGING))
+        assertEquals(context.getString(R.string.phase_waiting), controller.get().phaseLabel(JobPhase.WAITING))
+        assertEquals(context.getString(R.string.phase_paused), controller.get().phaseLabel(JobPhase.PAUSED))
         assertEquals(context.getString(R.string.phase_done), controller.get().phaseLabel(JobPhase.DONE))
         assertEquals(context.getString(R.string.phase_error), controller.get().phaseLabel(JobPhase.ERROR))
         assertEquals(context.getString(R.string.phase_cancelled), controller.get().phaseLabel(JobPhase.CANCELLED))

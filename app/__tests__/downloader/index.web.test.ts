@@ -1,4 +1,4 @@
-import type { Downloader } from "../../downloader/types";
+import type { Downloader, JobState } from "../../downloader/types";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock")
@@ -931,5 +931,74 @@ describe("access from the home network", () => {
       ["/wifi", "POST", '{"isOn":true}'],
       ["/wifi/devices/1", "DELETE", undefined],
     ]);
+  });
+});
+
+describe("pause, resume and order", () => {
+  const queued = { stage: "starting", messageKey: "job.starting", progress: null };
+  const paused = { stage: "paused", messageKey: "job.paused", progress: 40 };
+  let downloader: Downloader;
+  let listener: jest.Mock;
+  /** What the server says about each job, the same for asking and for changing it. */
+  let states: Record<string, object>;
+
+  beforeEach(async () => {
+    downloader = freshDownloader();
+    states = {};
+    const ids = ["a", "b", "c", "d"];
+    jest.mocked(fetch).mockImplementation(async (input) => {
+      const path = String(input).replace("http://localhost:3001", "");
+      if (path === "/api/ping") return jsonResponse({ service: "content-downloader-server" });
+      if (path === "/api/convert") return jsonResponse({ jobId: ids.shift() });
+      return jsonResponse(states[path.split("/")[3]] ?? queued);
+    });
+    for (let index = 0; index < 4; index++) await downloader.enqueue({ url: "u", format: "audio", quality: "320" });
+    listener = jest.fn();
+    downloader.subscribe(listener);
+  });
+
+  const jobs = (): JobState[] => listener.mock.calls.at(-1)![0];
+  const order = () => jobs().map((job) => job.id).join("");
+  const askedPaths = () => jest.mocked(fetch).mock.calls.map(([input]) => String(input).replace("http://localhost:3001/api/job/", ""));
+
+  it("shows a paused download at once and asks for it again only after resuming", async () => {
+    states.a = paused;
+    await downloader.pause("a");
+    expect(jobs()[0]).toEqual(expect.objectContaining({ phase: "paused", progress: 40 }));
+
+    jest.mocked(fetch).mockClear();
+    await jest.advanceTimersByTimeAsync(600);
+    expect(askedPaths()).toEqual(["b", "c", "d"]);
+
+    states = { a: { ...queued, stage: "waiting", hasStartedOver: true } };
+    jest.mocked(fetch).mockClear();
+    await downloader.resume("a");
+    await jest.advanceTimersByTimeAsync(600);
+    expect(askedPaths()).toEqual(["a/resume", "a", "b", "c", "d"]);
+    expect(jobs()[0]).toEqual(expect.objectContaining({ phase: "waiting", hasStartedOver: true }));
+  });
+
+  it("moves a waiting download before the others that wait", async () => {
+    states.a = { ...queued, stage: "downloading" };
+    await jest.advanceTimersByTimeAsync(600);
+
+    await downloader.moveToFront("d");
+    expect(order()).toBe("adbc");
+    await downloader.moveToFront("c");
+    expect(order()).toBe("acdb");
+  });
+
+  it("does not move a download that has started in the meantime", async () => {
+    states.d = { ...queued, stage: "downloading" };
+    await downloader.moveToFront("d");
+    expect(order()).toBe("abcd");
+  });
+
+  it("says when the server is too old or gone", async () => {
+    jest.mocked(fetch).mockResolvedValueOnce(jsonResponse({ errorKey: "errors.notFound" }, false));
+    await expect(downloader.pause("a")).rejects.toThrow("Das kann dein Reaper-Server noch nicht");
+    jest.mocked(fetch).mockRejectedValueOnce(new Error("refused"));
+    await expect(downloader.pause("a")).rejects.toThrow(/nicht erreichbar/);
+    expect(jobs()[0].phase).toBe("queued");
   });
 });

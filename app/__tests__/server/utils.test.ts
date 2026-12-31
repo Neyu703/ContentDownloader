@@ -21,6 +21,18 @@ describe("errorMessage", () => {
 });
 
 describe("delay", () => {
+  it("rejects with the reason of an aborted signal", async () => {
+    const controller = new AbortController();
+    const waiting = delay(1000, controller.signal);
+    controller.abort(new Error("stop"));
+    await expect(waiting).rejects.toThrow("stop");
+    await expect(delay(1000, controller.signal)).rejects.toThrow("stop");
+  });
+
+  it("resolves with a signal that never aborts", async () => {
+    await expect(delay(1, new AbortController().signal)).resolves.toBeUndefined();
+  });
+
   it("resolves only after the given number of milliseconds", async () => {
     jest.useFakeTimers();
     try {

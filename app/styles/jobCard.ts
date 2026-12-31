@@ -21,7 +21,15 @@ export function makeJobCardStyles(colors: ThemeColors, scale = 1) {
       fontSize: 17,
       fontWeight: "700",
     },
+    downloadsActions: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      columnGap: 8,
+      paddingHorizontal: 8,
+      paddingBottom: 4,
+    },
     downloadsFooter: {
+      gap: 8,
       paddingHorizontal: 8,
       paddingBottom: 8,
     },
@@ -97,6 +105,20 @@ export function makeJobCardStyles(colors: ThemeColors, scale = 1) {
     },
     jobProgress: {
       gap: 6 * scale,
+    },
+    jobProgressRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+    },
+    jobProgressBar: {
+      flex: 1,
+      gap: 6 * scale,
+    },
+    // As far right as the button above it.
+    jobProgressAction: {
+      marginVertical: -6,
+      marginRight: -12,
     },
     statusRow: {
       flexDirection: "row",

@@ -1,13 +1,16 @@
 import { memo } from "react";
 import { View } from "react-native";
 import type { JobState } from "../downloader/types";
-import { isFinishedPhase } from "../lib/format";
+import { isActivePhase } from "../lib/format";
 import { Reveal } from "../motion/Reveal";
 import { useStyles } from "../styles/useStyles";
 import { JobCard } from "./JobCard";
 
 export type JobRowActions = {
   onCancel: (job: JobState) => void;
+  onPause: (job: JobState) => void;
+  onResume: (job: JobState) => void;
+  onMoveToFront: (job: JobState) => void;
   onRetry: (job: JobState) => void;
   onShare: (job: JobState, filenameOverride?: string) => void;
   onSave: (job: JobState, filenameOverride?: string) => Promise<void>;
@@ -17,6 +20,8 @@ interface JobRowProps {
   job: JobState;
   now: number;
   isFirst: boolean;
+  /** Waits behind another one. */
+  canMoveToFront: boolean;
   isDismissed: boolean;
   /** Was already there when the screen opened, so it does not fold in. */
   startsOpen: boolean;
@@ -27,7 +32,7 @@ interface JobRowProps {
   actions: JobRowActions;
 }
 
-function JobRowContent({ job, now, isFirst, isDismissed, startsOpen, isSharing, canSave, actions }: JobRowProps) {
+function JobRowContent({ job, now, isFirst, canMoveToFront, isDismissed, startsOpen, isSharing, canSave, actions }: JobRowProps) {
   const styles = useStyles();
   return (
     <Reveal isOpen={!isDismissed} startsOpen={startsOpen}>
@@ -36,6 +41,9 @@ function JobRowContent({ job, now, isFirst, isDismissed, startsOpen, isSharing, 
         job={job}
         now={now}
         onCancel={() => actions.onCancel(job)}
+        onPause={() => actions.onPause(job)}
+        onResume={() => actions.onResume(job)}
+        onMoveToFront={canMoveToFront ? () => actions.onMoveToFront(job) : undefined}
         onRetry={() => actions.onRetry(job)}
         onShare={(filenameOverride) => actions.onShare(job, filenameOverride)}
         isSharing={isSharing}
@@ -52,6 +60,6 @@ function JobRowContent({ job, now, isFirst, isDismissed, startsOpen, isSharing, 
 export const JobRow = memo(JobRowContent, (before, after) => {
   const { now: beforeNow, ...beforeRest } = before;
   const { now: afterNow, ...afterRest } = after;
-  if (beforeNow !== afterNow && !isFinishedPhase(after.job.phase)) return false;
+  if (beforeNow !== afterNow && isActivePhase(after.job.phase)) return false;
   return (Object.keys(afterRest) as (keyof typeof afterRest)[]).every((key) => beforeRest[key] === afterRest[key]);
 });

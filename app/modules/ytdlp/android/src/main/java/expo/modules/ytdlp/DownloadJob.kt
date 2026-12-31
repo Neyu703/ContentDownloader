@@ -7,6 +7,10 @@ enum class JobPhase(val jsName: String) {
     DOWNLOADING("downloading"),
     CONVERTING("converting"),
     MERGING("merging"),
+    /** Without a connection; goes on by itself. */
+    WAITING("waiting"),
+    /** Until the user resumes it; what is loaded stays. */
+    PAUSED("paused"),
     DONE("done"),
     ERROR("error"),
     CANCELLED("cancelled");
@@ -70,6 +74,10 @@ class DownloadJob(
     @Volatile
     var lastLineParams: Map<String, Any?>? = null
 
+    /** The source could not go on where the download had stopped, so it loads everything again. */
+    @Volatile
+    var hasStartedOver: Boolean = false
+
     @Volatile
     var filePath: String? = null
 
@@ -93,6 +101,14 @@ class DownloadJob(
 
     @Volatile
     var saveErrorParams: Map<String, Any?>? = null
+
+    /** Set until the run that is to stop has ended, even if the download is resumed before that. */
+    @Volatile
+    var isPauseRequested: Boolean = false
+
+    /** Whether the current run has to end without a result. */
+    val shouldStop: Boolean
+        get() = phase == JobPhase.CANCELLED || isPauseRequested
 
     /** Taken over from an earlier run of the app, see [JobStore]. */
     var isFromLastRun: Boolean = false
@@ -124,6 +140,7 @@ class DownloadJob(
         "lastLine" to lastLine,
         "lastLineKey" to lastLineKey,
         "lastLineParams" to lastLineParams,
+        "hasStartedOver" to hasStartedOver,
         "filePath" to filePath,
         "ext" to ext,
         "error" to error,

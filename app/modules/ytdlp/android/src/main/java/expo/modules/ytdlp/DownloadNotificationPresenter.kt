@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.app.PendingIntentCompat
 
 private const val CHANNEL_ID = "ytdlp_downloads"
 internal val PENDING_INTENT_FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -50,8 +51,24 @@ class DownloadNotificationPresenter(private val context: Context) {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setProgress(100, percent, indeterminate)
-            .addAction(0, context.getString(R.string.notification_cancel_all), cancelAllIntent())
+            .addAction(0, context.getString(R.string.notification_pause), serviceIntent(ACTION_PAUSE_ALL))
+            .addAction(0, context.getString(R.string.notification_cancel_all), serviceIntent(ACTION_CANCEL_ALL))
 
+        context.openAppIntent()?.let { builder.setContentIntent(it) }
+        return builder.build()
+    }
+
+    /** Stays behind when everything is paused, so that it can go on without opening the app. */
+    fun buildPaused(jobs: List<DownloadJob>): Notification {
+        val first = jobs.first()
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_media_pause)
+            .setContentTitle(context.resources.getQuantityString(R.plurals.notification_paused, jobs.size, jobs.size))
+            .setContentText(first.title ?: first.url)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .addAction(0, context.getString(R.string.notification_resume), serviceIntent(ACTION_RESUME_ALL))
+            .addAction(0, context.getString(R.string.notification_cancel_all), serviceIntent(ACTION_CANCEL_ALL))
         context.openAppIntent()?.let { builder.setContentIntent(it) }
         return builder.build()
     }
@@ -62,6 +79,8 @@ class DownloadNotificationPresenter(private val context: Context) {
         JobPhase.DOWNLOADING -> context.getString(R.string.phase_downloading)
         JobPhase.CONVERTING -> context.getString(R.string.phase_converting)
         JobPhase.MERGING -> context.getString(R.string.phase_merging)
+        JobPhase.WAITING -> context.getString(R.string.phase_waiting)
+        JobPhase.PAUSED -> context.getString(R.string.phase_paused)
         JobPhase.DONE -> context.getString(R.string.phase_done)
         JobPhase.ERROR -> context.getString(R.string.phase_error)
         JobPhase.CANCELLED -> context.getString(R.string.phase_cancelled)
@@ -79,9 +98,10 @@ class DownloadNotificationPresenter(private val context: Context) {
         return if (minutes > 0) "$minutes:${rest.toString().padStart(2, '0')} min" else "$rest s"
     }
 
-    private fun cancelAllIntent(): PendingIntent {
-        val intent = Intent(context, DownloadService::class.java).setAction(ACTION_CANCEL_ALL)
-        return PendingIntent.getService(context, 1, intent, PENDING_INTENT_FLAGS)
+    /** A foreground start, because the service may have ended by the time the button is pressed. */
+    private fun serviceIntent(action: String): PendingIntent {
+        val intent = Intent(context, DownloadService::class.java).setAction(action)
+        return PendingIntentCompat.getForegroundService(context, 1, intent, PendingIntent.FLAG_UPDATE_CURRENT, false)
     }
 
     fun createChannel() {

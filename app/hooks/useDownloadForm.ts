@@ -56,7 +56,7 @@ export function useDownloadForm({
   const [ambiguousLink, setAmbiguousLink] = useState<string | null>(null);
   const urlLines = useMemo(() => parseLinkField(url), [url]);
   const singleLink = urlLines.length === 1 ? (videoOfPlaylistLink(urlLines[0]) ?? urlLines[0]) : null;
-  const { preview, isPreviewLoading, hasPreviewError, getPendingInfo } = usePreview(singleLink);
+  const { preview, isPreviewLoading, hasPreviewError, isOffline, getPendingInfo } = usePreview(singleLink);
   const knownEntry = useKnownMedia(singleLink);
   const urlValidation = useMemo(() => classifySingleLineUrl(urlLines), [urlLines]);
   const isUrlInvalid = urlValidation !== null && urlValidation.platformId === null;
@@ -216,6 +216,11 @@ export function useDownloadForm({
     retryingIds.current.delete(job.id);
   }
 
+  /** Starts each of them once more, one after the other so that they keep their order. */
+  async function retryAll(failedJobs: JobState[]) {
+    for (const job of failedJobs) await retry(job);
+  }
+
   return {
     url,
     setUrl,
@@ -233,6 +238,7 @@ export function useDownloadForm({
     preview,
     isPreviewLoading,
     hasPreviewError: hasPreviewError && !isUrlInvalid,
+    isOffline,
     format,
     qualities,
     changeFormat,
@@ -245,6 +251,7 @@ export function useDownloadForm({
     start,
     startWithFormat,
     retry,
+    retryAll,
   };
 }
 
