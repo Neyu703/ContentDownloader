@@ -1,12 +1,13 @@
 import type { TFunction } from "i18next";
-import type { JobPhase, MediaFormat, PlaylistInfo, SetupPhase } from "../downloader/types";
+import type { JobPhase, MediaExt, MediaFormat, PlaylistInfo, SetupPhase } from "../downloader/types";
 import { detectPlatformId } from "./platformDetection";
 
 // A playlist link always carries a "list=" query param, whether it's a standalone playlist URL or
 // a single video that happens to be playing within one.
 export const PLAYLIST_URL_PATTERN = /[?&]list=/;
 
-export const AUDIO_QUALITIES = ["128", "192", "320"] as const;
+// The numbers are MP3 bitrates in kbps, the names are codecs that are kept at their best quality.
+export const AUDIO_QUALITIES = ["128", "192", "320", "m4a", "opus", "flac"] as const;
 export const VIDEO_QUALITIES = ["360", "480", "720", "1080", "best"] as const;
 
 /** Splits multi-line pasted input (batch-queue) into individual trimmed, non-empty URL candidates. */
@@ -72,8 +73,25 @@ export function hasPositiveDuration(duration: number | null | undefined): durati
   return duration != null && duration > 0;
 }
 
-export function mimeTypeForExt(ext: "mp3" | "mp4" | null | undefined): string {
-  return ext === "mp4" ? "video/mp4" : "audio/mpeg";
+const MIME_TYPES_BY_EXT: Record<MediaExt, string> = {
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  opus: "audio/ogg",
+  flac: "audio/flac",
+  mp4: "video/mp4",
+};
+
+export function isMediaExt(value: unknown): value is MediaExt {
+  return typeof value === "string" && Object.hasOwn(MIME_TYPES_BY_EXT, value);
+}
+
+export function mimeTypeForExt(ext: MediaExt | null | undefined): string {
+  return MIME_TYPES_BY_EXT[ext ?? "mp3"];
+}
+
+export function imageExtension(mimeType: string): "jpg" | "png" | "webp" {
+  if (mimeType.startsWith("image/png")) return "png";
+  return mimeType.startsWith("image/webp") ? "webp" : "jpg";
 }
 
 export function toFileUri(path: string): string {

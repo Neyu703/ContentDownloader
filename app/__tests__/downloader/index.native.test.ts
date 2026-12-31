@@ -419,3 +419,13 @@ describe("notification permission", () => {
     expect(mockYtdlp.requestNotificationPermission).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("saveThumbnail", () => {
+  it.each([
+    ["AC/DC", "ACDC"],
+    [null, "thumbnail"],
+  ])("names the picture after the title (%s)", async (title, filename) => {
+    await freshDownloader().saveThumbnail({ url: "u", thumbnail: "https://i/x.jpg", title });
+    expect(mockYtdlp.saveThumbnail).toHaveBeenLastCalledWith("https://i/x.jpg", filename);
+  });
+});

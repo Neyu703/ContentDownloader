@@ -18,14 +18,14 @@ export function GhostFibersParamsPanel({
   return (
     <View>
       <Text style={styles.label}>{translate("background.lineColorLabel")}</Text>
-      <Dropdown
+      <Dropdown label={translate("background.lineColorLabel")}
         options={LINE_COLOR_PRESETS.map((preset) => ({ value: preset.value, label: translate(preset.labelKey) }))}
         value={params.lineColor}
         onChange={(lineColor) => onChange({ ...params, lineColor })}
       />
 
       <Text style={[styles.label, styles.fieldSpacing]}>{translate("background.glowColorLabel")}</Text>
-      <Dropdown
+      <Dropdown label={translate("background.glowColorLabel")}
         options={GLOW_COLOR_PRESETS.map((preset) => ({ value: preset.value, label: translate(preset.labelKey) }))}
         value={params.glowColor}
         onChange={(glowColor) => onChange({ ...params, glowColor })}

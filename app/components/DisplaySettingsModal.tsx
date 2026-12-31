@@ -92,13 +92,13 @@ export function DisplaySettingsModal({ visible, onClose }: { visible: boolean; o
           <View style={styles.displaySettingsPreview}>
             <JobCardSizePreview scale={SIZE_SCALE_FACTORS[preferences.jobCardSize]} />
           </View>
-          <Dropdown options={sizeOptions} value={preferences.jobCardSize} onChange={setJobCardSize} />
+          <Dropdown label={translate("displaySettings.jobCardSizeLabel")} options={sizeOptions} value={preferences.jobCardSize} onChange={setJobCardSize} />
 
           <Text style={[styles.label, styles.fieldSpacing]}>{translate("displaySettings.formSizeLabel")}</Text>
           <View style={styles.displaySettingsPreview}>
             <FormSizePreview scale={SIZE_SCALE_FACTORS[preferences.formSize]} />
           </View>
-          <Dropdown options={sizeOptions} value={preferences.formSize} onChange={setFormSize} />
+          <Dropdown label={translate("displaySettings.formSizeLabel")} options={sizeOptions} value={preferences.formSize} onChange={setFormSize} />
 
           <Text style={[styles.label, styles.fieldSpacing]}>{translate("displaySettings.debugFieldsLabel")}</Text>
           <Pressable

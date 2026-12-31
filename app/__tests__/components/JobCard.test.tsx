@@ -15,6 +15,8 @@ jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock")
 );
 
+jest.mock("../../downloader", () => ({ downloader: { saveThumbnail: jest.fn() } }));
+
 jest.mock("../../display/DisplayPreferencesContext", () => ({ useDisplayPreferences: jest.fn() }));
 
 /** Controls what useDisplayPreferences() returns for the next render — defaults to every debug field visible. */
@@ -501,7 +503,7 @@ describe("JobCard — save flow", () => {
       <JobCard job={{ ...BASE_JOB, phase: "done", ext: "mp4" }} now={Date.now()} onCancel={noop} onRetry={noop} onShare={noop} isSharing={false} />
     );
     // No save button rendered at all without onSave — nothing to press, this documents the guard.
-    expect(screen.queryByText(/speichern/)).toBeNull();
+    expect(screen.queryByText(/MP3 speichern/)).toBeNull();
   });
 
   it("re-pressing 'saved' shows the confirmation alert; cancel leaves it saved", async () => {

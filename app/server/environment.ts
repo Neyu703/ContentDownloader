@@ -7,7 +7,7 @@ import { runYtDlp } from "./ytdlpProcess.js";
 
 export const DOWNLOADS_DIR = path.join(process.cwd(), "downloads");
 
-export const AUDIO_QUALITIES = ["128", "192", "320"] as const;
+export const AUDIO_QUALITIES = ["128", "192", "320", "m4a", "opus", "flac"] as const;
 export const VIDEO_QUALITIES = ["360", "480", "720", "1080", "best"] as const;
 export type AudioQuality = (typeof AUDIO_QUALITIES)[number];
 export type VideoQuality = (typeof VIDEO_QUALITIES)[number];

@@ -630,3 +630,16 @@ describe("download cancellation and cleanup", () => {
     expect(fs.unlinkSync).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("audio codecs", () => {
+  it.each([
+    ["320", "mp3", "320K"],
+    ["m4a", "m4a", "0"],
+    ["opus", "opus", "0"],
+    ["flac", "flac", "0"],
+  ])("turns quality %s into %s", (quality, codec, audioQuality) => {
+    const args = new (require("../../../server/platforms/Vimeo.js").Vimeo)("u").buildFormatArgs("audio", quality);
+    expect(args[args.indexOf("--audio-format") + 1]).toBe(codec);
+    expect(args[args.indexOf("--audio-quality") + 1]).toBe(audioQuality);
+  });
+});

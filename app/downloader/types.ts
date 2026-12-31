@@ -4,6 +4,8 @@ export type { JobPhase, PlaylistEntry, PlaylistInfo, SetupPhase };
 
 export type MediaFormat = "audio" | "video";
 
+export type MediaExt = "mp3" | "m4a" | "opus" | "flac" | "mp4";
+
 export interface VideoInfo {
   title: string;
   duration: number;
@@ -44,7 +46,7 @@ export interface JobState {
   thumbnail?: string | null;
   /** Local file path (native) or download URL (web) once phase is "done". */
   result: string | null;
-  ext: "mp3" | "mp4" | null;
+  ext: MediaExt | null;
   errorKey?: string;
   errorParams?: Record<string, string | number>;
   createdAt: number;
@@ -75,6 +77,13 @@ export interface SetupState {
   /** Translation key (native) or empty string (web, which has no setup phase). Render via `translate(message, messageParams)`. */
   message: string;
   messageParams?: Record<string, string | number>;
+}
+
+export interface ThumbnailSource {
+  /** The media page. */
+  url: string;
+  thumbnail: string;
+  title: string | null;
 }
 
 export interface Downloader {
@@ -114,6 +123,8 @@ export interface Downloader {
   checkResult?(job: JobState): Promise<boolean>;
   /** Web only (talks to the local server) — fetches title/duration/thumbnail for a preview before starting a download. */
   getVideoInfo?(url: string, signal?: AbortSignal): Promise<VideoInfo>;
+  /** Saves only the preview picture of a video, named after it. */
+  saveThumbnail(video: ThumbnailSource): Promise<void>;
   /** Web only — patches title/duration/thumbnail onto a job that was already started before the preview info arrived. */
   updateJobPreview?(id: string, info: PreviewPatch): void;
   /**

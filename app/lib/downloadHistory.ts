@@ -1,5 +1,6 @@
 import { createPersistedSetting } from "./persistedSetting";
-import type { MediaFormat } from "../downloader/types";
+import type { MediaExt, MediaFormat } from "../downloader/types";
+import { isMediaExt } from "./format";
 
 /** A finished download, trimmed down from JobState to what's worth keeping after the job itself is gone. */
 export interface HistoryEntry {
@@ -12,14 +13,16 @@ export interface HistoryEntry {
   uploader?: string | null;
   thumbnail: string | null;
   result: string | null;
-  ext: "mp3" | "mp4" | null;
+  ext: MediaExt | null;
   createdAt: number;
   completedAt: number;
+  /** Favourites: listed first, and neither the cap nor "clear history" drops them. */
+  pinned?: boolean;
 }
 
 const HISTORY_CAP = 200;
 
-function isHistoryEntry(value: unknown): value is HistoryEntry {
+export function isHistoryEntry(value: unknown): value is HistoryEntry {
   if (typeof value !== "object" || value === null) return false;
   const entry = value as Record<string, unknown>;
   return (
@@ -31,7 +34,8 @@ function isHistoryEntry(value: unknown): value is HistoryEntry {
     (typeof entry.thumbnail === "string" || entry.thumbnail === null) &&
     (typeof entry.uploader === "string" || entry.uploader === null || entry.uploader === undefined) &&
     (typeof entry.result === "string" || entry.result === null) &&
-    (entry.ext === "mp3" || entry.ext === "mp4" || entry.ext === null) &&
+    (isMediaExt(entry.ext) || entry.ext === null) &&
+    (typeof entry.pinned === "boolean" || entry.pinned === undefined) &&
     typeof entry.createdAt === "number" &&
     typeof entry.completedAt === "number"
   );
@@ -76,15 +80,33 @@ export const loadHistory = historySetting.load;
  * downloader notification, and awaiting each call separately would let concurrent reads see the
  * same stale snapshot and overwrite each other's entry.
  */
-export async function appendHistoryEntries(entries: HistoryEntry[]): Promise<void> {
-  if (entries.length === 0) return;
+export async function appendHistoryEntries(entries: HistoryEntry[]): Promise<number> {
+  if (entries.length === 0) return 0;
+  let added = 0;
   await serialised(async () => {
     const current = await historySetting.load();
     const recordedIds = new Set(current.map((entry) => entry.id));
     const newEntries = entries.filter((entry) => !recordedIds.has(entry.id));
     if (newEntries.length === 0) return;
     const merged = [...current, ...newEntries].sort((first, second) => first.completedAt - second.completedAt);
-    await historySetting.save(merged.slice(-HISTORY_CAP));
+    const kept = capped(merged);
+    added = newEntries.filter((entry) => kept.includes(entry)).length;
+    await historySetting.save(kept);
+  });
+  return added;
+}
+
+/** Drops the oldest unpinned entries until the cap is met; pinned ones always stay. */
+function capped(entries: HistoryEntry[]): HistoryEntry[] {
+  let excess = entries.length - HISTORY_CAP;
+  return entries.filter((entry) => entry.pinned || excess-- <= 0);
+}
+
+/** Pins or unpins one entry; unknown ids are left alone. */
+export function setHistoryEntryPinned(id: string, pinned: boolean): Promise<void> {
+  return serialised(async () => {
+    const current = await historySetting.load();
+    await historySetting.save(current.map((entry) => (entry.id === id ? { ...entry, pinned } : entry)));
   });
 }
 
