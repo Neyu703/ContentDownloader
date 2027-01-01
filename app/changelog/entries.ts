@@ -9,6 +9,22 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.34.0",
+    date: "2027-01-01",
+    notes: {
+      de: [
+        "Kürzere Einstellungen: Vorn steht, was du oft änderst. Alles Seltene liegt nach Themen sortiert unter „Erweitert“.",
+        "Suche in den Einstellungen: Sie findet jede Einstellung, auch über andere Wörter und mit Tippfehler. Schalter lassen sich direkt im Ergebnis umlegen.",
+        "Zurück führt genau dahin, wo du warst.",
+      ],
+      en: [
+        "Shorter settings: what you change often comes first. Everything rare is sorted by topic under “Advanced”.",
+        "Search in the settings: it finds every setting, also by other words and with a typo. Switches work right in the results.",
+        "Going back leads to exactly where you were.",
+      ],
+    },
+  },
+  {
     version: "1.33.0",
     date: "2027-01-01",
     notes: {
