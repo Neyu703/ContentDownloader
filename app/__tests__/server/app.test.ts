@@ -129,7 +129,8 @@ describe("/api/cookies", () => {
   });
 
   it("rejects a body over the size limit before it ever reaches saveCookies", async () => {
-    const oversized = "x".repeat(600 * 1024);
+    // Large enough that more of it arrives after the refusal, however it is cut into pieces.
+    const oversized = "x".repeat(4 * 1024 * 1024);
     const res = await request(app).post("/api/cookies").send({ cookies: oversized });
     expect(res.status).toBe(413);
     expect(saveCookies).not.toHaveBeenCalled();
