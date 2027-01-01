@@ -9,6 +9,22 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.25.0",
+    date: "2027-01-01",
+    notes: {
+      de: [
+        "Lade nur einen Ausschnitt: Gib Anfang und Ende an, zum Beispiel 0:30 bis 1:15.",
+        "Untertitel: Wähl eine Sprache, dann stecken sie im Video. Du kannst sie auch einzeln als SRT-Datei speichern.",
+        "Einstellungen, Gleiche Lautstärke: Macht alle Audiodateien gleich laut.",
+      ],
+      en: [
+        "Download only a part: enter where it starts and ends, such as 0:30 to 1:15.",
+        "Subtitles: choose a language to have them in the video, or save them on their own as an SRT file.",
+        "Settings, Same loudness: makes all audio files equally loud.",
+      ],
+    },
+  },
+  {
     version: "1.24.0",
     date: "2027-01-01",
     notes: {
