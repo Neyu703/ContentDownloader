@@ -7,6 +7,7 @@ import type { HistoryEntry } from "../lib/downloadHistory";
 import { displayTitle } from "../lib/title";
 import { Pop } from "../motion/Pop";
 import { withFeedback } from "../styles/interactive";
+import { useLineLimit } from "../hooks/useLineLimit";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
 import { Icon } from "./Icon";
@@ -37,6 +38,7 @@ export function HistoryEntryCard({
   onSelect: () => void;
 }) {
   const styles = useStyles();
+  const lines = useLineLimit();
   const { colors } = useTheme();
   const { preferences } = useDisplayPreferences();
   const { t: translate, i18n } = useTranslation();
@@ -53,7 +55,7 @@ export function HistoryEntryCard({
     <>
       {entry.thumbnail && <Image testID="history-thumbnail" source={{ uri: entry.thumbnail }} style={styles.jobThumbnail} />}
       <View style={styles.jobHeaderInfo}>
-        <Text style={styles.jobTitle} numberOfLines={2}>
+        <Text style={styles.jobTitle} numberOfLines={lines(2)}>
           {title}
         </Text>
         <Text style={styles.jobMeta}>{details.filter(Boolean).join(" · ")}</Text>

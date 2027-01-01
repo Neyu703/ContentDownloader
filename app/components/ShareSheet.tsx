@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Button, Sheet } from "@neyu703/react-lib/native";
 import type { MediaFormat } from "../downloader/types";
 import { displayTitle } from "../lib/title";
+import { useLineLimit } from "../hooks/useLineLimit";
 import { useStyles } from "../styles/useStyles";
 import type { IconName } from "./Icon";
 
@@ -36,12 +37,13 @@ export function ShareSheet({
   onClose: () => void;
 }) {
   const styles = useStyles();
+  const lines = useLineLimit();
   const { t: translate } = useTranslation();
   return (
     <Sheet open={link !== null} onClose={onClose} title={translate("shareSheet.title")}>
       {link && (
         <>
-          <Text style={styles.shareSheetLink} numberOfLines={2}>
+          <Text style={styles.shareSheetLink} numberOfLines={lines(2)}>
             {linkCount > 1 ? translate("shareSheet.collected", { count: linkCount }) : (displayTitle(link.title) ?? link.url)}
           </Text>
           {CHOICES.map(({ format, icon, labelKey }) => (

@@ -12,6 +12,7 @@ import { useClipboardLink } from "../hooks/useClipboardLink";
 import { shortenLanguageTag } from "../lib/audioLanguages";
 import { formatDuration, formatMB, hasPositiveDuration } from "../lib/format";
 import { displayTitle } from "../lib/title";
+import { useLineLimit } from "../hooks/useLineLimit";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
 import { LinkStatus } from "./LinkStatus";
@@ -36,6 +37,7 @@ function isSubmitKeyPress(event: NativeSyntheticEvent<TextInputKeyPressEventData
 /** Link, format and quality, with a preview of what the link leads to. */
 export function DownloadForm({ form, error }: { form: DownloadFormState; error: string | null }) {
   const styles = useStyles();
+  const lines = useLineLimit();
   const { colors } = useTheme();
   const { t: translate, i18n } = useTranslation();
   const { preferences } = useDisplayPreferences();
@@ -146,7 +148,7 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
           <View style={styles.previewInfo}>
             {preview ? (
               <>
-                <Text style={styles.previewTitle} numberOfLines={2}>
+                <Text style={styles.previewTitle} numberOfLines={lines(2)}>
                   {displayTitle(preview.info.title)}
                 </Text>
                 <Text style={styles.previewMeta}>

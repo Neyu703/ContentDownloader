@@ -2,6 +2,9 @@ import { StyleSheet } from "react-native";
 import type { ThemeColors } from "../theme/colors";
 import { noSelect } from "./layout";
 
+/** A page title is large already; growing further would break its longest word in two. */
+export const MAX_TITLE_SCALE = 1.3;
+
 const FRAME_BORDER = 2;
 const FRAME_RADIUS = 12;
 const ROW_PADDING = 16;

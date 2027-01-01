@@ -17,8 +17,9 @@ import { filterHistory, NO_FILTER, sitesOf, siteName } from "../lib/historyFilte
 import { searchHistory } from "../lib/historySearch";
 import { Enter } from "../motion/Enter";
 import type { RootTabParamList } from "../navigation/types";
+import { MAX_TITLE_SCALE } from "../styles/settings";
 import { useStyles } from "../styles/useStyles";
-import { useTopInset } from "../styles/useTopInset";
+import { useTopInset } from "../styles/useInsets";
 import { useTheme } from "../theme/ThemeContext";
 
 export function HistoryScreen() {
@@ -171,7 +172,7 @@ export function HistoryScreen() {
   const header = (
     <View style={styles.historyHeader}>
       <View style={styles.historyTitleRow}>
-        <Text style={styles.settingsTitle} accessibilityRole="header">
+        <Text style={styles.settingsTitle} maxFontSizeMultiplier={MAX_TITLE_SCALE} accessibilityRole="header">
           {isSelecting ? translate("history.selected", { count: selectedEntries.length }) : translate("history.title")}
         </Text>
         {isSelecting ? (

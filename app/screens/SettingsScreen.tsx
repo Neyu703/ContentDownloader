@@ -42,8 +42,9 @@ import { ThemePage } from "../settings/ThemePage";
 import { useLanguageNames } from "../settings/useLanguageNames";
 import { useUpdateRows } from "../settings/useUpdateRows";
 import { withFeedback } from "../styles/interactive";
+import { MAX_TITLE_SCALE } from "../styles/settings";
 import { useStyles } from "../styles/useStyles";
-import { useTopInset } from "../styles/useTopInset";
+import { useTopInset } from "../styles/useInsets";
 import { useTheme } from "../theme/ThemeContext";
 
 type PageId = "theme" | "background" | "appIcon" | "display" | "language" | "presets" | "fileName" | "segments" | "engine";
@@ -197,7 +198,7 @@ export function SettingsScreen() {
 
   const list = (
     <ScrollView style={[styles.settingsColumn, isTwoPane && styles.settingsColumnList]} contentContainerStyle={[styles.settingsColumnScroll, styles.settingsColumnContent, { paddingTop: 24 + topInset }]}>
-      <Text style={styles.settingsTitle} accessibilityRole="header">
+      <Text style={styles.settingsTitle} maxFontSizeMultiplier={MAX_TITLE_SCALE} accessibilityRole="header">
         {translate("settings.title")}
       </Text>
 
@@ -369,7 +370,7 @@ export function SettingsScreen() {
                   <Text style={styles.settingsBackText}>{translate("settings.title")}</Text>
                 </Pressable>
               )}
-              <Text style={styles.settingsTitle} accessibilityRole="header">
+              <Text style={styles.settingsTitle} maxFontSizeMultiplier={MAX_TITLE_SCALE} accessibilityRole="header">
                 {translate(PAGE_TITLE_KEYS[page])}
               </Text>
             </View>

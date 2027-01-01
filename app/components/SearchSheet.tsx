@@ -6,10 +6,12 @@ import type { MediaSearch } from "../hooks/useMediaSearch";
 import { formatDuration, hasPositiveDuration } from "../lib/format";
 import { displayTitle } from "../lib/title";
 import { withFeedback } from "../styles/interactive";
+import { useLineLimit } from "../hooks/useLineLimit";
 import { useStyles } from "../styles/useStyles";
 
 function ResultRow({ entry, onPick }: { entry: PlaylistEntry; onPick: () => void }) {
   const styles = useStyles();
+  const lines = useLineLimit();
   const details = [entry.uploader, hasPositiveDuration(entry.duration) ? formatDuration(entry.duration) : null].filter(Boolean).join(" · ");
   return (
     <Pressable
@@ -24,11 +26,11 @@ function ResultRow({ entry, onPick }: { entry: PlaylistEntry; onPick: () => void
         <View style={styles.playlistEntryThumbnail} />
       )}
       <View style={styles.playlistEntryInfo}>
-        <Text style={styles.playlistEntryTitle} numberOfLines={2}>
+        <Text style={styles.playlistEntryTitle} numberOfLines={lines(2)}>
           {displayTitle(entry.title)}
         </Text>
         {details !== "" && (
-          <Text style={styles.previewMeta} numberOfLines={1}>
+          <Text style={styles.previewMeta} numberOfLines={lines(1)}>
             {details}
           </Text>
         )}

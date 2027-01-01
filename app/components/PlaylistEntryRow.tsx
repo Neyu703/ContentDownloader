@@ -2,6 +2,7 @@ import { Image, Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import type { PlaylistEntry } from "../downloader/types";
 import { formatDuration, hasPositiveDuration } from "../lib/format";
+import { useLineLimit } from "../hooks/useLineLimit";
 import { useStyles } from "../styles/useStyles";
 import { displayTitle } from "../lib/title";
 import { Pop } from "../motion/Pop";
@@ -24,6 +25,7 @@ export function PlaylistEntryRow({
   disabled?: boolean;
 }) {
   const styles = useStyles();
+  const lines = useLineLimit();
   const { colors } = useTheme();
   const { t: translate } = useTranslation();
   const details = [
@@ -48,7 +50,7 @@ export function PlaylistEntryRow({
         <Image testID="playlist-entry-thumbnail" source={{ uri: entry.thumbnail }} style={styles.playlistEntryThumbnail} />
       )}
       <View style={styles.playlistEntryInfo}>
-        <Text style={styles.playlistEntryTitle} numberOfLines={2}>
+        <Text style={styles.playlistEntryTitle} numberOfLines={lines(2)}>
           {displayTitle(entry.title)}
         </Text>
         {details.length > 0 && <Text style={styles.previewMeta}>{details.join(" · ")}</Text>}

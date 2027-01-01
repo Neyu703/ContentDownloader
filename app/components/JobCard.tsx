@@ -21,6 +21,7 @@ import { wholeOf } from "../lib/tracks";
 import { Pop } from "../motion/Pop";
 import { EASE_OUT, NATIVE_DRIVER, OPEN_MS } from "../motion/tokens";
 import { withFeedback } from "../styles/interactive";
+import { useLineLimit } from "../hooks/useLineLimit";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
 import { Icon, type IconName } from "./Icon";
@@ -70,6 +71,7 @@ export function JobCard({
   onSave?: (filenameOverride?: string) => Promise<void>;
 }) {
   const styles = useStyles();
+  const lines = useLineLimit();
   const { t: translate } = useTranslation();
   const { colors } = useTheme();
   const isReduced = useReducedMotion();
@@ -181,7 +183,7 @@ export function JobCard({
     : null;
   const statusLine = (
     <>
-      <Text style={styles.statusText} numberOfLines={2}>
+      <Text style={styles.statusText} numberOfLines={lines(2)}>
         {phaseLabel}
         {isStalled ? translate("jobCard.stalledSuffix") : ""}
       </Text>
@@ -215,7 +217,7 @@ export function JobCard({
               accessibilityLabel={translate("jobCard.renameAccessibilityLabel")}
             />
           ) : (
-            <Text style={styles.jobTitle} numberOfLines={2}>
+            <Text style={styles.jobTitle} numberOfLines={lines(2)}>
               {displayTitle(job.title) ?? job.url}
             </Text>
           )}
@@ -262,7 +264,7 @@ export function JobCard({
                   <ProgressBar value={job.progress ?? undefined} label={phaseLabel} scale={jobScale} />
                 )}
                 {/* Always there, so that the first figures do not push anything down. */}
-                <Text style={styles.statusFigures} numberOfLines={1}>
+                <Text style={styles.statusFigures} numberOfLines={lines(1)}>
                   {(!isPaused && coreLineText) || " "}
                 </Text>
               </View>

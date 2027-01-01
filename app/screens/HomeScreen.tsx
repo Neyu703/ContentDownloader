@@ -29,7 +29,7 @@ import { findLinks } from "../lib/links";
 import { detectPlatformId } from "../lib/platformDetection";
 import { displayTitle } from "../lib/title";
 import type { RootTabParamList } from "../navigation/types";
-import { useTopInset } from "../styles/useTopInset";
+import { useTopInset } from "../styles/useInsets";
 import { useStyles } from "../styles/useStyles";
 
 /** A scroll view that is switched off swallows every swipe in a browser, where one without overflow is in nobody's way. */

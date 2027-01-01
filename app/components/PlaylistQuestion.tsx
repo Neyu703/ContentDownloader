@@ -1,6 +1,7 @@
 import { Text } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Button, Sheet } from "@neyu703/react-lib/native";
+import { useLineLimit } from "../hooks/useLineLimit";
 import { useStyles } from "../styles/useStyles";
 
 /** Asks what a link to a video inside a playlist stands for. */
@@ -17,11 +18,12 @@ export function PlaylistQuestion({
   onClose: () => void;
 }) {
   const styles = useStyles();
+  const lines = useLineLimit();
   const { t: translate } = useTranslation();
   return (
     <Sheet open={isOpen} onClose={onClose} title={translate("playlistQuestion.title")}>
       {videoTitle && (
-        <Text style={styles.shareSheetLink} numberOfLines={2}>
+        <Text style={styles.shareSheetLink} numberOfLines={lines(2)}>
           {videoTitle}
         </Text>
       )}

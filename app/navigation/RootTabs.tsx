@@ -1,13 +1,15 @@
 import { createBottomTabNavigator, type BottomTabBarButtonProps } from "@react-navigation/bottom-tabs";
 import { PlatformPressable } from "@react-navigation/elements";
 import { useTranslation } from "react-i18next";
+import { useWindowDimensions } from "react-native";
 import { Icon, type IconName } from "../components/Icon";
 import { Pop } from "../motion/Pop";
 import { useReducedMotion } from "@neyu703/react-lib/native";
 import { HistoryScreen } from "../screens/HistoryScreen";
 import { HomeScreen } from "../screens/HomeScreen";
 import { SettingsScreen } from "../screens/SettingsScreen";
-import { makeNavigationStyles } from "../styles/navigation";
+import { makeNavigationStyles, makeTabBarScale } from "../styles/navigation";
+import { useBottomInset } from "../styles/useInsets";
 import { useTheme } from "../theme/ThemeContext";
 import { useBackground } from "../backgrounds/BackgroundContext";
 import type { RootTabParamList } from "./types";
@@ -36,6 +38,7 @@ export function RootTabs() {
   const isReduced = useReducedMotion();
   const { isActive: isBackgroundActive } = useBackground();
   const navigationStyles = makeNavigationStyles(colors, isBackgroundActive);
+  const scaled = makeTabBarScale(useWindowDimensions().fontScale, useBottomInset());
 
   // React Navigation's default (non-Material) tab bar button renders with pressOpacity=1 and no
   // hoverEffect (see @react-navigation/bottom-tabs's BottomTabItem), so it has zero visual feedback
@@ -54,7 +57,10 @@ export function RootTabs() {
         // content visibly bleeding through wherever the new screen's content didn't fully cover it.
         // "shift" also says where the tab lies: later ones come from the right.
         animation: isReduced ? "fade" : "shift",
-        tabBarStyle: navigationStyles.tabBar,
+        tabBarStyle: [navigationStyles.tabBar, scaled.bar],
+        tabBarLabelStyle: scaled.label,
+        // The label grows through its own size above, together with the bar.
+        tabBarAllowFontScaling: false,
         tabBarActiveTintColor: colors.accentText,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarButton: renderTabBarButton,

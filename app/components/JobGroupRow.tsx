@@ -11,6 +11,7 @@ import { displayTitle } from "../lib/title";
 import { SwipeAway } from "../motion/SwipeAway";
 import { EASE_OUT, NATIVE_DRIVER, OPEN_MS } from "../motion/tokens";
 import { withFeedback } from "../styles/interactive";
+import { useLineLimit } from "../hooks/useLineLimit";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
 import { Icon } from "./Icon";
@@ -55,6 +56,7 @@ export function JobGroupRow({
   children: ReactNode;
 }) {
   const styles = useStyles();
+  const lines = useLineLimit();
   const { colors } = useTheme();
   const { t: translate } = useTranslation();
   const { preferences } = useDisplayPreferences();
@@ -101,7 +103,7 @@ export function JobGroupRow({
                 <Icon name="chevron-forward" size={20 * scale} color={colors.textSecondary} />
               </Animated.View>
               <View style={styles.jobHeaderInfo}>
-                <Text style={styles.jobTitle} numberOfLines={2}>
+                <Text style={styles.jobTitle} numberOfLines={lines(2)}>
                   {title}
                 </Text>
                 <Text style={styles.statusFigures}>{summary.join(" · ")}</Text>
