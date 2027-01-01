@@ -492,15 +492,16 @@ async function handleJobAction(res: ServerResponse, jobId: string, action: strin
   await handleGetJob(res, jobId);
 }
 
-/** Takes finished downloads with the names they are to have, and answers with the id of a ZIP of them. */
+/** Takes finished downloads with the names they are to have, and answers with the id of a ZIP of them and the ids of the files in it. */
 async function handlePostZip(req: IncomingMessage, res: ServerResponse): Promise<void> {
   await withJsonBody(req, res, (body) => {
     const wanted = Array.isArray(body?.files) ? (body.files as { id?: unknown; name?: unknown }[]) : [];
     const files = wanted.flatMap(({ id, name }) => {
       const filePath = findFinishedFile(String(id));
-      return filePath ? [{ filePath, name: sanitizeFilename(String(name)) + path.extname(filePath) }] : [];
+      return filePath ? [{ id: String(id), filePath, name: sanitizeFilename(String(name)) + path.extname(filePath) }] : [];
     });
-    if (files.length > 0) sendJson(res, 200, { id: prepareZip(files), count: files.length });
+    // The ids tell the page which files are in it; older pages only know the count.
+    if (files.length > 0) sendJson(res, 200, { id: prepareZip(files), count: files.length, ids: files.map((file) => file.id) });
     else sendJson(res, 404, { errorKey: "errors.fileExpired" });
   });
 }

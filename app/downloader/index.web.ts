@@ -510,9 +510,13 @@ export const downloader: Downloader = {
       const { pathname, searchParams } = new URL(result!, window.location.href);
       return { id: pathname.split("/").pop(), name: searchParams.get("name") };
     });
-    const { id } = await postJson<{ id: string }>("/api/zip", { files });
+    // Older servers don't name the files they took.
+    const { id, ids } = await postJson<{ id: string; ids?: string[] }>("/api/zip", { files });
     startBrowserDownload(`${SERVER_URL}/api/download/${id}?name=${encodeURIComponent(title)}`);
-    for (const job of finishedJobs) patchJob(job.id, { savedTo: { folder: null } });
+    finishedJobs.forEach((job, index) => {
+      if (!ids || ids.includes(files[index].id!)) patchJob(job.id, { savedTo: { folder: null } });
+      else patchJob(job.id, { phase: "error", errorKey: "errors.fileExpired" });
+    });
   },
 
   async openFile(job) {

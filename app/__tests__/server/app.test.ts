@@ -705,7 +705,7 @@ describe("/api/zip", () => {
     const files = [{ id, name: "So/ng" }, { id: "33333333-1111-1111-1111-111111111111", name: "x" }, { id: "../cookies", name: "y" }];
 
     const { body } = await request(app).post("/api/zip").send({ files });
-    expect(body).toEqual({ id: expect.any(String), count: 1 });
+    expect(body).toEqual({ id: expect.any(String), count: 1, ids: [id] });
     const res = await request(app).get(`/api/download/${body.id}`).query({ name: "Mix" });
     expect(res.headers["content-type"]).toBe("application/zip");
     expect(res.headers["content-disposition"]).toContain("Mix.zip");

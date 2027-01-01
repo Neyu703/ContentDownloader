@@ -83,6 +83,19 @@ it("downloads several files as one ZIP under their names, and marks them as save
   expect(jobs().map(({ savedTo }) => savedTo)).toEqual([{ folder: null }, { folder: null }]);
 });
 
+it("shows the files that the server left out of the ZIP as expired, and not as saved", async () => {
+  Object.assign(globalThis.window, { location: { href: "http://localhost:3001/" } });
+  keep(job(), job({ id: "b", result: "/api/download/r2?name=Gone", createdAt: 3 }));
+  fetchMock.mockResolvedValue(answer({ id: "zip-1", count: 1, ids: ["r1"] }));
+  const { downloader, jobs } = await openPage();
+  await downloader.saveAsZip!(jobs(), "My mix");
+  expect(jobs()).toMatchObject([
+    { id: "a", phase: "done", savedTo: { folder: null } },
+    { id: "b", phase: "error", errorKey: "errors.fileExpired" },
+  ]);
+  expect(jobs()[1].savedTo).toBeUndefined();
+});
+
 describe("downloads after a reload", () => {
   it("asks again for one whose server was gone, as it takes its downloads up after a restart", async () => {
     keep(job({ phase: "error", result: null, errorKey: "errors.serverUnreachable" }));
