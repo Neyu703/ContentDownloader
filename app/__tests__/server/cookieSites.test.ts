@@ -10,6 +10,13 @@ describe("cookieSites", () => {
   });
 });
 
+it("tells sites below a two-part ending apart", () => {
+  const domains = [".www.bbc.co.uk", "shop.example.co.uk", ".www.example.com.au", "m.example.de", "co.uk"];
+  expect(cookieSites(domains.map((domain) => cookie(domain)).join("\n"))).toEqual(["bbc.co.uk", "co.uk", "example.co.uk", "example.com.au", "example.de"]);
+  const two = [cookie(".www.bbc.co.uk"), cookie("shop.example.co.uk")].join("\n");
+  expect(withoutSite(two, "bbc.co.uk")).toBe(cookie("shop.example.co.uk"));
+});
+
 describe("mergeCookies", () => {
   it("keeps the other sites and replaces the one that is added again", () => {
     const stored = [HEADER, cookie(".youtube.com", "old"), `#HttpOnly_${cookie(".tiktok.com")}`].join("\n");

@@ -21,6 +21,14 @@ class CookieSitesTest {
     }
 
     @Test
+    fun `sites below a two-part ending are told apart`() {
+        val text = text(cookie(".www.bbc.co.uk"), cookie("shop.example.co.uk"), cookie(".www.example.com.au"), cookie("m.example.de"), cookie("co.uk"))
+
+        assertEquals(listOf("bbc.co.uk", "co.uk", "example.co.uk", "example.com.au", "example.de"), cookieSites(text))
+        assertEquals(cookie("shop.example.co.uk"), withoutSite(text(cookie(".www.bbc.co.uk"), cookie("shop.example.co.uk")), "bbc.co.uk"))
+    }
+
+    @Test
     fun `mergeCookies keeps the other sites and replaces the one that is added again`() {
         val tiktok = "#HttpOnly_" + cookie(".tiktok.com")
         val stored = text(HEADER, cookie(".youtube.com", "old"), tiktok)
