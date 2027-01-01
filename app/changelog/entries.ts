@@ -9,6 +9,18 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.33.0",
+    date: "2027-01-01",
+    notes: {
+      de: [
+        "Neue App-Icons: acht Motive mit je vier Variationen, mit Vorschau auf hellem und dunklem Startbildschirm. Sanduhr, Mondnacht, Ernte und Klassisch sind durch ähnliche neue Icons ersetzt.",
+      ],
+      en: [
+        "New app icons: eight motifs with four variations each, previewed on a light and a dark home screen. Hourglass, Moonlit night, Harvest and Classic are replaced by similar new icons.",
+      ],
+    },
+  },
+  {
     version: "1.32.0",
     date: "2027-01-01",
     notes: {
