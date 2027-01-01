@@ -11,13 +11,19 @@ data class DownloadOptions(
     /** The place in a playlist such as "03": goes in front of the name and, as a number, into the tags of an audio file. */
     val position: String? = null,
     /** Folder inside the chosen one that the file is saved into. */
-    val subfolder: String? = null
+    val subfolder: String? = null,
+    /** Language tag of the sound; without it, or if there is none in it, yt-dlp takes the original. */
+    val audioLanguage: String? = null,
+    /** Keeps the name out of notifications. */
+    val isPrivate: Boolean = false
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
         "playsEverywhere" to playsEverywhere,
         "skipSegments" to skipSegments,
         "nameParts" to nameParts,
         "position" to position,
-        "subfolder" to subfolder
+        "subfolder" to subfolder,
+        "audioLanguage" to audioLanguage,
+        "isPrivate" to isPrivate
     )
 }

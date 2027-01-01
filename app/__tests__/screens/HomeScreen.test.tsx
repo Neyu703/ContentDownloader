@@ -78,6 +78,8 @@ function makeDownloader(overrides: Record<string, unknown> = {}) {
     moveToFront: jest.fn().mockResolvedValue(undefined),
     removeJob: jest.fn(),
     getPlaylistInfo: jest.fn(),
+    getStorage: jest.fn().mockResolvedValue({ usedMB: 0, freeMB: 50_000 }),
+    getLanguageName: jest.fn((tag: string) => `Sprache ${tag}`),
     ...overrides,
   };
 }
@@ -279,6 +281,45 @@ describe("preview debounce", () => {
     await act(() => jest.advanceTimersByTimeAsync(600));
     expect(screen.getByText(/wird nach dem Laden umgewandelt/)).toBeTruthy();
     await AsyncStorage.clear();
+  });
+
+  it("offers the languages of a video, and asks only for another one than the original", async () => {
+    const sounds = [["de", -1], ["en-US", 10]].map(([language, language_preference]) => ({ vcodec: "none", acodec: "opus", language, language_preference }));
+    const getVideoInfo = jest.fn().mockResolvedValue({ title: "A Video", duration: 90, thumbnail: null, uploader: null, formats: sounds });
+    mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview: jest.fn() });
+    await render(<HomeScreen />);
+    const enter = async () => {
+      await fireEvent.changeText(screen.getByLabelText("Link zum Herunterladen"), "https://youtu.be/abc");
+      await act(() => jest.advanceTimersByTimeAsync(600));
+    };
+    await enter();
+    await fireEvent.press(screen.getByText("Herunterladen"));
+    expect(mockDownloader.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ audioLanguage: null }));
+
+    await enter();
+    await fireEvent.press(screen.getByText("Sprache en · Original"));
+    await fireEvent.press(screen.getByText("Sprache de"));
+    await fireEvent.press(screen.getByText("Herunterladen"));
+    expect(mockDownloader.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ audioLanguage: "de" }));
+  });
+
+  it("warns beforehand when a download will not fit, and shows the storage", async () => {
+    const getVideoInfo = jest.fn().mockResolvedValue({ title: "A Video", duration: 3600, thumbnail: null, uploader: null });
+    const getStorage = jest.fn().mockResolvedValue({ usedMB: 7, freeMB: 100 });
+    mockDownloader = makeDownloader({ getVideoInfo, getStorage, updateJobPreview: jest.fn() });
+    await render(<HomeScreen />);
+    await fireEvent.changeText(screen.getByLabelText("Link zum Herunterladen"), "https://youtu.be/abc");
+    await act(() => jest.advanceTimersByTimeAsync(600));
+    expect(screen.getByText(/etwa 274\.7 MB frei sein, es sind 100\.0 MB/)).toBeTruthy();
+    await fireEvent.press(screen.getByText("Speicher ansehen"));
+    await act(() => jest.advanceTimersByTimeAsync(600));
+    expect(screen.getByText("7.0 MB")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Schließen"));
+
+    getStorage.mockRejectedValue(new Error("old server"));
+    await fireEvent.changeText(screen.getByLabelText("Link zum Herunterladen"), "https://youtu.be/def");
+    await act(() => jest.advanceTimersByTimeAsync(600));
+    expect(screen.queryByText(/Der Platz wird knapp/)).toBeNull();
   });
 
   it("renders the preview thumbnail when the fetched info includes one", async () => {
@@ -1419,6 +1460,29 @@ describe("actions for the whole list", () => {
     expect(mockDownloader.cancel).not.toHaveBeenCalled();
     await act(() => onAppState("background"));
     expect(mockDownloader.cancel).toHaveBeenCalledTimes(2);
+  });
+
+  it("removes cleared downloads for good when the app is left", async () => {
+    await render(<HomeScreen />);
+    await mockDownloader.push(running);
+    await fireEvent.press(screen.getByText("Fertige entfernen"));
+    await act(() => onAppState("active"));
+    expect(mockDownloader.removeJob).not.toHaveBeenCalled();
+    await act(() => onAppState("background"));
+    expect(mockDownloader.removeJob.mock.calls).toEqual([["c"]]);
+  });
+
+  it("says that a download waits for yt-dlp", async () => {
+    await render(<HomeScreen />);
+    await mockDownloader.push([makeJob({ phase: "queued" })], { phase: "updating", message: "setup.updating" });
+    expect(screen.getByText("Wartet, bis yt-dlp bereit ist")).toBeTruthy();
+  });
+
+  it("switches the history off in plain sight", async () => {
+    await render(<HomeScreen />);
+    await fireEvent.press(screen.getByRole("switch", { name: "Nicht in den Verlauf" }));
+    expect(screen.getByRole("switch", { name: "Nicht in den Verlauf" })).toBeChecked();
+    expect(screen.getByText(/bleiben aus dem Verlauf/)).toBeTruthy();
   });
 
   it("starts each failed download once more", async () => {

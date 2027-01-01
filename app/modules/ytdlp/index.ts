@@ -4,7 +4,7 @@
    file (its only runtime line is the default export below), not an actual untested line. */
 import { NativeModule, requireNativeModule } from "expo-modules-core";
 import type { JobPhase, PlaylistEntry, PlaylistInfo, SetupPhase } from "../../shared-types";
-import type { VideoInfo } from "../../downloader/types";
+import type { StorageStatus, VideoInfo } from "../../downloader/types";
 
 export type { JobPhase, SetupPhase };
 /** Native mirrors of the shared playlist types — same shape, kept under the "Native"-prefixed naming convention used throughout this file. */
@@ -54,7 +54,7 @@ export interface NativeJob {
   /** Had already ended when the app was started. */
   isFromLastRun: boolean;
   /** The ones of the request that matter after the download too. */
-  options: Pick<NativeRequest, "position" | "subfolder">;
+  options: Pick<NativeRequest, "position" | "subfolder" | "audioLanguage" | "isPrivate">;
   createdAt: number;
   startedAt: number | null;
   finishedAt: number | null;
@@ -83,6 +83,10 @@ export interface NativeRequest {
   position: string | null;
   /** Folder inside the chosen one that the file is saved into. */
   subfolder: string | null;
+  /** Language tag of the sound, null for the original. */
+  audioLanguage: string | null;
+  /** Notifications do not name it. */
+  isPrivate: boolean;
 }
 
 /** `formats` is the JSON of a list of SourceFormat, or null if the source names none. */
@@ -121,6 +125,9 @@ declare class NativeYtdlp extends NativeModule<YtdlpEvents> {
   moveToFront(id: string): Promise<void>;
   /** Dismisses a single finished (done/error/cancelled) job. No-op for an active job. */
   removeIfFinished(id: string): Promise<void>;
+  getStorage(): Promise<StorageStatus>;
+  /** What the language with this tag is called in the language `locale`. */
+  getLanguageName(tag: string, locale: string): string;
   getEngineStatus(): Promise<NativeEngineStatus>;
   /** Rejects with "errors.engineBusy" while downloads are running. */
   updateEngine(): Promise<NativeEngineStatus>;

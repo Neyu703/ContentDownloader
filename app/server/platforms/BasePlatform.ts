@@ -29,14 +29,24 @@ const PLAYS_EVERYWHERE = [`bestvideo*${H264}+bestaudio${AAC}`, `best${H264}${AAC
 /** A stream that already has the wanted codec is kept as it is instead of being encoded once more. */
 const AUDIO_SOURCES: Record<string, string> = { m4a: `bestaudio${AAC}/bestaudio/best`, opus: "bestaudio[acodec=opus]/bestaudio/best" };
 
+/**
+ * The same selection with sound in `language` before the one without that wish. Mirrored in BasePlatform.kt.
+ * "bestvideo" without the star: a video that brings its own sound would keep that one.
+ */
+function inLanguage(selector: string, language: string | undefined): string {
+  if (!language) return selector;
+  const inWanted = selector.split("/").map((choice) => `${choice.replace("bestvideo*", "bestvideo")}[language=${language}]`);
+  return [...inWanted, selector].join("/");
+}
+
 /** Whether only SponsorBlock did not answer; yt-dlp then finishes the file and reports a failure all the same. */
 function isOnlySponsorBlockMissing(err: unknown): boolean {
   const errors = errorMessage(err).split("\n").filter((line) => line.startsWith("ERROR:"));
   return errors.length > 0 && errors.every((line) => line.includes("SponsorBlock"));
 }
 
-function toSourceFormat({ ext, vcodec, acodec, width, height, filesize, filesize_approx, tbr }: SourceFormat): SourceFormat {
-  return { ext, vcodec, acodec, width, height, filesize, filesize_approx, tbr };
+function toSourceFormat({ ext, vcodec, acodec, width, height, filesize, filesize_approx, tbr, language, language_preference }: SourceFormat): SourceFormat {
+  return { ext, vcodec, acodec, width, height, filesize, filesize_approx, tbr, language, language_preference };
 }
 
 /** A numeric audio quality is an MP3 bitrate, every other one names the codec itself. */
@@ -96,11 +106,11 @@ export abstract class BasePlatform implements Platform {
     return [];
   }
 
-  buildFormatArgs(format: MediaFormat, quality: string, { playsEverywhere, trackNumber }: DownloadOptions = STANDARD_OPTIONS): string[] {
+  buildFormatArgs(format: MediaFormat, quality: string, { playsEverywhere, trackNumber, audioLanguage }: DownloadOptions = STANDARD_OPTIONS): string[] {
     if (format === "audio") {
       return [
         "-f",
-        AUDIO_SOURCES[quality] ?? "bestaudio/best",
+        inLanguage(AUDIO_SOURCES[quality] ?? "bestaudio/best", audioLanguage),
         "-x",
         "--audio-format",
         audioExt(quality),
@@ -115,7 +125,7 @@ export abstract class BasePlatform implements Platform {
     // Sorted by "res", the shorter side, instead of filtered by height: a portrait video is higher than its quality says.
     return [
       "-f",
-      playsEverywhere ? PLAYS_EVERYWHERE : "bestvideo*+bestaudio/best",
+      inLanguage(playsEverywhere ? PLAYS_EVERYWHERE : "bestvideo*+bestaudio/best", audioLanguage),
       ...(quality === "best" ? [] : ["-S", `res:${quality}`]),
       playsEverywhere ? "--recode-video" : "--merge-output-format",
       "mp4",

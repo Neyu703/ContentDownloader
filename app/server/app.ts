@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { hasValidKey } from "./auth.js";
 import { deleteCookies, getCookiesStatus, saveCookies } from "./cookies.js";
-import { deleteDownloadFiles } from "./downloadFiles.js";
+import { deleteDownloadFiles, getStorage } from "./downloadFiles.js";
 import { cancelDownload, DownloadPausedError, enqueueDownload, moveDownloadToFront, pauseDownload, resumeDownload } from "./downloadQueue.js";
 import { AUDIO_QUALITIES, DOWNLOADS_DIR, getEngineStatus, SEGMENT_KINDS, updateEngineNow, VIDEO_QUALITIES } from "./environment.js";
 import { createJob, finishJob, getJob, markPaused, markResumed, removeJob, updateJob } from "./jobStore.js";
@@ -23,6 +23,7 @@ const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const PAGES_ORIGIN = "https://neyu703.github.io";
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const DOWNLOAD_ID_PATTERN = /^[0-9a-f-]{36}$/i;
+const LANGUAGE_TAG_PATTERN = /^[a-z]{2,3}(-[a-z0-9]{1,8})*$/i;
 // Every request body is a handful of short fields or a cookies.txt export (at most tens of KB) —
 // a generous but bounded limit blocks abuse without risking a legitimate request.
 const JSON_BODY_LIMIT = 512 * 1024;
@@ -290,6 +291,8 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
       playsEverywhere: body?.playsEverywhere === true,
       // They end up in yt-dlp's command, so only known ones may pass.
       skipSegments: SEGMENT_KINDS.filter((kind) => wantedSegments.includes(kind)),
+      // Part of a command too.
+      audioLanguage: typeof body?.audioLanguage === "string" && LANGUAGE_TAG_PATTERN.test(body.audioLanguage) ? body.audioLanguage : undefined,
       trackNumber: Number.isSafeInteger(body?.trackNumber) ? Number(body?.trackNumber) : undefined,
     };
 
@@ -547,6 +550,7 @@ const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: Ser
     if (method === "POST" && pathname === "/api/cookies") return await handlePostCookies(req, res);
     if (method === "DELETE" && pathname === "/api/cookies") return await handleDeleteCookies(res);
 
+    if (method === "GET" && pathname === "/api/storage") return sendJson(res, 200, getStorage());
     if (method === "GET" && pathname === "/api/engine") return sendJson(res, 200, getEngineStatus());
     if (method === "POST" && pathname === "/api/engine") return sendJson(res, 200, await updateEngineNow());
 

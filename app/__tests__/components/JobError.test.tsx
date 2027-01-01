@@ -11,6 +11,14 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 
 jest.mock("../../downloader", () => ({ downloader: {} }));
 
+jest.mock("../../components/StorageSheet", () => {
+  const { Text } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    StorageSheet: ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) =>
+      isOpen ? <Text onPress={onClose}>Speicher-Dialog</Text> : null,
+  };
+});
+
 jest.mock("../../components/CookieImportModal", () => {
   const { Text } = jest.requireActual<typeof import("react-native")>("react-native");
   return {
@@ -56,6 +64,13 @@ describe("JobError", () => {
     expect(screen.getByText("Video unavailable")).toBeTruthy();
     await fireEvent.press(screen.getByText("Weniger anzeigen"));
     expect(screen.getByText("Mehr zum Fehler")).toBeTruthy();
+  });
+
+  it("leads to the storage when that is full", async () => {
+    await render(<JobError job={{ ...JOB, errorKey: "errors.storageFull" }} />);
+    await fireEvent.press(screen.getByText("Speicher ansehen"));
+    await fireEvent.press(screen.getByText("Speicher-Dialog"));
+    expect(screen.queryByText("Speicher-Dialog")).toBeNull();
   });
 
   it("opens the cookie import when a login would help", async () => {

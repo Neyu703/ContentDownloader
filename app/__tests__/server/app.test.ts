@@ -135,6 +135,11 @@ describe("/api/cookies", () => {
   });
 });
 
+it("GET /api/storage tells what the files take up and what is free", async () => {
+  fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
+  expect((await request(app).get("/api/storage")).body).toEqual({ usedMB: expect.any(Number), freeMB: expect.any(Number) });
+});
+
 describe("/api/engine", () => {
   it("tells which yt-dlp is in use and updates it", async () => {
     expect((await request(app).get("/api/engine")).body).toEqual({ version: "1", updatedAt: null });
@@ -320,6 +325,8 @@ describe("POST /api/convert", () => {
   it.each([
     [{}, { playsEverywhere: false, skipSegments: [] }],
     [{ trackNumber: 3 }, { playsEverywhere: false, skipSegments: [], trackNumber: 3 }],
+    [{ audioLanguage: "es-419" }, { playsEverywhere: false, skipSegments: [], audioLanguage: "es-419" }],
+    [{ audioLanguage: "de]/best" }, { playsEverywhere: false, skipSegments: [] }],
     [{ trackNumber: "3 --exec rm" }, { playsEverywhere: false, skipSegments: [] }],
     [{ playsEverywhere: true, skipSegments: ["intro", "--exec rm", 3] }, { playsEverywhere: true, skipSegments: ["intro"] }],
   ])("takes over only options it knows from %j", async (sent, options) => {

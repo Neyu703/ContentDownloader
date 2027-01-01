@@ -84,7 +84,9 @@ object JobStore {
         json.getJSONArray("skipSegments").texts(),
         json.getJSONArray("nameParts").texts(),
         json.text("position"),
-        json.text("subfolder")
+        json.text("subfolder"),
+        json.text("audioLanguage"),
+        json.optBoolean("isPrivate")
     )
 
     private fun JSONArray.texts(): List<String> = (0 until length()).map(::getString)

@@ -32,6 +32,7 @@
     <string name="notification_save">Save</string>
     <string name="notification_save_all">Save all</string>
     <string name="notification_share">Share</string>
+    <string name="notification_private">Private download</string>
     <string name="notification_play">Play</string>
     <string name="notification_saved">Saved</string>
     <string name="notification_save_failed">Saving failed</string>

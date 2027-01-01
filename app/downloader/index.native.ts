@@ -43,6 +43,8 @@ function toJobState(job: NativeJob): JobState {
     groupTitle: job.groupTitle,
     playlistPosition: job.options.position,
     subfolder: job.options.subfolder,
+    audioLanguage: job.options.audioLanguage,
+    isPrivate: job.options.isPrivate,
   };
 }
 
@@ -137,7 +139,8 @@ export const downloader: Downloader = {
 
   async enqueue(request: DownloadRequest) {
     requestNotifications();
-    await ensureInitialized();
+    // Not awaited: the download is listed at once and waits for this itself.
+    ensureInitialized().catch(() => {});
     const options = await loadDownloadOptions();
     return Ytdlp.enqueue({
       url: request.url,
@@ -155,6 +158,8 @@ export const downloader: Downloader = {
       nameParts: options.nameParts,
       position: (options.isNumberingPlaylists && request.playlistPosition) || null,
       subfolder: (options.hasPlaylistFolders && request.groupTitle) || null,
+      audioLanguage: request.audioLanguage ?? null,
+      isPrivate: request.isPrivate || options.isPrivate,
     });
   },
 
@@ -202,6 +207,10 @@ export const downloader: Downloader = {
   async saveDebugLog() {
     await Ytdlp.saveToDownloads(await Ytdlp.getDebugLogFile(), REPORT_FILENAME, "text/plain", null);
   },
+
+  getLanguageName: (tag: string) => Ytdlp.getLanguageName(tag, i18n.language),
+
+  getStorage: () => Ytdlp.getStorage(),
 
   async getEngineStatus() {
     return toEngineStatus(await Ytdlp.getEngineStatus());

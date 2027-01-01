@@ -18,6 +18,7 @@ export interface MediaItem {
   title: string | null;
   uploader?: string | null;
   thumbnail?: string | null;
+  isPrivate?: boolean;
 }
 
 /** Browsers on a desktop often cannot share. */
@@ -60,8 +61,8 @@ export function MediaActionsSheet({
     setError(null);
     setIsStarting(true);
     try {
-      const { url, title, uploader, thumbnail } = media;
-      await downloader.enqueue({ url, format, quality, title, uploader, thumbnail });
+      const { url, title, uploader, thumbnail, isPrivate } = media;
+      await downloader.enqueue({ url, format, quality, title, uploader, thumbnail, isPrivate });
       onClose();
       onStarted?.();
     } catch (err) {

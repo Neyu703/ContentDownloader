@@ -26,13 +26,15 @@ interface JobRowProps {
   /** Was already there when the screen opened, so it does not fold in. */
   startsOpen: boolean;
   isSharing: boolean;
+  /** yt-dlp is not ready yet, so nothing starts. */
+  isPreparing: boolean;
   /** Native only: the file can be saved to the downloads folder. */
   canSave: boolean;
   /** Has to stay the same object between renders. */
   actions: JobRowActions;
 }
 
-function JobRowContent({ job, now, isFirst, canMoveToFront, isDismissed, startsOpen, isSharing, canSave, actions }: JobRowProps) {
+function JobRowContent({ job, now, isFirst, canMoveToFront, isDismissed, startsOpen, isSharing, isPreparing, canSave, actions }: JobRowProps) {
   const styles = useStyles();
   return (
     <Fold isOpen={!isDismissed} startsOpen={startsOpen}>
@@ -47,6 +49,7 @@ function JobRowContent({ job, now, isFirst, canMoveToFront, isDismissed, startsO
         onRetry={() => actions.onRetry(job)}
         onShare={(filenameOverride) => actions.onShare(job, filenameOverride)}
         isSharing={isSharing}
+        isPreparing={isPreparing}
         onSave={canSave ? (filenameOverride) => actions.onSave(job, filenameOverride) : undefined}
       />
     </Fold>

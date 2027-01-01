@@ -17,6 +17,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 private const val STATE_EVENT = "onStateChange"
 
@@ -66,7 +67,10 @@ class YtdlpModule : Module() {
                 JobMetadata(it, text("thumbnail"), text("uploader"), (request["duration"] as Number?)?.toDouble(), text("uploadDate"))
             }
             val texts = { name: String -> (request[name] as List<*>).map { it as String } }
-            val options = DownloadOptions(request["playsEverywhere"] as Boolean, texts("skipSegments"), texts("nameParts"), text("position"), text("subfolder"))
+            val options = DownloadOptions(
+                request["playsEverywhere"] as Boolean, texts("skipSegments"), texts("nameParts"), text("position"), text("subfolder"),
+                text("audioLanguage"), request["isPrivate"] as Boolean
+            )
             DownloadQueue.enqueue(
                 context, text("url")!!, text("format")!!, text("quality")!!, text("groupId"), text("groupTitle"), metadata, options
             )
@@ -102,6 +106,15 @@ class YtdlpModule : Module() {
 
         AsyncFunction("removeIfFinished") { id: String ->
             DownloadQueue.removeIfFinished(id)
+        }
+
+        AsyncFunction("getStorage") {
+            DownloadQueue.storage(context)
+        }
+
+        // Hermes has no Intl.DisplayNames.
+        Function("getLanguageName") { tag: String, locale: String ->
+            Locale.forLanguageTag(tag).getDisplayName(Locale.forLanguageTag(locale))
         }
 
         AsyncFunction("getEngineStatus") {

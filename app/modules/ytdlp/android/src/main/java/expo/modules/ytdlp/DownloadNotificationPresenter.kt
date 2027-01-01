@@ -18,6 +18,10 @@ internal val PENDING_INTENT_FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingInten
 internal fun Context.notificationManager(): NotificationManager =
     getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
+/** What a notification calls a download: anyone who looks at the phone can read it. */
+internal fun Context.nameOf(job: DownloadJob, title: String?): String =
+    if (job.options.isPrivate) getString(R.string.notification_private) else title ?: job.url
+
 internal fun Context.openAppIntent(): PendingIntent? {
     val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return null
     // That is the alias of the current app icon. A notification outlives a change of the icon, the activity behind it stays.
@@ -32,7 +36,7 @@ class DownloadNotificationPresenter(private val context: Context) {
         val percent = job?.progress?.toInt() ?: 0
         val indeterminate = job?.progress == null
 
-        val title = job?.title ?: setupPhaseLabel(DownloadQueue.setupPhase)
+        val title = job?.title?.let { context.nameOf(job, it) } ?: setupPhaseLabel(DownloadQueue.setupPhase)
         val text = buildString {
             append(if (job != null) phaseLabel(job.phase) else context.getString(R.string.notification_please_wait))
             job?.progress?.let { append(" · ${it.toInt()} %") }
@@ -64,7 +68,7 @@ class DownloadNotificationPresenter(private val context: Context) {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_pause)
             .setContentTitle(context.resources.getQuantityString(R.plurals.notification_paused, jobs.size, jobs.size))
-            .setContentText(first.title ?: first.url)
+            .setContentText(context.nameOf(first, first.title))
             .setAutoCancel(true)
             .setSilent(true)
             .addAction(0, context.getString(R.string.notification_resume), serviceIntent(ACTION_RESUME_ALL))

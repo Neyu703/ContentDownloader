@@ -47,6 +47,13 @@ function makeJob(overrides: Partial<JobState> = {}): JobState {
   };
 }
 
+it("leaves out private downloads", () => {
+  mockDownloader = makeDownloader();
+  startHistoryRecording();
+  mockDownloader.push([makeJob({ phase: "done", isPrivate: true })]);
+  expect(appendHistoryEntries).not.toHaveBeenCalled();
+});
+
 it("leaves out what already ended in an earlier run", () => {
   mockDownloader = makeDownloader();
   startHistoryRecording();

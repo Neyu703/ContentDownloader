@@ -22,6 +22,8 @@ export interface DownloadOptions {
   isNumberingPlaylists: boolean;
   /** Native only: saves a playlist into a folder of its own. */
   hasPlaylistFolders: boolean;
+  /** Keeps downloads out of the history and their names out of notifications. */
+  isPrivate: boolean;
 }
 
 export const DEFAULT_DOWNLOAD_OPTIONS: DownloadOptions = {
@@ -31,6 +33,7 @@ export const DEFAULT_DOWNLOAD_OPTIONS: DownloadOptions = {
   nameParts: ["title"],
   isNumberingPlaylists: false,
   hasPlaylistFolders: false,
+  isPrivate: false,
 };
 
 /** The known values of a stored list, each once, or `fallback` if it is none. */
@@ -51,6 +54,7 @@ function parseOptions(raw: string): DownloadOptions | null {
       nameParts: nameParts.length > 0 ? nameParts : DEFAULT_DOWNLOAD_OPTIONS.nameParts,
       isNumberingPlaylists: stored.isNumberingPlaylists === true,
       hasPlaylistFolders: stored.hasPlaylistFolders === true,
+      isPrivate: stored.isPrivate === true,
     };
   } catch {
     return null;

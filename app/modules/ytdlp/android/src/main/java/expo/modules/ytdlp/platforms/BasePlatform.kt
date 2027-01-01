@@ -16,7 +16,7 @@ import java.io.File
 
 /** Two lines of JSON from a single lightweight yt-dlp call: what the video is, and what the source offers. */
 private const val METADATA_TEMPLATE = "%(.{id,title,description,thumbnail,uploader,duration,upload_date})j"
-private const val FORMATS_TEMPLATE = "%(formats.:.{ext,vcodec,acodec,width,height,filesize,filesize_approx,tbr})j"
+private const val FORMATS_TEMPLATE = "%(formats.:.{ext,vcodec,acodec,width,height,filesize,filesize_approx,tbr,language,language_preference})j"
 
 private const val H264 = "[vcodec~='^(avc|h264)']"
 private const val AAC = "[acodec~='^(mp4a|aac)']"
@@ -30,6 +30,16 @@ private val AUDIO_SOURCES = mapOf(
     "m4a" to "bestaudio$AAC/bestaudio/best",
     "opus" to "bestaudio[acodec=opus]/bestaudio/best"
 )
+
+/**
+ * The same selection with sound in [language] before the one without that wish. Mirrors server/platforms/BasePlatform.ts.
+ * "bestvideo" without the star: a video that brings its own sound would keep that one.
+ */
+private fun inLanguage(selector: String, language: String?): String {
+    if (language == null) return selector
+    val inWanted = selector.split("/").map { "${it.replace("bestvideo*", "bestvideo")}[language=$language]" }
+    return (inWanted + selector).joinToString("/")
+}
 
 /** Sits beside the finished files, in the cache folder Android may empty when space runs out. */
 private const val CACHE_DIR_NAME = "yt-dlp-cache"
@@ -93,7 +103,7 @@ abstract class BasePlatform(protected val url: String) : Platform {
     override fun requestOptions(job: DownloadJob, outputTemplate: String, cookiesPath: String?): List<Pair<String, String?>> {
         val options = mutableListOf<Pair<String, String?>>()
         if (job.format == "audio") {
-            options += "-f" to (AUDIO_SOURCES[job.quality] ?: "bestaudio/best")
+            options += "-f" to inLanguage(AUDIO_SOURCES[job.quality] ?: "bestaudio/best", job.options.audioLanguage)
             options += "-x" to null
             val ext = audioExt(job.quality)
             options += "--audio-format" to ext
@@ -101,7 +111,7 @@ abstract class BasePlatform(protected val url: String) : Platform {
             options += "--embed-metadata" to null
             job.options.position?.let { options += "--parse-metadata" to "${it.toInt()}:%(meta_track)s" }
         } else {
-            options += "-f" to if (job.options.playsEverywhere) PLAYS_EVERYWHERE else "bestvideo*+bestaudio/best"
+            options += "-f" to inLanguage(if (job.options.playsEverywhere) PLAYS_EVERYWHERE else "bestvideo*+bestaudio/best", job.options.audioLanguage)
             // Sorted by "res", the shorter side, instead of filtered by height: a portrait video is higher than its quality says.
             if (job.quality != "best") options += "-S" to "res:${job.quality}"
             options += (if (job.options.playsEverywhere) "--recode-video" else "--merge-output-format") to "mp4"

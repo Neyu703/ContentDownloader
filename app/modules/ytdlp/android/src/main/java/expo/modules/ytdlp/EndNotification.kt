@@ -36,15 +36,16 @@ class EndNotification(private val context: Context) {
     fun show(jobs: List<DownloadJob>) {
         createChannel()
         val first = jobs.first()
+        val name = context.nameOf(first, first.groupTitle ?: first.title)
         val done = jobs.filter { it.phase == JobPhase.DONE }
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(if (done.isEmpty()) android.R.drawable.stat_notify_error else R.drawable.ic_notification)
             .setContentTitle(title(first, jobs.size, done.size))
-            .setContentText(first.groupTitle ?: first.title ?: first.url)
+            .setContentText(name)
             .setAutoCancel(true)
             // Posted again after saving, which needs no second sound.
             .setOnlyAlertOnce(true)
-        detail(jobs, done)?.let { builder.setStyle(NotificationCompat.BigTextStyle().bigText("${first.groupTitle ?: first.title ?: first.url}\n$it")) }
+        detail(jobs, done)?.let { builder.setStyle(NotificationCompat.BigTextStyle().bigText("$name\n$it")) }
         context.openAppIntent()?.let { builder.setContentIntent(it) }
         addActions(builder, first, done)
         context.notificationManager().notify(idOf(first), builder.build())

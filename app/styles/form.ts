@@ -66,6 +66,11 @@ export function makeFormStyles(colors: ThemeColors, scale = 1) {
       marginTop: 12,
       gap: 12,
     },
+    // A row brings its own inset, which the panel has already.
+    formSwitch: {
+      marginTop: 4,
+      marginHorizontal: -16,
+    },
     serverNotice: {
       gap: 8,
     },

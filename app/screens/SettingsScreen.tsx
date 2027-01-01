@@ -12,6 +12,7 @@ import { ChangelogModal } from "../components/ChangelogModal";
 import { CookieImportModal } from "../components/CookieImportModal";
 import { Icon } from "../components/Icon";
 import { ReportSheet } from "../components/ReportSheet";
+import { StorageSheet } from "../components/StorageSheet";
 import { ServerKeyModal } from "../components/ServerKeyModal";
 import { WifiAccessModal } from "../components/WifiAccessModal";
 import { useServerAccess } from "../hooks/useServerAccess";
@@ -88,6 +89,7 @@ export function SettingsScreen() {
   const isPairedDevice = access === "paired" || access === "pairingRequired";
   const [isWifiVisible, setIsWifiVisible] = useState(false);
   const [isReportVisible, setIsReportVisible] = useState(false);
+  const [isStorageVisible, setIsStorageVisible] = useState(false);
   const [isServerKeyVisible, setIsServerKeyVisible] = useState(false);
   const [downloadsFolderName, setDownloadsFolderName] = useState<string | null>(null);
   const [isPickingFolder, setIsPickingFolder] = useState(false);
@@ -223,6 +225,7 @@ export function SettingsScreen() {
           iconColor={TILE.pink}
           value={translate(downloadOptions.isSkippingSegments ? "segments.on" : "segments.off")}
         />
+        <ListRow label={translate("storage.title")} icon="pie-chart" iconColor={TILE.orange} trailing="page" onClick={() => setIsStorageVisible(true)} />
         {!isPairedDevice && (
           <ListRow
             label={translate("settings.cookieImportButton")}
@@ -319,6 +322,7 @@ export function SettingsScreen() {
       <ChangelogModal visible={isChangelogVisible} onClose={() => setIsChangelogVisible(false)} />
       <CookieImportModal visible={isCookieImportVisible} onClose={() => setIsCookieImportVisible(false)} />
       <WifiAccessModal visible={isWifiVisible} onClose={() => setIsWifiVisible(false)} />
+      <StorageSheet isOpen={isStorageVisible} onClose={() => setIsStorageVisible(false)} />
       <ReportSheet isOpen={isReportVisible} onClose={() => setIsReportVisible(false)} />
       <ServerKeyModal visible={isServerKeyVisible} onClose={() => setIsServerKeyVisible(false)} />
     </View>

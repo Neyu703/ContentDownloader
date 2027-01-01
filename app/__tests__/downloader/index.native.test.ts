@@ -55,7 +55,7 @@ function nativeJob(overrides: Partial<NativeJob> = {}): NativeJob {
     saveError: null,
     saveErrorParams: null,
     isFromLastRun: false,
-    options: { position: null, subfolder: null },
+    options: { position: null, subfolder: null, audioLanguage: null, isPrivate: false },
     createdAt: 0,
     startedAt: null,
     finishedAt: null,
@@ -148,6 +148,8 @@ describe("subscribe", () => {
           groupId: null,
           groupTitle: null,
           playlistPosition: null,
+      audioLanguage: null,
+      isPrivate: false,
           subfolder: null,
         },
       ],
@@ -268,6 +270,8 @@ describe("enqueue", () => {
       nameParts: ["title"],
       position: null,
       subfolder: null,
+      audioLanguage: null,
+      isPrivate: false,
     });
     expect(id).toBe("native-job-id");
   });
@@ -294,6 +298,8 @@ describe("enqueue", () => {
       nameParts: ["title"],
       position: null,
       subfolder: null,
+      audioLanguage: null,
+      isPrivate: false,
       url: "u",
       format: "audio",
       quality: "320",
@@ -324,11 +330,41 @@ describe("playlist options", () => {
   });
 });
 
+describe("what belongs to one download", () => {
+  const request = { url: "u", format: "audio", quality: "320" } as const;
+  const lastRequest = () => mockYtdlp.enqueue.mock.lastCall![0];
+
+  it("is listed while yt-dlp is still being prepared", async () => {
+    mockYtdlp.initialize.mockReturnValueOnce(new Promise(() => {}));
+    expect(await freshDownloader().enqueue(request)).toBe("native-job-id");
+  });
+
+  it("passes on the chosen sound", async () => {
+    await freshDownloader().enqueue({ ...request, audioLanguage: "de" });
+    expect(lastRequest()).toMatchObject({ audioLanguage: "de", isPrivate: false });
+  });
+
+  it("is private by the switch or because it was before", async () => {
+    await freshDownloader({ isPrivate: true }).enqueue(request);
+    expect(lastRequest()).toMatchObject({ isPrivate: true });
+    await freshDownloader().enqueue({ ...request, isPrivate: true });
+    expect(lastRequest()).toMatchObject({ isPrivate: true });
+  });
+});
+
+it("asks native for the space and for the name of a language", async () => {
+  const downloader = freshDownloader();
+  expect(await downloader.getStorage()).toEqual({ usedMB: 1, freeMB: 2 });
+  expect(downloader.getLanguageName("fr")).toMatch(/^fr in /);
+});
+
 describe("setup retry", () => {
   it("tries again after a failure, and not after a success", async () => {
     mockYtdlp.initialize.mockRejectedValueOnce(new Error("offline")).mockRejectedValueOnce(new Error("offline"));
     const downloader = freshDownloader();
-    await expect(downloader.enqueue({ url: "u", format: "audio", quality: "320" })).rejects.toThrow("offline");
+    // Listed all the same, native then reports the failure with the download.
+    await expect(downloader.enqueue({ url: "u", format: "audio", quality: "320" })).resolves.toBe("native-job-id");
+    await flushPromises();
     await downloader.retrySetup!();
     await downloader.retrySetup!();
     await downloader.retrySetup!();

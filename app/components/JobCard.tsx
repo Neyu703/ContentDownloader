@@ -43,6 +43,7 @@ export function JobCard({
   onRetry,
   onShare,
   isSharing,
+  isPreparing,
   onSave,
 }: {
   job: JobState;
@@ -56,6 +57,8 @@ export function JobCard({
   /** `filenameOverride` is set once the user edits the title field below, before it's finished (see `customName`). */
   onShare: (filenameOverride?: string) => void;
   isSharing: boolean;
+  /** yt-dlp is not ready yet, so a queued download waits for that. */
+  isPreparing?: boolean;
   /** Native only — omitted entirely on web, where the single button already saves via the browser. */
   onSave?: (filenameOverride?: string) => Promise<void>;
 }) {
@@ -143,7 +146,7 @@ export function JobCard({
   // Several cards have the same buttons, so each one also says which download it belongs to.
   const actionLabel = (action: string): string =>
     translate("jobCard.actionAccessibilityLabel", { action, title: displayTitle(job.title) ?? job.url });
-  const phaseLabel = translate(`phase.${job.phase}`);
+  const phaseLabel = isPreparing && job.phase === "queued" ? translate("jobCard.waitingForSetup") : translate(`phase.${job.phase}`);
   const isPaused = job.phase === "paused";
   // The one thing to do with it besides cancelling; nothing while it is being converted.
   const progressAction: { icon: IconName; label: string; onPress: () => void } | null = isPaused

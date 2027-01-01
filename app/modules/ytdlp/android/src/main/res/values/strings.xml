@@ -32,6 +32,7 @@
     <string name="notification_save">Speichern</string>
     <string name="notification_save_all">Alle speichern</string>
     <string name="notification_share">Teilen</string>
+    <string name="notification_private">Privater Download</string>
     <string name="notification_play">Abspielen</string>
     <string name="notification_saved">Gespeichert</string>
     <string name="notification_save_failed">Speichern fehlgeschlagen</string>

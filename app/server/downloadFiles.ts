@@ -42,6 +42,23 @@ function isExpired(name: string): boolean {
   }
 }
 
+const BYTES_PER_MB = 1024 * 1024;
+
+function sizeOf(name: string): number {
+  try {
+    return fs.statSync(path.join(DOWNLOADS_DIR, name)).size;
+  } catch {
+    return 0;
+  }
+}
+
+/** What the files of this server take up, and what is left on their drive. */
+export function getStorage(): { usedMB: number; freeMB: number } {
+  const usedBytes = listDownloadFiles().filter((name) => DOWNLOAD_FILE_PATTERN.test(name)).reduce((sum, name) => sum + sizeOf(name), 0);
+  const { bavail, bsize } = fs.statfsSync(DOWNLOADS_DIR);
+  return { usedMB: usedBytes / BYTES_PER_MB, freeMB: (bavail * bsize) / BYTES_PER_MB };
+}
+
 export function sweepExpiredDownloads(): void {
   for (const name of listDownloadFiles()) {
     if (DOWNLOAD_FILE_PATTERN.test(name) && isExpired(name)) removeFile(name);

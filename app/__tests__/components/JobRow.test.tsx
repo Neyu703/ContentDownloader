@@ -19,7 +19,7 @@ const job = (phase: JobState["phase"]) => ({ id: "a", phase }) as JobState;
 const row = (forJob: JobState, now: number, isSharing = false) => (
   <>
     <Text>{now}</Text>
-    <JobRow job={forJob} now={now} isFirst canMoveToFront={false} isDismissed={false} startsOpen isSharing={isSharing} canSave={false} actions={actions} />
+    <JobRow job={forJob} now={now} isFirst canMoveToFront={false} isDismissed={false} startsOpen isSharing={isSharing} isPreparing={false} canSave={false} actions={actions} />
   </>
 );
 

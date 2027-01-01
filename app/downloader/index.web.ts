@@ -9,7 +9,7 @@ import { autoSaveSetting } from "./autoSavePreference";
 import { loadDownloadOptions, segmentsToSkip } from "./downloadOptions";
 import { notifyEnded, requestFinishedNotifications } from "./finishedNotification";
 import { forgetJob, loadJob, loadJobs, storeJob } from "./jobStore.web";
-import type { Downloader, DownloadRequest, EngineStatus, JobPhase, JobState, PlaylistInfo, PreviewPatch, ServerAccess, SetupState, VideoInfo, WifiStatus } from "./types";
+import type { Downloader, DownloadRequest, EngineStatus, JobPhase, JobState, PlaylistInfo, PreviewPatch, ServerAccess, SetupState, StorageStatus, VideoInfo, WifiStatus } from "./types";
 
 // In dev (`expo start --web`) the API runs as a separate process on its own port. In a production
 // export, the same Node process that serves this bundle also serves the API, so relative paths
@@ -356,6 +356,8 @@ export const downloader: Downloader = {
       groupId: request.groupId ?? null,
       groupTitle: request.groupTitle ?? null,
       playlistPosition,
+      audioLanguage: request.audioLanguage ?? null,
+      isPrivate: request.isPrivate || options.isPrivate,
     };
     jobs.set(jobId, job);
     storeJob(job);
@@ -386,6 +388,14 @@ export const downloader: Downloader = {
 
   async getReport(id: string) {
     return (await fetchJson<{ log: string }>(`/api/job/${id}/report`)).log;
+  },
+
+  getLanguageName(tag: string) {
+    return new Intl.DisplayNames([i18n.language], { type: "language" }).of(tag)!;
+  },
+
+  async getStorage() {
+    return fetchJson<StorageStatus>("/api/storage");
   },
 
   async getEngineStatus() {

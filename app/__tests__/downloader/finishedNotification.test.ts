@@ -84,6 +84,12 @@ describe("notifyEnded", () => {
     expect(created).toHaveBeenNthCalledWith(2, "Download fertig", { body: "https://youtu.be/abc", tag: "j1" });
   });
 
+  it("does not name a private download", () => {
+    setUp("granted");
+    notifyEnded(job({ isPrivate: true }), []);
+    expect(created).toHaveBeenCalledWith("Download fertig", { body: "Privater Download", tag: "j1" });
+  });
+
   it("announces a playlist once, when its last job has ended", () => {
     setUp("granted");
     const last = job({ groupId: "g", groupTitle: "Mix" });

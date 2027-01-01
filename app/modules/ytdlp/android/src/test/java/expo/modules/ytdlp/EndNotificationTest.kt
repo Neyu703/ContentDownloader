@@ -77,6 +77,22 @@ class EndNotificationTest {
     }
 
     @Test
+    fun `a private download is not named, neither running nor paused nor finished`() {
+        val job = DownloadJob("p", "https://youtu.be/p", "audio", "320", options = DownloadOptions(isPrivate = true)).apply {
+            title = "Surprise"
+            phase = JobPhase.ERROR
+        }
+        EndNotification(context).show(listOf(job))
+        val presenter = DownloadNotificationPresenter(context)
+
+        for (notification in listOf(posted().single(), presenter.build(job, 0), presenter.buildPaused(listOf(job)))) {
+            val texts = listOf("android.title", "android.text", "android.bigText").map { notification.extras.getCharSequence(it).toString() }
+            assertTrue(texts.any { context.getString(R.string.notification_private) in it })
+            assertTrue(texts.none { "Surprise" in it || "youtu.be" in it })
+        }
+    }
+
+    @Test
     fun `nothing is announced while the app is on screen`() = runTest {
         DownloadQueue.isAppInForeground = { true }
 

@@ -752,6 +752,14 @@ describe("options of a download", () => {
     expect(tiktok().buildFormatArgs("audio", "flac")[1]).toBe("bestaudio/best");
   });
 
+  it("prefers sound in the chosen language and falls back to any", () => {
+    const formatOf = (format: "audio" | "video", playsEverywhere = false) =>
+      tiktok().buildFormatArgs(format, "best", { playsEverywhere, skipSegments: [], audioLanguage: "de" })[1];
+    expect(formatOf("audio")).toBe("bestaudio[language=de]/best[language=de]/bestaudio/best");
+    expect(formatOf("video")).toBe("bestvideo+bestaudio[language=de]/best[language=de]/bestvideo*+bestaudio/best");
+    expect(formatOf("video", true)).toMatch(/^bestvideo\[vcodec~='\^\(avc\|h264\)'\]\+bestaudio\[acodec~='\^\(mp4a\|aac\)'\]\[language=de\]\//);
+  });
+
   it("writes the track number of a playlist's entry into the tags", () => {
     const args = tiktok().buildFormatArgs("audio", "320", { playsEverywhere: false, skipSegments: [], trackNumber: 3 });
     expect(args.slice(-2)).toEqual(["--parse-metadata", "3:%(meta_track)s"]);

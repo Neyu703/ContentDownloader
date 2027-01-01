@@ -13,6 +13,9 @@ export interface SourceFormat {
   filesize_approx?: number | null;
   /** Bitrate in kbps. */
   tbr?: number | null;
+  /** Of the sound, as a language tag. */
+  language?: string | null;
+  language_preference?: number | null;
 }
 
 /** Wishes that go beyond format and quality. */
@@ -23,6 +26,8 @@ export interface DownloadOptions {
   skipSegments: string[];
   /** Written into the tags of an audio file, for an entry of a playlist. */
   trackNumber?: number;
+  /** Language tag of the sound; without it, or if there is none in it, yt-dlp takes the original. */
+  audioLanguage?: string;
 }
 
 export const STANDARD_OPTIONS: DownloadOptions = { playsEverywhere: false, skipSegments: [] };

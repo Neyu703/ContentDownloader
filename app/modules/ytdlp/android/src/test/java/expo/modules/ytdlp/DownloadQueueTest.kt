@@ -775,13 +775,40 @@ class DownloadQueueTest {
     }
 
     @Test
-    fun `removeIfFinished removes a finished job`() {
-        val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320").apply { phase = JobPhase.DONE }
+    fun `removeIfFinished removes a finished job with its file and its notification`() {
+        DownloadQueue.restore(context)
+        val file = File(context.cacheDir, "ytdlp").apply { mkdirs() }.resolve("Song.mp3").apply { writeText("x".repeat(1024)) }
+        val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320").apply { phase = JobPhase.DONE; filePath = file.path }
         seedJob(job)
+        EndNotification(context).show(listOf(job))
+        assertTrue(DownloadQueue.storage(context).getValue("usedMB") >= 1024 / (1024.0 * 1024.0))
 
         DownloadQueue.removeIfFinished("id-1")
 
         assertTrue((DownloadQueue.snapshot()["jobs"] as List<*>).isEmpty())
+        assertFalse(file.exists())
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        assertTrue(manager.activeNotifications.none { it.id == EndNotification.idOf(job) })
+    }
+
+    @Test
+    fun `removing one of a playlist leaves the notification of the others`() {
+        DownloadQueue.restore(context)
+        val jobs = listOf("a", "b").map { DownloadJob(it, "https://youtu.be/$it", "audio", "320", "group").apply { phase = JobPhase.ERROR } }
+        jobs.forEach(::seedJob)
+        EndNotification(context).show(jobs)
+
+        DownloadQueue.removeIfFinished("a")
+
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        assertTrue(manager.activeNotifications.any { it.id == EndNotification.idOf(jobs[1]) })
+    }
+
+    @Test
+    fun `storage counts nothing before the first download`() {
+        File(context.cacheDir, "ytdlp").deleteRecursively()
+        assertEquals(0.0, DownloadQueue.storage(context).getValue("usedMB"), 0.0)
+        assertTrue(DownloadQueue.storage(context).getValue("freeMB") >= 0)
     }
 
     // --- partial files ---

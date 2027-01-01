@@ -1,17 +1,20 @@
-import { Button, Field, Fold, IconButton, Notice, Segmented, Select } from "@neyu703/react-lib/native";
-import { useId } from "react";
+import { Button, Field, Fold, IconButton, Notice, Segmented, Select, SwitchRow } from "@neyu703/react-lib/native";
+import { useId, useState } from "react";
 import { Image, Platform, Text, TextInput, View, type NativeSyntheticEvent, type TextInputKeyPressEventData } from "react-native";
 import { useTranslation } from "react-i18next";
 import { downloader } from "../downloader";
+import { saveDownloadOptions, useDownloadOptions } from "../downloader/downloadOptions";
 import { FORMAT_OPTIONS, QUALITY_OPTIONS, type MediaOption } from "../downloader/mediaOptions";
 import { SIZE_SCALE_FACTORS } from "../display/displayPreferences";
 import { useDisplayPreferences } from "../display/DisplayPreferencesContext";
 import type { DownloadFormState } from "../hooks/useDownloadForm";
+import { shortenLanguageTag } from "../lib/audioLanguages";
 import { formatDuration, formatMB, hasPositiveDuration } from "../lib/format";
 import { displayTitle } from "../lib/title";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
 import { ServerNotice } from "./ServerNotice";
+import { StorageSheet } from "./StorageSheet";
 import { ThumbnailSaveButton } from "./ThumbnailSaveButton";
 
 /** The link field shows this many lines before it scrolls. */
@@ -36,6 +39,13 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
   const planLine = plan && [plan.resolution && `${plan.resolution}p`, plan.sizeMB && `≈ ${formatMB(plan.sizeMB)}`].filter(Boolean).join(" · ");
   const formatId = useId();
   const qualityId = useId();
+  const languageId = useId();
+  const downloadOptions = useDownloadOptions();
+  const [isStorageOpen, setIsStorageOpen] = useState(false);
+  const languageOptions = form.audioLanguages.map((tag, index) => {
+    const language = downloader.getLanguageName(shortenLanguageTag(tag, form.audioLanguages));
+    return [tag, index === 0 ? translate("home.originalLanguage", { language }) : language] as const;
+  });
   const translated = <T extends string>(options: MediaOption<T>[]) =>
     options.map(({ value, labelKey }) => [value, translate(labelKey)] as const);
 
@@ -169,6 +179,30 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
           onChange={form.changeQuality}
           scale={formScale}
         />
+        {form.audioLanguage && (
+          <Select
+            id={languageId}
+            label={translate("home.audioLanguageLabel")}
+            options={languageOptions}
+            value={form.audioLanguage}
+            onChange={form.changeAudioLanguage}
+            scale={formScale}
+          />
+        )}
+        <Fold isOpen={form.missingSpace !== null}>
+          {form.missingSpace && (
+            <View>
+              <Notice tone="error">
+                {translate("home.notEnoughSpace", { needed: formatMB(form.missingSpace.neededMB), free: formatMB(form.missingSpace.freeMB) })}
+              </Notice>
+              <View style={styles.jobErrorActions}>
+                <Button variant="plain" icon="pie-chart-outline" onClick={() => setIsStorageOpen(true)}>
+                  {translate("home.showStorage")}
+                </Button>
+              </View>
+            </View>
+          )}
+        </Fold>
         <Button
           variant="primary"
           icon="download-outline"
@@ -187,6 +221,19 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
           )}
         </Button>
       </View>
+      <View style={styles.formSwitch}>
+        <SwitchRow
+          label={translate("home.private")}
+          checked={downloadOptions.isPrivate}
+          onChange={(isPrivate) => void saveDownloadOptions({ ...downloadOptions, isPrivate })}
+        />
+      </View>
+      <Fold isOpen={downloadOptions.isPrivate}>
+        <View style={styles.foldedBelow}>
+          <Notice tone="info">{translate("home.privateHint")}</Notice>
+        </View>
+      </Fold>
+      <StorageSheet isOpen={isStorageOpen} onClose={() => setIsStorageOpen(false)} />
       <Fold isOpen={error !== null}>
         <View style={styles.foldedBelow}>{error && <Notice tone="error">{error}</Notice>}</View>
       </Fold>

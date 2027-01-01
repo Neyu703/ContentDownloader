@@ -41,6 +41,7 @@ private const val TAG = "YtdlpQueue"
 private const val MAX_PARALLEL = 2
 
 private const val OUTPUT_DIR_NAME = "ytdlp"
+private const val BYTES_PER_MB = 1024.0 * 1024.0
 
 private val PAUSABLE_PHASES = setOf(JobPhase.QUEUED, JobPhase.FETCHING_INFO, JobPhase.DOWNLOADING, JobPhase.WAITING)
 
@@ -393,16 +394,26 @@ object DownloadQueue {
         touch()
     }
 
-    /** Dismisses a single finished (done/error/cancelled) job, e.g. right before retrying it. No-op for an active job. */
+    /** What the files of the downloads take up, and what is left where they are loaded to. */
+    fun storage(context: Context): Map<String, Double> {
+        val files = File(context.cacheDir, OUTPUT_DIR_NAME).listFiles().orEmpty().filter { it.isFile }
+        return mapOf(
+            "usedMB" to files.sumOf { it.length() } / BYTES_PER_MB,
+            "freeMB" to context.cacheDir.usableSpace / BYTES_PER_MB
+        )
+    }
+
+    /** Dismisses a single finished (done/error/cancelled) job together with its file, e.g. right before retrying it. No-op for an active job. */
     fun removeIfFinished(id: String) {
         val removed = synchronized(lock) {
-            val job = jobs.firstOrNull { it.id == id && it.phase.isFinished } ?: return@synchronized false
-            jobs.remove(job)
-        }
-        if (removed) {
-            persist()
-            touch()
-        }
+            jobs.firstOrNull { it.id == id && it.phase.isFinished }?.also { jobs.remove(it) }
+        } ?: return
+        // Only the copy in the app's own storage; what was saved lies somewhere else.
+        removed.filePath?.let { File(it).delete() }
+        // Its buttons would lead to that file. The one of a playlist stands for the others too.
+        if (removed.groupId == null) storeContext?.notificationManager()?.cancel(EndNotification.idOf(removed))
+        persist()
+        touch()
     }
 
     internal suspend fun runJob(context: Context, job: DownloadJob) {

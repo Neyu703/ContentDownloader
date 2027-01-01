@@ -24,7 +24,7 @@ export function notifyEnded(job: JobState, allJobs: JobState[]): void {
   const group = job.groupId ? allJobs.filter((other) => other.groupId === job.groupId) : [job];
   if (group.some((other) => !isFinishedPhase(other.phase))) return;
   const failed = group.filter((other) => other.phase === "error").length;
-  const name = displayTitle(job.groupTitle ?? job.title) ?? job.url;
+  const name = job.isPrivate ? i18n.t("notification.privateDownload") : (displayTitle(job.groupTitle ?? job.title) ?? job.url);
   const reason = failed > 0 && !job.groupId ? i18n.t(job.errorKey ?? "errors.unknown", job.errorParams) : null;
   try {
     new Notification(endTitle(Boolean(job.groupId), group.length - failed, failed), { body: [name, reason].filter(Boolean).join("\n"), tag: job.groupId ?? job.id });

@@ -1,11 +1,12 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { TextInput } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useTranslation } from "react-i18next";
 import { downloader } from "../downloader";
 import { useDownloadOptions } from "../downloader/downloadOptions";
 import { DEFAULT_FORMAT_PREFERENCE, loadFormatPreference, saveFormatPreference, type FormatPreference } from "../downloader/formatPreference";
-import type { JobState, MediaFormat } from "../downloader/types";
+import type { JobState, MediaFormat, StorageStatus } from "../downloader/types";
+import { inAudioLanguage, listAudioLanguages } from "../lib/audioLanguages";
 import { addLink, findLinks, isPlaylistOnly, parseLinkField, removeLink, videoOfPlaylistLink } from "../lib/links";
 import { planMedia } from "../lib/mediaPlan";
 import { detectPlatformId, type PlatformId } from "../lib/platformDetection";
@@ -13,6 +14,9 @@ import { useStoredSetting } from "../lib/restoredSettings";
 import { usePlaylistPicker, type SubmitFn } from "./usePlaylistPicker";
 import { useKnownMedia } from "./useKnownMedia";
 import { usePreview } from "./usePreview";
+
+/** While it is put together and saved, a download takes up its size about twice. */
+const SPACE_FACTOR = 2;
 
 interface UrlValidation {
   platformId: PlatformId | null;
@@ -60,7 +64,22 @@ export function useDownloadForm({
   const singleLink = urlLines.length === 1 ? (videoOfPlaylistLink(urlLines[0]) ?? urlLines[0]) : null;
   const { preview, isPreviewLoading, hasPreviewError, isOffline, getPendingInfo } = usePreview(singleLink);
   const { playsEverywhere } = useDownloadOptions();
-  const plan = useMemo(() => preview && planMedia(preview.info, format, quality, playsEverywhere), [preview, format, quality, playsEverywhere]);
+  // Belongs to one link, the next one starts with its original again.
+  const [chosenLanguage, setChosenLanguage] = useState<{ url: string; language: string } | null>(null);
+  const audioLanguages = useMemo(() => listAudioLanguages(preview?.info.formats), [preview]);
+  const audioLanguage = chosenLanguage && chosenLanguage.url === preview?.url ? chosenLanguage.language : (audioLanguages[0] ?? null);
+  const plan = useMemo(
+    () => preview && planMedia({ ...preview.info, formats: inAudioLanguage(preview.info.formats, audioLanguage) }, format, quality, playsEverywhere),
+    [preview, audioLanguage, format, quality, playsEverywhere]
+  );
+  const [storage, setStorage] = useState<StorageStatus | null>(null);
+  const neededMB = plan?.sizeMB ? plan.sizeMB * SPACE_FACTOR : 0;
+
+  useEffect(() => {
+    // Only a warning hangs on it, so without an answer there is none.
+    if (preview) downloader.getStorage().then(setStorage, () => setStorage(null));
+  }, [preview]);
+
   const knownEntry = useKnownMedia(singleLink);
   const urlValidation = useMemo(() => classifySingleLineUrl(urlLines), [urlLines]);
   const isUrlInvalid = urlValidation !== null && urlValidation.platformId === null;
@@ -115,6 +134,8 @@ export function useDownloadForm({
         groupId: info?.groupId,
         groupTitle: info?.groupTitle,
         playlistPosition: info?.playlistPosition,
+        audioLanguage: info?.audioLanguage,
+        isPrivate: info?.isPrivate,
       });
       onStarted();
       return jobId;
@@ -151,13 +172,14 @@ export function useDownloadForm({
   }
 
   async function startSingle(targetUrl: string, targetFormat: MediaFormat) {
-
     setUrl("");
 
     // Starts the job right away with whatever preview info is already resolved; title/duration/
     // thumbnail are patched in afterwards if they weren't ready yet, so a slow yt-dlp lookup never
     // delays the actual download start.
-    const immediateInfo = preview?.url === targetUrl ? preview.info : null;
+    // The original is what comes unasked.
+    const wantedLanguage = audioLanguage === audioLanguages[0] ? null : audioLanguage;
+    const immediateInfo = preview?.url === targetUrl ? { ...preview.info, audioLanguage: wantedLanguage } : null;
     const jobId = await submit(targetUrl, targetFormat, qualities[targetFormat], immediateInfo);
     if (!jobId) {
       // Give the link back, unless the user has typed something new in the meantime.
@@ -244,6 +266,13 @@ export function useDownloadForm({
     preview,
     /** What downloading the previewed video with the current choices loads. */
     plan,
+    /** The languages of the previewed video, the original first; empty if there is no choice. */
+    audioLanguages,
+    audioLanguage,
+    // Only reachable from the choice that a preview offers.
+    changeAudioLanguage: (language: string) => setChosenLanguage({ url: preview!.url, language }),
+    /** Set if the download will probably not fit. */
+    missingSpace: storage && neededMB > storage.freeMB ? { neededMB, freeMB: storage.freeMB } : null,
     isPreviewLoading,
     hasPreviewError: hasPreviewError && !isUrlInvalid,
     isOffline,

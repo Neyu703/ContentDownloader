@@ -11,6 +11,12 @@ export const en: typeof de = {
     settings: "Settings",
   },
   home: {
+    private: "Keep out of the history",
+    privateHint: "New downloads stay out of the history, and notifications don't show a title.",
+    audioLanguageLabel: "Audio track",
+    originalLanguage: "{{language}} · original",
+    notEnoughSpace: "Space is running out: the download should have about {{needed}} free, there is {{free}}.",
+    showStorage: "Show storage",
     urlAccessibilityLabel: "Link to download",
     urlPlaceholder: "Paste a link here",
     pasteAccessibilityLabel: "Paste",
@@ -68,6 +74,7 @@ export const en: typeof de = {
     apk: "Get the Android app (APK)",
   },
   jobCard: {
+    waitingForSetup: "Waiting until yt-dlp is ready",
     errorDetails: "More about the error",
     hideErrorDetails: "Show less",
     importCookies: "Import cookies",
@@ -444,6 +451,16 @@ export const en: typeof de = {
     playlistFolders: "A folder for each playlist",
     playlistsFooter: "“Title” becomes “03 - Title”, so that the order is right. Audio files also get it as their track number.",
   },
+  storage: {
+    title: "Storage",
+    used: "Downloads in Reaper",
+    free: "Still free",
+    clear_one: "Delete {{count}} ended download",
+    clear_other: "Delete {{count}} ended downloads",
+    confirmClear: "Really delete",
+    clearHint: "Whatever you haven't saved is gone after that.",
+    footer: "As long as a download is in the list, its file stays in Reaper. What you have saved doesn't count here and is always kept.",
+  },
   engine: {
     title: "Download engine",
     version: "yt-dlp",
@@ -509,6 +526,7 @@ export const en: typeof de = {
     remove: "Remove",
   },
   notification: {
+    privateDownload: "Private download",
     downloadFailed: "Download failed",
     playlistPartlyFinished: "Playlist finished: {{done}} downloaded, {{failed}} failed",
     downloadFinished: "Download finished",

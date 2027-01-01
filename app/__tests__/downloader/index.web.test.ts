@@ -966,6 +966,13 @@ describe("the log and yt-dlp itself", () => {
   });
 });
 
+it("asks the server for the space and the browser for the name of a language", async () => {
+  const downloader = freshDownloader();
+  (global.fetch as jest.Mock).mockResolvedValueOnce(jsonResponse({ usedMB: 1, freeMB: 2 }));
+  expect(await downloader.getStorage()).toEqual({ usedMB: 1, freeMB: 2 });
+  expect(downloader.getLanguageName("fr")).toMatch(/^Fran|^French/);
+});
+
 describe("saveThumbnail", () => {
   const video = { url: "https://youtu.be/a", thumbnail: "https://i/x.jpg", title: null };
 

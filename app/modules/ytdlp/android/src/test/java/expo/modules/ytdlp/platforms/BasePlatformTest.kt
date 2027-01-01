@@ -162,6 +162,16 @@ class BasePlatformTest {
     }
 
     @Test
+    fun `requestOptions prefers sound in the chosen language and falls back to any`() {
+        val formatOf = { format: String ->
+            val job = DownloadJob("id-1", "https://youtu.be/x", format, "best", options = DownloadOptions(audioLanguage = "de"))
+            tiktok().requestOptions(job, "/out/%(ext)s").toMap().getValue("-f")
+        }
+        assertEquals("bestaudio[language=de]/best[language=de]/bestaudio/best", formatOf("audio"))
+        assertEquals("bestvideo+bestaudio[language=de]/best[language=de]/bestvideo*+bestaudio/best", formatOf("video"))
+    }
+
+    @Test
     fun `requestOptions asks for H264 and AAC and converts the rest when a video has to play everywhere`() {
         val job = DownloadJob(
             "id-1", "https://www.tiktok.com/@someuser/video/123", "video", "best", options = DownloadOptions(playsEverywhere = true, skipSegments = listOf("sponsor"))

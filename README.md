@@ -46,6 +46,9 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Android: save the finished file straight to the device's public Downloads folder, or share it
 - Error report when something goes wrong: share or save the log on Android, download it from the failed job in the browser
 - See which yt-dlp is in use and update it from the settings
+- Pick the audio track of videos with several languages
+- See how much space the downloads take, and a warning before one no longer fits
+- Downloads that stay out of the history and are not named in notifications
 - Keyboard/screen-reader accessible controls (hover/press feedback, ARIA roles and state)
 
 > iOS is not currently supported — the native yt-dlp module only targets Android (see `app/modules/ytdlp/expo-module.config.json`).

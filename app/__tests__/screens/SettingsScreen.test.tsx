@@ -39,6 +39,8 @@ let mockDownloader: {
   getWifiStatus?: jest.Mock;
   saveDebugLog?: jest.Mock;
   getEngineStatus: jest.Mock;
+  getStorage: jest.Mock;
+  subscribe: jest.Mock;
 };
 jest.mock("../../downloader", () => ({
   get downloader() {
@@ -59,6 +61,8 @@ function makeDownloader(overrides: Record<string, jest.Mock> = {}) {
   return {
     getAutoSave: jest.fn().mockResolvedValue(false),
     setAutoSave: jest.fn().mockResolvedValue(undefined),
+    subscribe: jest.fn(() => jest.fn()),
+    getStorage: jest.fn().mockResolvedValue({ usedMB: 3, freeMB: 4 }),
     getEngineStatus: jest.fn().mockResolvedValue({ version: "2026.12.12", updatedAt: null }),
     ...overrides,
   };
@@ -111,6 +115,14 @@ describe("SettingsScreen saving without a tap", () => {
 });
 
 describe("SettingsScreen help", () => {
+  it("shows the storage", async () => {
+    await renderSettings();
+    await fireEvent.press(screen.getByText("Speicher"));
+    expect(await screen.findByText("3.0 MB")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Schließen"));
+    await waitFor(() => expect(screen.queryByText("3.0 MB")).toBeNull());
+  });
+
   it("shows which yt-dlp is in use", async () => {
     await renderSettings();
     expect(screen.queryByText("Fehlerbericht")).toBeNull();

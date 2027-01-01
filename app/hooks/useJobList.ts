@@ -13,7 +13,7 @@ const NONE: ReadonlySet<string> = new Set();
 export function useJobList() {
   const [jobs, setJobs] = useState<JobState[]>([]);
   const [setup, setSetup] = useState<SetupState>({ phase: "ready", message: "" });
-  // Cleared jobs are only hidden, so that this can be undone; they are removed with the next download.
+  // Cleared jobs are only hidden, so that this can be undone; they are removed with the next download or on leaving the app.
   const [clearedIds, setClearedIds] = useState(NONE);
   // Hidden as well, but really cancelled only when the time to undo it is over.
   const [cancelling, setCancelling] = useState({ ids: NONE, canUndo: false });
@@ -51,6 +51,20 @@ export function useJobList() {
     };
   }, [cancelling]);
 
+  function removeDismissed() {
+    clearedIds.forEach((id) => downloader.removeJob(id));
+    setClearedIds(NONE);
+  }
+
+  // Nobody takes it back after leaving the app, and until then the files still take up space.
+  useEffect(() => {
+    if (clearedIds.size === 0) return;
+    const appState = AppState.addEventListener("change", (next) => {
+      if (next !== "active") removeDismissed();
+    });
+    return () => appState.remove();
+  }, [clearedIds]);
+
   const cancelledJobs = jobs.filter(isCancelling);
 
   return {
@@ -62,11 +76,8 @@ export function useJobList() {
     wasThereAtStart: (id: string) => Boolean(initialJobIds.current?.has(id)),
     clearFinished: () => setClearedIds(new Set(jobs.filter((job) => isFinishedPhase(job.phase)).map((job) => job.id))),
     undoClear: () => setClearedIds(NONE),
-    removeDismissed: () => {
-      clearedIds.forEach((id) => downloader.removeJob(id));
-      setClearedIds(NONE);
-    },
-    cancelAll: () => 
+    removeDismissed,
+    cancelAll: () =>
       setCancelling({ ids: new Set(jobs.filter((job) => !isFinishedPhase(job.phase)).map((job) => job.id)), canUndo: true }),
     undoCancelAll: () => setCancelling({ ids: NONE, canUndo: false }),
   };

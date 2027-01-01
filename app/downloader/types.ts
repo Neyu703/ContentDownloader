@@ -17,6 +17,10 @@ export interface SourceFormat {
   filesize_approx?: number | null;
   /** Bitrate in kbps. */
   tbr?: number | null;
+  /** Of the sound, as a language tag. */
+  language?: string | null;
+  /** The higher, the more this is the language to take unasked; the original has the highest. */
+  language_preference?: number | null;
 }
 
 export interface VideoInfo {
@@ -87,6 +91,10 @@ export interface JobState {
   playlistPosition?: string | null;
   /** Native only: the folder inside the chosen one that the file is saved into. */
   subfolder?: string | null;
+  /** The chosen language of the sound, unless it is the original. */
+  audioLanguage?: string | null;
+  /** Stays out of the history, and notifications do not name it. */
+  isPrivate?: boolean;
 }
 
 export interface DownloadRequest {
@@ -105,6 +113,10 @@ export interface DownloadRequest {
   groupTitle?: string | null;
   /** The entry's place in its playlist, padded so that names sort in order. */
   playlistPosition?: string | null;
+  /** A language tag, null for the original. */
+  audioLanguage?: string | null;
+  /** Keeps a download private that was started as such, whatever the switch says by now. */
+  isPrivate?: boolean;
 }
 
 /**
@@ -132,6 +144,12 @@ export interface SetupState {
   /** Translation key (native) or empty string (web, which has no setup phase). Render via `translate(message, messageParams)`. */
   message: string;
   messageParams?: Record<string, string | number>;
+}
+
+/** What the downloads take up where they are loaded to, without files that were saved somewhere else. */
+export interface StorageStatus {
+  usedMB: number;
+  freeMB: number;
 }
 
 /** The yt-dlp that does the downloading. */
@@ -173,6 +191,9 @@ export interface Downloader {
   saveDebugLog?(): Promise<void>;
   /** Web only: what the server has logged about a download; rejects once that is gone. */
   getReport?(id: string): Promise<string>;
+  getStorage(): Promise<StorageStatus>;
+  /** What the language with this tag is called in the app's language. */
+  getLanguageName(tag: string): string;
   getEngineStatus(): Promise<EngineStatus>;
   /** Gets the newest yt-dlp now; the status says whether that worked. Rejects if it can't be tried. */
   updateEngine(): Promise<EngineStatus>;

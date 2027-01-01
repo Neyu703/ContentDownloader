@@ -9,7 +9,7 @@ jest.mock("../../server/environment.js", () => ({
   },
 }));
 
-import { DOWNLOAD_TTL_MS, deleteDownloadFiles, startDownloadSweeps, sweepExpiredDownloads } from "../../server/downloadFiles.js";
+import { DOWNLOAD_TTL_MS, deleteDownloadFiles, getStorage, startDownloadSweeps, sweepExpiredDownloads } from "../../server/downloadFiles.js";
 
 const ID = "11111111-2222-3333-4444-555555555555";
 const OTHER_ID = "99999999-2222-3333-4444-555555555555";
@@ -39,6 +39,22 @@ afterEach(() => {
   jest.restoreAllMocks();
   jest.useRealTimers();
   fs.rmSync(mockDirectory, { recursive: true, force: true });
+});
+
+describe("getStorage", () => {
+  it("counts the files of this server only, and skips one that is just being removed", () => {
+    write(`${ID}.mp3`);
+    write(`${OTHER_ID}.mp3`);
+    write("notes.txt");
+    const realStat = fs.statSync;
+    jest.spyOn(fs, "statSync").mockImplementation((target) => {
+      if (String(target).includes(OTHER_ID)) throw new Error("ENOENT");
+      return realStat(target);
+    });
+    const { usedMB, freeMB } = getStorage();
+    expect(usedMB * 1024 * 1024).toBeCloseTo("content".length);
+    expect(freeMB).toBeGreaterThan(0);
+  });
 });
 
 describe("deleteDownloadFiles", () => {

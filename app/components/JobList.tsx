@@ -78,6 +78,7 @@ export function JobList({
         isDismissed={isDismissed}
         startsOpen={list.wasThereAtStart(job.id)}
         isSharing={sharingId === job.id}
+        isPreparing={list.setup.phase !== "ready"}
         canSave={Boolean(downloader.saveToDownloads)}
         actions={actions}
       />
