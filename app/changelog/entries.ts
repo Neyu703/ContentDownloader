@@ -9,6 +9,28 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.35.0",
+    date: "2027-01-01",
+    notes: {
+      de: [
+        "Aufnahmen von Livestreams bleiben erhalten, wenn Android die App schließt oder der Server neu startet.",
+        "Playlists laden in der gewählten Qualität, nicht in der des gerade gezeigten Videos.",
+        "Erneut laden übernimmt auch GIF, Kapitel, Tonspur und Untertitel und prüft bei einem Livestream, ob er noch läuft.",
+        "Ist nur eine Seite gestört, kommt gleich die Fehlermeldung. Gewartet wird nur noch, wenn wirklich keine Verbindung da ist.",
+        "Verschiedene Videos von Facebook und Bandcamp gelten nicht mehr als dasselbe.",
+        "Pausierte Downloads behalten im Web ihre Dateien, und abgelaufene werden beim ZIP als abgelaufen angezeigt.",
+      ],
+      en: [
+        "Recordings of live streams are kept when Android closes the app or the server restarts.",
+        "Playlists download in the chosen quality, not in that of the video shown.",
+        "Downloading again also keeps GIF, chapters, audio track and subtitles, and checks whether a live stream is still running.",
+        "If only one site is down, its error shows at once. Downloads wait only while there is really no connection.",
+        "Different videos from Facebook and Bandcamp are no longer taken for the same one.",
+        "Paused downloads keep their files on the web, and expired ones are shown as expired when making a ZIP.",
+      ],
+    },
+  },
+  {
     version: "1.34.0",
     date: "2027-01-01",
     notes: {
