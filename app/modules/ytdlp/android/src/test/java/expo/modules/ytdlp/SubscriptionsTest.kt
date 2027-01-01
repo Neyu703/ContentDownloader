@@ -6,18 +6,24 @@ import androidx.test.core.app.ApplicationProvider
 import com.yausername.youtubedl_android.YoutubeDLResponse
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowLooper
 import java.io.File
 
 private const val LIST = "https://www.youtube.com/@someone"
+private const val TIMEOUT_MS = 10_000L
 
 @RunWith(RobolectricTestRunner::class)
 class SubscriptionsTest {
@@ -112,5 +118,46 @@ class SubscriptionsTest {
         Subscriptions.check(context, subscription().id)
 
         assertTrue(subscription().error != null)
+    }
+
+    @Test
+    fun `looks at both ends of a long list`() = runTest {
+        listing("a", extra = ""","playlist_count":500""")
+        Subscriptions.follow(context, LIST, "audio", "320", DownloadOptions())
+
+        verify(exactly = 2) { engine.execute(any(), any(), any(), null) }
+    }
+
+    @Test
+    fun `is woken for the lists whose time has come, and stays until they are looked at`() = runTest {
+        listing("a")
+        Subscriptions.follow(context, LIST, "audio", "320", DownloadOptions())
+        listing("b", "a")
+        val service = Robolectric.setupService(SubscriptionJobService::class.java)
+        /** Runs the service until it says that it is done; the lookup is on another thread. */
+        fun wake() {
+            assertTrue(service.onStartJob(null))
+            val end = System.currentTimeMillis() + TIMEOUT_MS
+            while (!shadowOf(service).isJobFinished && System.currentTimeMillis() < end) {
+                ShadowLooper.idleMainLooper()
+                Thread.sleep(10)
+            }
+            assertTrue(shadowOf(service).isJobFinished)
+        }
+
+        // Just looked at.
+        wake()
+        assertTrue(jobs.isEmpty())
+
+        SubscriptionStore.save(context, listOf(subscription().copy(checkedAt = null)))
+        wake()
+        assertEquals(listOf("Title b"), jobs.map { it.title })
+        assertFalse(shadowOf(service).isRescheduleNeeded)
+        assertFalse(service.onStopJob(null))
+    }
+
+    @Test
+    fun `can be stopped before it has started`() {
+        assertFalse(Robolectric.setupService(SubscriptionJobService::class.java).onStopJob(null))
     }
 }
