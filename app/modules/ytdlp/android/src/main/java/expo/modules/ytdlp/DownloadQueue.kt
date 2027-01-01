@@ -47,6 +47,13 @@ private val DAY_MS = TimeUnit.DAYS.toMillis(1)
 /** What yt-dlp calls a video that it found nothing about, usually because it does not exist. */
 private val PLACEHOLDER_TITLE = Regex("\\w+ video #\\S+")
 
+/** Where downloads are loaded to. */
+internal fun outputDirectory(context: Context) = File(context.cacheDir, OUTPUT_DIR_NAME)
+
+/** What yt-dlp has not finished writing of a download; picture and sound can come in a file each. */
+internal fun recordingParts(directory: File, jobId: String): List<File> =
+    directory.listFiles().orEmpty().filter { it.name.startsWith("$jobId.") && it.extension == "part" }.sorted()
+
 internal val MIME_TYPES = mapOf(
     "mp3" to "audio/mpeg",
     "m4a" to "audio/mp4",
@@ -156,7 +163,8 @@ object DownloadQueue {
 
     /**
      * Brings back the downloads of the last run, once per process, and deletes files in the output folder
-     * that belong to none of them. Those that wait for Wi-Fi go on if it is there.
+     * that belong to none of them. Those that wait for Wi-Fi go on if it is there, and broken off recordings
+     * are made into files.
      */
     fun restore(context: Context) {
         val appContext = context.applicationContext
@@ -165,14 +173,15 @@ object DownloadQueue {
             storeContext = appContext
             jobs.addAll(0, JobStore.load(appContext))
             val keptPaths = jobs.mapNotNull { it.filePath }.toSet()
-            val onHold = jobs.filter { it.phase.isOnHold }
-            File(appContext.cacheDir, OUTPUT_DIR_NAME).listFiles()
-                ?.filter { it.isFile && it.absolutePath !in keptPaths && onHold.none { job -> job.hasStarted(it) } }
+            val unfinished = jobs.filter { it.phase.isOnHold || it.hasRecording }
+            outputDirectory(appContext).listFiles()
+                ?.filter { it.isFile && it.absolutePath !in keptPaths && unfinished.none { job -> job.hasStarted(it) } }
                 ?.forEach { it.delete() }
         }
         cleanUp(appContext)
         touch()
-        if (waitingForWifi().isNotEmpty()) startWaiting(appContext)
+        val hasWork = synchronized(lock) { jobs.any { it.phase == JobPhase.WAITING_FOR_WIFI || it.hasRecording } }
+        if (hasWork) startWaiting(appContext)
     }
 
     /**
@@ -311,7 +320,7 @@ object DownloadQueue {
         val held = mutableListOf<DownloadJob>()
         synchronized(lock) {
             for (job in jobs) {
-                val mayLoad = isAllowed || job.isMobileDataAllowed
+                val mayLoad = isAllowed || job.isMobileDataAllowed || job.hasRecording
                 if (mayLoad && job.phase == JobPhase.WAITING_FOR_WIFI) job.phase = JobPhase.QUEUED
                 else if (!mayLoad && job.phase in LOADING_PHASES) held += job
                 else continue
@@ -522,25 +531,13 @@ object DownloadQueue {
             prepare(context)
             if (job.shouldStop) return
 
-            val cookiesPath = CookiesStore.path(context)
             job.startedAt = System.currentTimeMillis()
-            advance(job, JobPhase.FETCHING_INFO)
-            // Only a preview knows the channel too, and it has already asked everything there is to know.
-            val needsDate = "date" in job.options.nameParts && job.uploadDate == null
-            if (job.title == null || job.uploader == null || needsDate) {
-                val found = whenOnline(job) { platform.fetchMetadata(job, cookiesPath) }
-                // A clip was named after its times, and has a length of its own.
-                applyMetadata(job, if (job.options.clip == null) found else found.copy(title = job.title ?: found.title, duration = job.duration))
-            }
-            DebugLog.add("job ${job.id}: title=\"${job.title}\"")
-            if (job.shouldStop) return
-
             val ext = if (job.format == "audio") audioExt(job.quality) else "mp4"
             job.ext = ext
-            val outputDir = File(context.cacheDir, OUTPUT_DIR_NAME).apply { mkdirs() }
-            advance(job, JobPhase.DOWNLOADING)
-
-            downloadWithRetry(platform, job, outputDir, ext, cookiesPath)
+            val outputDir = outputDirectory(context).apply { mkdirs() }
+            // A broken off recording is all there is to get, so nothing is asked of the site.
+            if (job.hasRecording) finishBrokenRecording(job, outputDir, ext)
+            else if (!download(context, platform, job, outputDir, ext)) return
             if (job.options.asGif) convertToGif(context, job)
             if (job.options.evenLoudness && job.format == "audio") evenOutLoudness(context, job)
             val tracks = if (job.options.splitChapters) splitIntoTracks(context, job, outputDir) else emptyList()
@@ -581,6 +578,27 @@ object DownloadQueue {
             }
             touch()
         }
+    }
+
+    /** Looks up what is still unknown and loads the file; false if the download was stopped before it began. */
+    private suspend fun download(
+        context: Context, platform: Platform, job: DownloadJob, outputDir: File, ext: String
+    ): Boolean {
+        val cookiesPath = CookiesStore.path(context)
+        advance(job, JobPhase.FETCHING_INFO)
+        // Only a preview knows the channel too, and it has already asked everything there is to know.
+        val needsDate = "date" in job.options.nameParts && job.uploadDate == null
+        if (job.title == null || job.uploader == null || needsDate) {
+            val found = whenOnline(job) { platform.fetchMetadata(job, cookiesPath) }
+            // A clip was named after its times, and has a length of its own.
+            applyMetadata(job, if (job.options.clip == null) found else found.copy(title = job.title ?: found.title, duration = job.duration))
+        }
+        DebugLog.add("job ${job.id}: title=\"${job.title}\"")
+        if (job.shouldStop) return false
+
+        advance(job, JobPhase.DOWNLOADING)
+        downloadWithRetry(platform, job, outputDir, ext, cookiesPath)
+        return true
     }
 
     /** Pausing and cancelling end a download, which is no failure of it. */
@@ -857,6 +875,18 @@ object DownloadQueue {
             }
         }
 
+        nameFile(job, produced, ext)
+    }
+
+    private fun finishBrokenRecording(job: DownloadJob, outputDir: File, ext: String) {
+        val produced = File(outputDir, "${job.id}.$ext")
+        finishRecording(job, outputDir, produced)
+        if (job.shouldStop) throw YoutubeDL.CanceledException()
+        nameFile(job, produced, ext)
+    }
+
+    /** Takes over what was loaded as the result of the download; throws if there is nothing. */
+    private fun nameFile(job: DownloadJob, produced: File, ext: String) {
         if (!produced.exists()) {
             throw IllegalStateException("errors.noFileProduced")
         }
@@ -871,10 +901,11 @@ object DownloadQueue {
     /** Makes the wanted file of what yt-dlp has left behind of a live stream; false if that is nothing. */
     private fun finishRecording(job: DownloadJob, outputDir: File, target: File): Boolean {
         if (job.shouldStop) return false
-        val part = outputDir.listFiles()?.firstOrNull { job.hasStarted(it) && it.extension == "part" } ?: return false
+        val parts = recordingParts(outputDir, job.id)
+        if (parts.isEmpty()) return false
         advance(job, JobPhase.CONVERTING)
-        MediaFiles.finishRecording(storeContext!!, part, target, job.quality)
-        part.delete()
+        MediaFiles.finishRecording(storeContext!!, parts, target, job.quality)
+        parts.forEach { it.delete() }
         return true
     }
 

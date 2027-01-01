@@ -27,14 +27,15 @@ object JobStore {
      * The list of the last run. Downloads that were still running, and finished ones whose file Android
      * has cleared from the cache since, come back as failed, so that they can be tried again. With [WifiOnlyPreference]
      * the running ones go on by themselves instead: Android may close the app while nobody is looking, see [WifiJobService].
+     * A live stream that left something behind is queued again, so that this becomes its file.
      */
     fun load(context: Context): List<DownloadJob> {
         val stored = runCatching { JSONArray(file(context).readText()) }.getOrNull() ?: return emptyList()
         val goesOn = WifiOnlyPreference.get(context)
-        return (0 until stored.length()).mapNotNull { index -> runCatching { restore(stored.getJSONObject(index), goesOn) }.getOrNull() }
+        return (0 until stored.length()).mapNotNull { index -> runCatching { restore(context, stored.getJSONObject(index), goesOn) }.getOrNull() }
     }
 
-    private fun restore(json: JSONObject, goesOn: Boolean): DownloadJob {
+    private fun restore(context: Context, json: JSONObject, goesOn: Boolean): DownloadJob {
         val job = DownloadJob(
             id = json.getString("id"),
             url = json.getString("url"),
@@ -62,6 +63,12 @@ object JobStore {
         job.isMobileDataAllowed = json.optBoolean("isMobileDataAllowed")
 
         val phase = JobPhase.entries.first { it.jsName == json.getString("phase") }
+        job.hasRecording = job.isLive && !phase.isFinished && recordingParts(outputDirectory(context), job.id).isNotEmpty()
+        if (job.hasRecording) {
+            job.finishedAt = null
+            job.isFromLastRun = false
+            return job
+        }
         // Its own file name marks what it has loaded so far, see DownloadQueue.restore(). A live stream would be recorded anew.
         if (phase.isOnHold || goesOn && !phase.isFinished && !job.isLive) {
             job.phase = if (phase == JobPhase.PAUSED) phase else JobPhase.WAITING_FOR_WIFI

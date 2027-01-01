@@ -95,9 +95,9 @@ object MediaFiles {
     private fun encoderFor(ext: String, quality: String) = SOUND_ENCODERS[ext] ?: listOf("-c:a", "libmp3lame", "-b:a", "${quality}k")
 
     /** Makes the wanted file of an unfinished recording. */
-    fun finishRecording(context: Context, part: File, target: File, quality: String) {
+    fun finishRecording(context: Context, parts: List<File>, target: File, quality: String) {
         val sound = if (target.extension == "mp4") listOf("-c", "copy") else listOf("-vn") + encoderFor(target.extension, quality)
-        runFfmpeg(context, listOf("-i", part.path) + sound + target.path)
+        runFfmpeg(context, parts.flatMap { listOf("-i", it.path) } + sound + target.path)
     }
 
     /** Turns a video into a GIF, in colours picked from the video itself. */
