@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { downloader } from "../downloader";
-import type { MediaFormat, PlaylistInfo, PreviewPatch } from "../downloader/types";
+import type { DownloadRequest, MediaFormat, PlaylistInfo, PreviewPatch } from "../downloader/types";
 import { countUnloadedEntries, generateGroupId, isAllPlaylistEntriesSelected } from "../lib/format";
 import { loadKnownMedia, mediaKey } from "../lib/mediaKey";
 
@@ -31,7 +31,7 @@ export type SubmitFn = (
   targetUrl: string,
   targetFormat: MediaFormat,
   targetQuality: string,
-  info: (PreviewPatch & { groupId?: string | null; groupTitle?: string | null }) | null
+  info: (PreviewPatch & Pick<DownloadRequest, "groupId" | "groupTitle" | "playlistPosition">) | null
 ) => Promise<string | null>;
 
 /**
@@ -196,7 +196,10 @@ export function usePlaylistPicker(params: {
     /* istanbul ignore next */
     if (!pickerRef.current) return;
     const { url, info, selected } = pickerRef.current;
-    const entries = info.entries.filter((_, index) => selected.has(index));
+    const digits = Math.max(2, String(Math.max(info.entries.length, Number(info.totalCount))).length);
+    const entries = info.entries
+      .map((entry, index) => ({ ...entry, playlistPosition: String(index + 1).padStart(digits, "0") }))
+      .filter((_, index) => selected.has(index));
     const groupId = generateGroupId();
     showPicker(null);
     onUrlConsumed(url);
@@ -208,6 +211,7 @@ export function usePlaylistPicker(params: {
         title: entry.title,
         duration: entry.duration,
         thumbnail: entry.thumbnail,
+        playlistPosition: entry.playlistPosition,
         groupId,
         groupTitle: info.title,
       });

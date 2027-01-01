@@ -5,6 +5,7 @@ import { Button, Fold, Notice } from "@neyu703/react-lib/native";
 import type { JobState } from "../downloader/types";
 import { useStyles } from "../styles/useStyles";
 import { CookieImportModal } from "./CookieImportModal";
+import { ReportButton } from "./ReportButton";
 
 /** Failures that go away with the cookies of an account. */
 const LOGIN_ERRORS = new Set(
@@ -28,20 +29,19 @@ export function JobError({ job }: { job: JobState }) {
           {raw}
         </Text>
       </Fold>
-      {(needsLogin || raw !== undefined) && (
-        <View style={styles.jobErrorActions}>
-          {needsLogin && (
-            <Button variant="plain" icon="key-outline" onClick={() => setIsImportingCookies(true)}>
-              {translate("jobCard.importCookies")}
-            </Button>
-          )}
-          {raw !== undefined && (
-            <Button variant="plain" onClick={() => setIsExpanded((expanded) => !expanded)}>
-              {translate(isExpanded ? "jobCard.hideErrorDetails" : "jobCard.errorDetails")}
-            </Button>
-          )}
-        </View>
-      )}
+      <View style={styles.jobErrorActions}>
+        {needsLogin && (
+          <Button variant="plain" icon="key-outline" onClick={() => setIsImportingCookies(true)}>
+            {translate("jobCard.importCookies")}
+          </Button>
+        )}
+        {raw !== undefined && (
+          <Button variant="plain" onClick={() => setIsExpanded((expanded) => !expanded)}>
+            {translate(isExpanded ? "jobCard.hideErrorDetails" : "jobCard.errorDetails")}
+          </Button>
+        )}
+        <ReportButton jobId={job.id} />
+      </View>
       <CookieImportModal visible={isImportingCookies} onClose={() => setIsImportingCookies(false)} />
     </View>
   );

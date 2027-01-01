@@ -96,7 +96,7 @@ export abstract class BasePlatform implements Platform {
     return [];
   }
 
-  buildFormatArgs(format: MediaFormat, quality: string, { playsEverywhere }: DownloadOptions = STANDARD_OPTIONS): string[] {
+  buildFormatArgs(format: MediaFormat, quality: string, { playsEverywhere, trackNumber }: DownloadOptions = STANDARD_OPTIONS): string[] {
     if (format === "audio") {
       return [
         "-f",
@@ -108,6 +108,7 @@ export abstract class BasePlatform implements Platform {
         audioExt(quality) === "mp3" ? `${quality}K` : "0",
         "--embed-thumbnail",
         "--embed-metadata",
+        ...(trackNumber ? ["--parse-metadata", `${trackNumber}:%(meta_track)s`] : []),
       ];
     }
 

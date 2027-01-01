@@ -8,6 +8,8 @@ import java.util.UUID
 private const val COOKIES_FILE_NAME = "cookies.txt"
 private const val COPY_PREFIX = "ytdlp-cookies-"
 private const val COOKIES_OPTION = "--cookies"
+private const val VALUE_COLUMN = 6
+private const val MIN_SECRET_LENGTH = 8
 
 /**
  * Persists a user-imported Netscape-format cookies.txt in app-private storage, read by every
@@ -55,6 +57,11 @@ object CookiesStore {
     }
 
     private fun File.readIfPresent(): String? = takeIf { it.exists() }?.readText()
+
+    /** The values of the stored cookies, apart from short ones such as "1", which are no secret. */
+    fun values(context: Context): List<String> = synchronized(this) { file(context).readIfPresent() }.orEmpty().lines()
+        .mapNotNull { it.split("\t").getOrNull(VALUE_COLUMN)?.trim() }
+        .filter { it.length >= MIN_SECRET_LENGTH }
 
     /** The stored cookies file's absolute path, or null if none is stored. */
     fun path(context: Context): String? = file(context).takeIf { it.exists() }?.absolutePath

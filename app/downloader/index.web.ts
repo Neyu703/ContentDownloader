@@ -9,7 +9,7 @@ import { autoSaveSetting } from "./autoSavePreference";
 import { loadDownloadOptions, segmentsToSkip } from "./downloadOptions";
 import { notifyEnded, requestFinishedNotifications } from "./finishedNotification";
 import { forgetJob, loadJob, loadJobs, storeJob } from "./jobStore.web";
-import type { Downloader, DownloadRequest, JobPhase, JobState, PlaylistInfo, PreviewPatch, ServerAccess, SetupState, VideoInfo, WifiStatus } from "./types";
+import type { Downloader, DownloadRequest, EngineStatus, JobPhase, JobState, PlaylistInfo, PreviewPatch, ServerAccess, SetupState, VideoInfo, WifiStatus } from "./types";
 
 // In dev (`expo start --web`) the API runs as a separate process on its own port. In a production
 // export, the same Node process that serves this bundle also serves the API, so relative paths
@@ -18,6 +18,11 @@ import type { Downloader, DownloadRequest, JobPhase, JobState, PlaylistInfo, Pre
 // visitor's own computer.
 const CONFIGURED_SERVER_URL = process.env.EXPO_PUBLIC_SERVER_URL;
 const SERVER_URL = CONFIGURED_SERVER_URL || (__DEV__ ? "http://localhost:3001" : "");
+
+/** The server as named to the user: a page that the server itself delivers has no address of its own for it. */
+function serverAddress(): string {
+  return SERVER_URL || window.location.origin;
+}
 const POLL_INTERVAL_MS = 600;
 // A short network hiccup must not fail a download that goes on in the server, so only more than
 // this many failed polls in a row (about 6 s) count as the server being gone.
@@ -226,7 +231,7 @@ async function changeServerJob(id: string, action: "pause" | "resume" | "front")
   try {
     res = await serverFetch(`/api/job/${id}/${action}`, { method: "POST" });
   } catch {
-    throw new Error(i18n.t("errors.serverUnreachable", { serverUrl: SERVER_URL }));
+    throw new Error(i18n.t("errors.serverUnreachable", { serverUrl: serverAddress() }));
   }
   await applyAnswer(id, res);
 }
@@ -249,7 +254,7 @@ async function applyAnswer(id: string, res: Response): Promise<void> {
     // Cancelled in the meantime.
     if (!known) return;
     const { format, quality } = known;
-    const name = composeFileName(nameParts, { ...job, title: displayTitle(job.title), format, quality });
+    const name = composeFileName(nameParts, { ...job, position: known.playlistPosition, title: displayTitle(job.title), format, quality });
     patchJob(id, {
       phase: "done",
       title: job.title,
@@ -295,7 +300,7 @@ function schedulePoll(failedPolls = 0): void {
     const failuresInARow = hasFailed ? failedPolls + 1 : 0;
     if (failuresInARow > MAX_FAILED_POLLS) {
       for (const job of runningJobs()) {
-        patchJob(job.id, { phase: "error", errorKey: "errors.serverUnreachable", errorParams: { serverUrl: SERVER_URL } });
+        patchJob(job.id, { phase: "error", errorKey: "errors.serverUnreachable", errorParams: { serverUrl: serverAddress() } });
       }
     }
     isPolling = false;
@@ -316,12 +321,14 @@ export const downloader: Downloader = {
   async enqueue(request: DownloadRequest) {
     requestFinishedNotifications();
     if (!(await isServerReachable())) {
-      throw new Error(i18n.t("errors.serverUnreachable", { serverUrl: SERVER_URL }));
+      throw new Error(i18n.t("errors.serverUnreachable", { serverUrl: serverAddress() }));
     }
 
     const options = await loadDownloadOptions();
+    const playlistPosition = (options.isNumberingPlaylists && request.playlistPosition) || null;
     const { jobId } = await postJson<{ jobId: string }>("/api/convert", {
       ...request,
+      trackNumber: playlistPosition && Number(playlistPosition),
       playsEverywhere: options.playsEverywhere,
       skipSegments: segmentsToSkip(options),
     });
@@ -348,6 +355,7 @@ export const downloader: Downloader = {
       updatedAt: now,
       groupId: request.groupId ?? null,
       groupTitle: request.groupTitle ?? null,
+      playlistPosition,
     };
     jobs.set(jobId, job);
     storeJob(job);
@@ -374,6 +382,18 @@ export const downloader: Downloader = {
 
   async clearCookies() {
     await fetchJson("/api/cookies", { method: "DELETE" });
+  },
+
+  async getReport(id: string) {
+    return (await fetchJson<{ log: string }>(`/api/job/${id}/report`)).log;
+  },
+
+  async getEngineStatus() {
+    return fetchJson<EngineStatus>("/api/engine");
+  },
+
+  async updateEngine() {
+    return fetchJson<EngineStatus>("/api/engine", { method: "POST" });
   },
 
   getAutoSave: autoSaveSetting.load,
@@ -421,7 +441,7 @@ export const downloader: Downloader = {
     try {
       res = await fetch(fileUrl, { method: "HEAD" });
     } catch {
-      throw new Error(i18n.t("errors.serverUnreachable", { serverUrl: SERVER_URL }));
+      throw new Error(i18n.t("errors.serverUnreachable", { serverUrl: serverAddress() }));
     }
     if (res.status === 404) {
       patchJob(job.id, { phase: "error", errorKey: "errors.fileExpired" });

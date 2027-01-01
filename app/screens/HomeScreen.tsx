@@ -13,9 +13,9 @@ import type { JobRowActions } from "../components/JobRow";
 import { PlaylistPickerModal } from "../components/PlaylistPickerModal";
 import { PairingSheet } from "../components/PairingSheet";
 import { PlaylistQuestion } from "../components/PlaylistQuestion";
+import { ReportButton } from "../components/ReportButton";
 import { ShareSheet, type SharedLink } from "../components/ShareSheet";
 import { UpdateNotice } from "../components/UpdateNotice";
-import { useDebugLog } from "../hooks/useDebugLog";
 import { useDownloadForm } from "../hooks/useDownloadForm";
 import { useJobList } from "../hooks/useJobList";
 import { useJobShare } from "../hooks/useJobShare";
@@ -40,7 +40,6 @@ export function HomeScreen() {
   const list = useJobList();
   const form = useDownloadForm({ setError, onStarted: list.removeDismissed });
   const { sharingId, shareJob } = useJobShare(setError);
-  const { isSendingLog, sendLog } = useDebugLog(setError);
   // Decided by the width alone: if it depended on the downloads too, the form would jump with the first one.
   const isWide = useWindowDimensions().width >= WIDE_LAYOUT_BREAKPOINT;
   const topInset = useTopInset();
@@ -98,16 +97,14 @@ export function HomeScreen() {
     <View>
       <Notice tone={hasSetupFailed ? "error" : "info"}>{translate(list.setup.message, list.setup.messageParams)}</Notice>
       {hasSetupFailed && downloader.retrySetup && (
-        <Button variant="plain" icon="refresh" onClick={() => void downloader.retrySetup!()}>
-          {translate("jobCard.tryAgain")}
-        </Button>
+        <View style={styles.jobErrorActions}>
+          <Button variant="plain" icon="refresh" onClick={() => void downloader.retrySetup!()}>
+            {translate("jobCard.tryAgain")}
+          </Button>
+          <ReportButton />
+        </View>
       )}
     </View>
-  );
-  const debugLogButton = downloader.getDebugLogFileUri && (
-    <Button variant="plain" icon="bug-outline" onClick={sendLog} loading={isSendingLog}>
-      {translate(isSendingLog ? "home.debugLogPreparing" : "home.debugLogSend")}
-    </Button>
   );
   const labelOf = (format: MediaFormat) =>
     translate(QUALITY_OPTIONS[format].find((option) => option.value === form.qualities[format])!.labelKey);
@@ -121,7 +118,6 @@ export function HomeScreen() {
             {setupMessage}
             {formSection}
             <UpdateNotice />
-            {debugLogButton}
           </ScrollView>
           <ScrollView style={styles.homeWideDownloads} contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled">
             {jobsSection}
@@ -133,7 +129,6 @@ export function HomeScreen() {
           {formSection}
           <UpdateNotice />
           {jobsSection}
-          {debugLogButton}
         </ScrollView>
       )}
       {isDraggingLink && (

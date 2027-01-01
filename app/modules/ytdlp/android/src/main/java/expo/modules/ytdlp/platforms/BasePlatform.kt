@@ -98,6 +98,8 @@ abstract class BasePlatform(protected val url: String) : Platform {
             val ext = audioExt(job.quality)
             options += "--audio-format" to ext
             options += "--audio-quality" to if (ext == "mp3") "${job.quality}K" else "0"
+            options += "--embed-metadata" to null
+            job.options.position?.let { options += "--parse-metadata" to "${it.toInt()}:%(meta_track)s" }
         } else {
             options += "-f" to if (job.options.playsEverywhere) PLAYS_EVERYWHERE else "bestvideo*+bestaudio/best"
             // Sorted by "res", the shorter side, instead of filtered by height: a portrait video is higher than its quality says.

@@ -6,10 +6,11 @@ import { hasValidKey } from "./auth.js";
 import { deleteCookies, getCookiesStatus, saveCookies } from "./cookies.js";
 import { deleteDownloadFiles } from "./downloadFiles.js";
 import { cancelDownload, DownloadPausedError, enqueueDownload, moveDownloadToFront, pauseDownload, resumeDownload } from "./downloadQueue.js";
-import { AUDIO_QUALITIES, DOWNLOADS_DIR, SEGMENT_KINDS, VIDEO_QUALITIES } from "./environment.js";
+import { AUDIO_QUALITIES, DOWNLOADS_DIR, getEngineStatus, SEGMENT_KINDS, updateEngineNow, VIDEO_QUALITIES } from "./environment.js";
 import { createJob, finishJob, getJob, markPaused, markResumed, removeJob, updateJob } from "./jobStore.js";
 import { detectPlatform } from "./platforms/registry.js";
 import type { ProgressUpdate } from "./progress.js";
+import { readReport } from "./report.js";
 import { isHttpOrHttps } from "./utils.js";
 import { getWifiStatus, isWifiAccessAvailable, setWifiAccess } from "./wifi/access.js";
 import { isPaired, pairDevice, removeDevice } from "./wifi/devices.js";
@@ -289,6 +290,7 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
       playsEverywhere: body?.playsEverywhere === true,
       // They end up in yt-dlp's command, so only known ones may pass.
       skipSegments: SEGMENT_KINDS.filter((kind) => wantedSegments.includes(kind)),
+      trackNumber: Number.isSafeInteger(body?.trackNumber) ? Number(body?.trackNumber) : undefined,
     };
 
     const jobId = randomUUID();
@@ -366,6 +368,13 @@ async function handleGetJob(res: ServerResponse, jobId: string): Promise<void> {
     return;
   }
   sendJson(res, 200, job);
+}
+
+async function handleGetReport(res: ServerResponse, jobId: string): Promise<void> {
+  // The id becomes part of a file name.
+  const log = DOWNLOAD_ID_PATTERN.test(jobId) ? readReport(jobId) : null;
+  if (log === null) sendJson(res, 404, { errorKey: "errors.reportGone" });
+  else sendJson(res, 200, { log });
 }
 
 /** Cancels a queued or running job, or discards a finished one together with its file. */
@@ -502,9 +511,9 @@ function isAllowed(req: IncomingMessage, res: ServerResponse, pathname: string, 
   return false;
 }
 
-/** What only this computer may do: open the access to others and change the stored login. */
+/** What only this computer may do: open the access to others, change the stored login and update yt-dlp. */
 function isManagement(method: string | undefined, pathname: string): boolean {
-  return pathname.startsWith("/api/wifi") || (pathname === "/api/cookies" && method !== "GET");
+  return pathname.startsWith("/api/wifi") || ((pathname === "/api/cookies" || pathname === "/api/engine") && method !== "GET");
 }
 
 const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
@@ -537,6 +546,12 @@ const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: Ser
     if (method === "GET" && pathname === "/api/cookies") return await handleGetCookies(res);
     if (method === "POST" && pathname === "/api/cookies") return await handlePostCookies(req, res);
     if (method === "DELETE" && pathname === "/api/cookies") return await handleDeleteCookies(res);
+
+    if (method === "GET" && pathname === "/api/engine") return sendJson(res, 200, getEngineStatus());
+    if (method === "POST" && pathname === "/api/engine") return sendJson(res, 200, await updateEngineNow());
+
+    const reportMatch = method === "GET" ? pathname.match(/^\/api\/job\/([^/]+)\/report$/) : null;
+    if (reportMatch) return await handleGetReport(res, decodeURIComponent(reportMatch[1]));
 
     const jobMatch = method === "GET" ? pathname.match(/^\/api\/job\/([^/]+)$/) : null;
     if (jobMatch) return await handleGetJob(res, decodeURIComponent(jobMatch[1]));

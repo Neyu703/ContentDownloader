@@ -387,7 +387,7 @@ class DownloadQueueTest {
     fun `a finished file is only saved when the user wants that`() = runTest {
         mockkObject(MediaStoreSaver)
         try {
-            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any()) } returns "content://saved"
+            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any(), any()) } returns "content://saved"
 
             assertNull(runFinishedJob().savedTo)
 
@@ -395,7 +395,7 @@ class DownloadQueueTest {
             val job = runFinishedJob()
 
             assertEquals(mapOf("folder" to null), job.savedTo)
-            verify(exactly = 1) { MediaStoreSaver.saveToDownloads(any(), job.filePath!!, File(job.filePath!!).name, "audio/mpeg", any()) }
+            verify(exactly = 1) { MediaStoreSaver.saveToDownloads(any(), job.filePath!!, File(job.filePath!!).name, "audio/mpeg", null, any()) }
         } finally {
             unmockkObject(MediaStoreSaver)
         }
@@ -416,7 +416,7 @@ class DownloadQueueTest {
                 response("")
             }
             var isStopped = false
-            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any()) } answers {
+            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any(), any()) } answers {
                 DownloadQueue.cancel("id-1")
                 isStopped = lastArg<() -> Boolean>()()
                 throw CancellationException("saving stopped")
@@ -439,7 +439,7 @@ class DownloadQueueTest {
         mockkObject(MediaStoreSaver)
         mockkStatic(DocumentFile::class)
         try {
-            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any()) } returns "content://saved"
+            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any(), any()) } returns "content://saved"
             every { DocumentFile.fromTreeUri(any(), any()) } returns mockk { every { name } returns "Musik" }
             AutoSavePreference.set(context, true)
             DownloadsFolderPreference.set(context, "content://tree/musik")
@@ -457,7 +457,7 @@ class DownloadQueueTest {
         mockkObject(MediaStoreSaver)
         try {
             AutoSavePreference.set(context, true)
-            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any()) } throws
+            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any(), any()) } throws
                 IllegalStateException("errors.saveFolderUnavailable") andThenThrows java.io.IOException("disk full")
 
             val known = runFinishedJob()
@@ -557,6 +557,39 @@ class DownloadQueueTest {
         assertEquals(SetupPhase.READY, DownloadQueue.setupPhase)
         assertEquals("bundled-1.0", DownloadQueue.ytdlpVersion)
         verify { tools.restoreYtdlp(any()) }
+    }
+
+    @Test
+    fun `engineStatus tells when an update worked, and why the last one did not`() = runTest {
+        every { engine.version(any()) } returns "2026.12.12"
+        every { engine.updateYoutubeDL(any(), any()) } returns Unit
+        val before = System.currentTimeMillis()
+        val updated = DownloadQueue.updateEngine(context)
+        assertEquals("2026.12.12", updated["version"])
+        assertTrue(updated["updatedAt"] as Double >= before.toDouble())
+        assertNull(updated["error"])
+
+        every { engine.updateYoutubeDL(any(), any()) } throws RuntimeException("offline")
+        val failed = DownloadQueue.updateEngine(context)
+        assertEquals(updated["updatedAt"], failed["updatedAt"])
+        assertEquals("errors.engineUpdateFailed" to mapOf("raw" to "offline"), failed["error"] to failed["errorParams"])
+        verify { tools.restoreYtdlp(any()) }
+    }
+
+    @Test
+    fun `updateEngine leaves yt-dlp alone while a download uses it`() = runTest {
+        DownloadQueue.prepare(context)
+        val runningIds = DownloadQueue::class.java.getDeclaredField("runningIds").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        val ids = runningIds.get(DownloadQueue) as MutableSet<String>
+        ids.add("busy")
+        try {
+            val error = runCatching { DownloadQueue.updateEngine(context) }.exceptionOrNull()
+            assertEquals("errors.engineBusy", error?.message)
+            verify(exactly = 1) { engine.updateYoutubeDL(any(), any()) }
+        } finally {
+            ids.remove("busy")
+        }
     }
 
     @Test

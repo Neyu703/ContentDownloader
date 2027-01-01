@@ -22,6 +22,8 @@ private const val COPY_BUFFER_BYTES = 64 * 1024
  * reachable through the share sheet.
  */
 object MediaStoreSaver {
+    private val folderLock = Any()
+
     /** Copies `sourcePath` into `uri`, deleting it via `cleanup` and rethrowing on any failure. */
     private fun writeAndCleanupOnFailure(
         uri: Uri,
@@ -49,25 +51,27 @@ object MediaStoreSaver {
         } while (length >= 0)
     }
 
-    /** Once [isStopped] says so, the copy is given up and nothing of it stays. */
+    /** [subfolder] is made if it is missing. Once [isStopped] says so, the copy is given up and nothing of it stays. */
     fun saveToDownloads(
         context: Context,
         sourcePath: String,
         filename: String,
         mimeType: String,
+        subfolder: String? = null,
         isStopped: () -> Boolean = { false }
     ): String {
         val appContext = context.applicationContext
         val customFolderUri = DownloadsFolderPreference.getUri(appContext)
+        val folderName = subfolder?.let(FileNaming::sanitizeFolderName)
         return if (customFolderUri != null) {
-            saveToCustomFolder(appContext, customFolderUri, sourcePath, filename, mimeType, isStopped)
+            saveToCustomFolder(appContext, customFolderUri, sourcePath, filename, mimeType, folderName, isStopped)
         } else {
-            saveToPublicDownloads(appContext, sourcePath, filename, mimeType, isStopped)
+            saveToPublicDownloads(appContext, sourcePath, filename, mimeType, folderName, isStopped)
         }
     }
 
     /** Android dedupes a colliding display name on its own (appends " (1)", " (2)", ...), so no manual uniqueness handling is needed here. */
-    private fun saveToPublicDownloads(context: Context, sourcePath: String, filename: String, mimeType: String, isStopped: () -> Boolean): String {
+    private fun saveToPublicDownloads(context: Context, sourcePath: String, filename: String, mimeType: String, subfolder: String?, isStopped: () -> Boolean): String {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             throw UnsupportedOperationException("errors.saveRequiresAndroid10")
         }
@@ -76,7 +80,7 @@ object MediaStoreSaver {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
             put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, listOfNotNull(Environment.DIRECTORY_DOWNLOADS, subfolder).joinToString("/"))
         }
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
             ?: throw IllegalStateException("errors.saveInsertFailed")
@@ -85,16 +89,24 @@ object MediaStoreSaver {
         return uri.toString()
     }
 
+    /** Two downloads of a playlist can end at once, and Android would make the folder twice under different names. */
+    private fun findOrCreateFolder(root: DocumentFile, name: String): DocumentFile = synchronized(folderLock) {
+        root.findFile(name)?.takeIf { it.isDirectory }
+            ?: root.createDirectory(name)
+            ?: throw IllegalStateException("errors.saveInsertFailed")
+    }
+
     /**
      * Writes into the SAF tree the user picked via the folder picker (see YtdlpModule's
      * pickDownloadsFolder). The tree permission can outlive the picked folder actually being
      * reachable (deleted, moved, or on removed external storage), hence the explicit
      * errors.saveFolderUnavailable rather than silently falling back to the public Downloads folder.
      */
-    private fun saveToCustomFolder(context: Context, treeUri: Uri, sourcePath: String, filename: String, mimeType: String, isStopped: () -> Boolean): String {
-        val folder = DocumentFile.fromTreeUri(context, treeUri)
+    private fun saveToCustomFolder(context: Context, treeUri: Uri, sourcePath: String, filename: String, mimeType: String, subfolder: String?, isStopped: () -> Boolean): String {
+        val root = DocumentFile.fromTreeUri(context, treeUri)
             ?.takeIf { it.canWrite() }
             ?: throw IllegalStateException("errors.saveFolderUnavailable")
+        val folder = if (subfolder == null) root else findOrCreateFolder(root, subfolder)
         val file = folder.createFile(mimeType, filename)
             ?: throw IllegalStateException("errors.saveInsertFailed")
 

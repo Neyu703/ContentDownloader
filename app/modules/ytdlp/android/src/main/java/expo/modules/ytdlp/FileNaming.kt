@@ -21,6 +21,9 @@ internal object FileNaming {
         return cleaned.truncateToBytes(MAX_NAME_BYTES).ifEmpty { "download" }
     }
 
+    /** Like a file name, but without the dots that would lead out of the folder around it or hide it. */
+    fun sanitizeFolderName(name: String): String = sanitizeFilename(name.replace(ILLEGAL_FILENAME_CHARS, "").trim('.', ' '))
+
     /** Never cuts a character in half, unlike cutting the bytes themselves. */
     private fun String.truncateToBytes(maxBytes: Int): String {
         var end = length
@@ -36,7 +39,8 @@ internal object FileNaming {
             "date" to job.uploadDate?.replace(DATE, "$1-$2-$3"),
             "quality" to qualityLabel(job, resolution)
         )
-        return job.options.nameParts.mapNotNull { texts[it] }.joinToString(" - ").ifEmpty { title }
+        val name = job.options.nameParts.mapNotNull { texts[it] }.joinToString(" - ").ifEmpty { title }
+        return listOfNotNull(job.options.position, name).joinToString(" - ")
     }
 
     private fun qualityLabel(job: DownloadJob, resolution: Int?): String? = when {

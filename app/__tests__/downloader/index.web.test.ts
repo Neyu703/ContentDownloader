@@ -83,6 +83,23 @@ describe("production build (same-origin API base)", () => {
       devFlag.__DEV__ = originalDev;
     }
   });
+
+  it("names the page's own address when the server is gone", async () => {
+    const devFlag = globalThis as unknown as { __DEV__: boolean };
+    const originalDev = devFlag.__DEV__;
+    const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+    devFlag.__DEV__ = false;
+    Object.defineProperty(globalThis, "window", { value: { location: { origin: "http://reaper.test:3001" } }, configurable: true });
+    try {
+      const downloader = freshDownloader();
+      jest.mocked(fetch).mockRejectedValueOnce(new Error("down"));
+      await expect(downloader.enqueue({ url: "u", format: "audio", quality: "320" })).rejects.toThrow("http://reaper.test:3001");
+    } finally {
+      devFlag.__DEV__ = originalDev;
+      if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
+      else Reflect.deleteProperty(globalThis, "window");
+    }
+  });
 });
 
 describe("enqueue", () => {
@@ -251,6 +268,22 @@ describe("pollJob (driven via enqueue + fake timers)", () => {
     jest.mocked(fetch).mockResolvedValueOnce(jsonResponse(done));
     await jest.advanceTimersByTimeAsync(600);
     expect(decodeURIComponent(listener.mock.calls.at(-1)![0][0].result)).toContain("?name=Band - My Song - 2026-12-24 - 720p");
+  });
+
+  it("numbers the entries of a playlist in the file name and the tags", async () => {
+    const downloader = freshDownloader({ isNumberingPlaylists: true });
+    jest
+      .mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse({ service: "content-downloader-server" }))
+      .mockResolvedValueOnce(jsonResponse({ jobId: "job-1" }));
+    await downloader.enqueue({ url: "u", format: "audio", quality: "320", playlistPosition: "03" });
+    const [, sent] = jest.mocked(fetch).mock.calls.at(-1)!;
+    expect(JSON.parse(sent!.body as string)).toMatchObject({ trackNumber: 3 });
+    const listener = jest.fn();
+    downloader.subscribe(listener);
+    jest.mocked(fetch).mockResolvedValueOnce(jsonResponse({ stage: "done", resultId: "r1", title: "My Song", ext: "mp3" }));
+    await jest.advanceTimersByTimeAsync(600);
+    expect(decodeURIComponent(listener.mock.calls.at(-1)![0][0].result)).toContain("?name=03 - My Song");
   });
 
   it("forgets a download that was cancelled while it was finishing", async () => {
@@ -914,6 +947,22 @@ describe("server key", () => {
     const downloader = freshDownloader();
     jest.mocked(fetch).mockRejectedValue(new Error("offline"));
     await expect(downloader.setServerKey!("abc")).resolves.toBe("unreachable");
+  });
+});
+
+describe("the log and yt-dlp itself", () => {
+  it("asks the server", async () => {
+    const downloader = freshDownloader();
+    const answer = (body: unknown) => (global.fetch as jest.Mock).mockResolvedValueOnce(jsonResponse(body));
+    const lastCall = () => (global.fetch as jest.Mock).mock.lastCall;
+    answer({ log: "the log" });
+    expect(await downloader.getReport!("job-1")).toBe("the log");
+    expect(lastCall()[0]).toMatch(/\/api\/job\/job-1\/report$/);
+    answer({ version: "1", updatedAt: null });
+    expect(await downloader.getEngineStatus()).toEqual({ version: "1", updatedAt: null });
+    answer({ version: "2", updatedAt: 5 });
+    expect(await downloader.updateEngine()).toEqual({ version: "2", updatedAt: 5 });
+    expect(lastCall()[1]).toMatchObject({ method: "POST" });
   });
 });
 

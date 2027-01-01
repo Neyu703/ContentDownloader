@@ -66,7 +66,7 @@ class YtdlpModule : Module() {
                 JobMetadata(it, text("thumbnail"), text("uploader"), (request["duration"] as Number?)?.toDouble(), text("uploadDate"))
             }
             val texts = { name: String -> (request[name] as List<*>).map { it as String } }
-            val options = DownloadOptions(request["playsEverywhere"] as Boolean, texts("skipSegments"), texts("nameParts"))
+            val options = DownloadOptions(request["playsEverywhere"] as Boolean, texts("skipSegments"), texts("nameParts"), text("position"), text("subfolder"))
             DownloadQueue.enqueue(
                 context, text("url")!!, text("format")!!, text("quality")!!, text("groupId"), text("groupTitle"), metadata, options
             )
@@ -104,13 +104,21 @@ class YtdlpModule : Module() {
             DownloadQueue.removeIfFinished(id)
         }
 
+        AsyncFunction("getEngineStatus") {
+            DownloadQueue.engineStatus(context)
+        }
+
+        AsyncFunction("updateEngine") Coroutine { ->
+            DownloadQueue.updateEngine(context)
+        }
+
         AsyncFunction("getDebugLogFile") {
             DebugLog.writeToFile(context)
         }
 
         // Copying and downloading take a while, and all plain AsyncFunctions share one thread: "cancel" would wait.
-        AsyncFunction("saveToDownloads") Coroutine { filePath: String, filename: String, mimeType: String ->
-            withContext(Dispatchers.IO) { MediaStoreSaver.saveToDownloads(context, filePath, filename, mimeType) }
+        AsyncFunction("saveToDownloads") Coroutine { filePath: String, filename: String, mimeType: String, subfolder: String? ->
+            withContext(Dispatchers.IO) { MediaStoreSaver.saveToDownloads(context, filePath, filename, mimeType, subfolder) }
         }
 
         AsyncFunction("saveThumbnail") Coroutine { imageUrl: String, baseName: String ->

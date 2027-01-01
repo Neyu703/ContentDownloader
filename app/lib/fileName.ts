@@ -10,6 +10,8 @@ export interface NamedMedia {
   quality: string;
   /** The shorter side of the finished video. */
   resolution?: number | null;
+  /** The place in the playlist, such as "03". */
+  position?: string | null;
 }
 
 function qualityLabel({ format, quality, resolution }: NamedMedia): string | null {
@@ -26,5 +28,6 @@ export function composeFileName(parts: readonly NamePart[], media: NamedMedia): 
     date: media.uploadDate?.replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3"),
     quality: qualityLabel(media),
   };
-  return parts.map((part) => texts[part]).filter(Boolean).join(" - ") || media.title;
+  const name = parts.map((part) => texts[part]).filter(Boolean).join(" - ") || media.title;
+  return media.position ? `${media.position} - ${name}` : name;
 }

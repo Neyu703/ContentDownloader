@@ -83,6 +83,10 @@ export interface JobState {
   /** Set when this job was started as part of a playlist download; jobs share one groupId/groupTitle. */
   groupId?: string | null;
   groupTitle?: string | null;
+  /** What goes in front of the file name, such as "03"; only set while playlists are numbered. */
+  playlistPosition?: string | null;
+  /** Native only: the folder inside the chosen one that the file is saved into. */
+  subfolder?: string | null;
 }
 
 export interface DownloadRequest {
@@ -99,6 +103,8 @@ export interface DownloadRequest {
   /** Set when this request is one entry of a playlist download; jobs share one groupId/groupTitle. */
   groupId?: string | null;
   groupTitle?: string | null;
+  /** The entry's place in its playlist, padded so that names sort in order. */
+  playlistPosition?: string | null;
 }
 
 /**
@@ -128,6 +134,16 @@ export interface SetupState {
   messageParams?: Record<string, string | number>;
 }
 
+/** The yt-dlp that does the downloading. */
+export interface EngineStatus {
+  version: string | null;
+  /** When an update last worked, null if that is not known. */
+  updatedAt: number | null;
+  /** Why the last update failed, unless it worked; the version from before goes on working. */
+  errorKey?: string;
+  errorParams?: Record<string, string | number>;
+}
+
 export interface ThumbnailSource {
   /** The media page. */
   url: string;
@@ -153,6 +169,13 @@ export interface Downloader {
    * file for bug reports and returns its file:// URI.
    */
   getDebugLogFileUri?(): Promise<string>;
+  /** Native only: saves that log like a finished file. */
+  saveDebugLog?(): Promise<void>;
+  /** Web only: what the server has logged about a download; rejects once that is gone. */
+  getReport?(id: string): Promise<string>;
+  getEngineStatus(): Promise<EngineStatus>;
+  /** Gets the newest yt-dlp now; the status says whether that worked. Rejects if it can't be tried. */
+  updateEngine(): Promise<EngineStatus>;
   /**
    * Native only — copies a finished job's file into the device's public Downloads folder (or the
    * folder picked via pickDownloadsFolder(), if any). `filenameOverride`, when given, replaces the

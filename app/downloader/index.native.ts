@@ -1,9 +1,10 @@
 import { AppState } from "react-native";
 import i18n from "../i18n";
-import Ytdlp, { type NativeJob, type NativeState } from "../modules/ytdlp";
+import Ytdlp, { type NativeEngineStatus, type NativeJob, type NativeState } from "../modules/ytdlp";
 import { loadDownloadOptions, segmentsToSkip } from "./downloadOptions";
-import type { Downloader, DownloadRequest, JobState, SetupState, SourceFormat } from "./types";
+import type { Downloader, DownloadRequest, EngineStatus, JobState, SetupState, SourceFormat } from "./types";
 import { mimeTypeForExt, sanitizeFilename, toFileUri } from "../lib/format";
+import { REPORT_FILENAME } from "../lib/report";
 import { displayTitle } from "../lib/title";
 
 /** Narrows a native bridge's loosely-typed params object to the shape JobState/SetupState expect. */
@@ -40,6 +41,8 @@ function toJobState(job: NativeJob): JobState {
     updatedAt: job.updatedAt,
     groupId: job.groupId,
     groupTitle: job.groupTitle,
+    playlistPosition: job.options.position,
+    subfolder: job.options.subfolder,
   };
 }
 
@@ -63,6 +66,10 @@ function toSetupState(state: NativeState["setup"]): SetupState {
     message: state.message,
     messageParams: toParams(state.messageParams),
   };
+}
+
+function toEngineStatus({ version, updatedAt, error, errorParams }: NativeEngineStatus): EngineStatus {
+  return { version, updatedAt, errorKey: error ?? undefined, errorParams: toParams(errorParams) };
 }
 
 /** Native calls reject with a message that holds a translation key; the ones in `keys` become their text. */
@@ -146,6 +153,8 @@ export const downloader: Downloader = {
       playsEverywhere: options.playsEverywhere,
       skipSegments: segmentsToSkip(options),
       nameParts: options.nameParts,
+      position: (options.isNumberingPlaylists && request.playlistPosition) || null,
+      subfolder: (options.hasPlaylistFolders && request.groupTitle) || null,
     });
   },
 
@@ -190,6 +199,19 @@ export const downloader: Downloader = {
     return toFileUri(path);
   },
 
+  async saveDebugLog() {
+    await Ytdlp.saveToDownloads(await Ytdlp.getDebugLogFile(), REPORT_FILENAME, "text/plain", null);
+  },
+
+  async getEngineStatus() {
+    return toEngineStatus(await Ytdlp.getEngineStatus());
+  },
+
+  async updateEngine() {
+    await ensureInitialized();
+    return toEngineStatus(await withTranslatedErrors(["errors.engineBusy"], Ytdlp.updateEngine()));
+  },
+
   async saveToDownloads(job: JobState, filenameOverride?: string) {
     if (!job.result) return;
     // The native side already renamed the file to a sanitized "<video title>.<ext>" — reuse that
@@ -200,7 +222,7 @@ export const downloader: Downloader = {
     const filename = filenameOverride
       ? `${sanitizeFilename(filenameOverride)}.${autoFilename.split(".").pop()}`
       : autoFilename;
-    await Ytdlp.saveToDownloads(job.result, filename, mimeTypeForExt(job.ext));
+    await Ytdlp.saveToDownloads(job.result, filename, mimeTypeForExt(job.ext), job.subfolder ?? null);
   },
 
   async saveThumbnail({ thumbnail, title }) {

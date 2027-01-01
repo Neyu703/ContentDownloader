@@ -19,6 +19,7 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Optionally cuts sponsors, intros and outros out of YouTube downloads (asks [SponsorBlock](https://sponsor.ajay.app/), off by default)
 - Optionally prefers H.264 and AAC, which TVs and older phones play too, and converts only if a source has neither
 - Playlist links: search the entries, pick single ones, a range or all of them, and leave out what was downloaded before
+- Optional for playlists: the number in front of the name and as the track number, and on Android a folder for each playlist
 - Links can be collected one after another and are found in the middle of any text
 - Android: a link shared to the app offers audio or video right away
 - Optionally save every finished file without another tap
@@ -43,7 +44,8 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Android: a hint when a new version is out (asks GitHub at most once a day, can be switched off)
 - Save only a video's thumbnail
 - Android: save the finished file straight to the device's public Downloads folder, or share it
-- Android: export a debug log via email when something goes wrong
+- Error report when something goes wrong: share or save the log on Android, download it from the failed job in the browser
+- See which yt-dlp is in use and update it from the settings
 - Keyboard/screen-reader accessible controls (hover/press feedback, ARIA roles and state)
 
 > iOS is not currently supported — the native yt-dlp module only targets Android (see `app/modules/ytdlp/expo-module.config.json`).

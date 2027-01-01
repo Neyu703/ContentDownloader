@@ -7,11 +7,17 @@ data class DownloadOptions(
     /** SponsorBlock's names of the kinds of segments to cut out, only heeded by YouTube. */
     val skipSegments: List<String> = emptyList(),
     /** What the file is named after, in this order. */
-    val nameParts: List<String> = listOf("title")
+    val nameParts: List<String> = listOf("title"),
+    /** The place in a playlist such as "03": goes in front of the name and, as a number, into the tags of an audio file. */
+    val position: String? = null,
+    /** Folder inside the chosen one that the file is saved into. */
+    val subfolder: String? = null
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
         "playsEverywhere" to playsEverywhere,
         "skipSegments" to skipSegments,
-        "nameParts" to nameParts
+        "nameParts" to nameParts,
+        "position" to position,
+        "subfolder" to subfolder
     )
 }

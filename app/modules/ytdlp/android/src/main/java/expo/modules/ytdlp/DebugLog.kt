@@ -57,7 +57,8 @@ object DebugLog {
      */
     fun writeToFile(context: Context): String {
         val file = File(context.applicationContext.cacheDir, "ytdlp-debug-log.txt")
-        file.writeText(snapshot())
+        // The report leaves the phone, a login must not.
+        file.writeText(CookiesStore.values(context).fold(snapshot()) { text, value -> text.replace(value, "[…]") })
         return file.absolutePath
     }
 }

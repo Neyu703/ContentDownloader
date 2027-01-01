@@ -21,6 +21,8 @@ export interface DownloadOptions {
   playsEverywhere: boolean;
   /** SponsorBlock's names of the kinds of segments to cut out, only heeded by YouTube. */
   skipSegments: string[];
+  /** Written into the tags of an audio file, for an entry of a playlist. */
+  trackNumber?: number;
 }
 
 export const STANDARD_OPTIONS: DownloadOptions = { playsEverywhere: false, skipSegments: [] };

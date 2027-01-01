@@ -114,6 +114,7 @@ export function useDownloadForm({
         uploadDate: info?.uploadDate,
         groupId: info?.groupId,
         groupTitle: info?.groupTitle,
+        playlistPosition: info?.playlistPosition,
       });
       onStarted();
       return jobId;

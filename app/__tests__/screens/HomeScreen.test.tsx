@@ -2,8 +2,6 @@ import { Animated, AppState, Dimensions, Platform, StyleSheet } from "react-nati
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Clipboard from "expo-clipboard";
-import Constants from "expo-constants";
-import * as MailComposer from "expo-mail-composer";
 import { useShareIntent } from "expo-share-intent";
 import * as Sharing from "expo-sharing";
 import { DEFAULT_DOWNLOAD_OPTIONS, saveDownloadOptions } from "../../downloader/downloadOptions";
@@ -16,10 +14,8 @@ import { darkColors } from "../../theme/colors";
 initI18n("de");
 
 jest.mock("expo-clipboard", () => ({ getStringAsync: jest.fn() }));
-jest.mock("expo-mail-composer", () => ({ isAvailableAsync: jest.fn(), composeAsync: jest.fn() }));
 jest.mock("expo-share-intent", () => ({ useShareIntent: jest.fn() }));
 jest.mock("expo-sharing", () => ({ isAvailableAsync: jest.fn(), shareAsync: jest.fn() }));
-jest.mock("expo-constants", () => ({ __esModule: true, default: { expoConfig: { extra: {} } } }));
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock")
 );
@@ -155,7 +151,6 @@ afterEach(() => {
   jest.useRealTimers();
   jest.restoreAllMocks();
   delete (globalThis as { window?: { location?: unknown } }).window?.location;
-  delete Constants.expoConfig!.extra!.debugLogEmail;
 });
 
 describe("format/quality selection", () => {
@@ -1030,7 +1025,7 @@ describe("playlist picker interactions", () => {
     await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledTimes(2));
     expect(mockDownloader.enqueue).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ url: "https://youtube.com/watch?v=e1", title: "Video 1", groupTitle: "My Playlist" })
+      expect.objectContaining({ url: "https://youtube.com/watch?v=e1", title: "Video 1", groupTitle: "My Playlist", playlistPosition: "01" })
     );
     const [firstCall, secondCall] = mockDownloader.enqueue.mock.calls;
     expect(firstCall[0].groupId).toBe(secondCall[0].groupId);
@@ -1050,80 +1045,6 @@ describe("playlist picker interactions", () => {
     await fireEvent.press(screen.getByLabelText("Schließen"));
     expect(screen.queryByText("Video 1")).toBeNull();
     expect(mockDownloader.enqueue).not.toHaveBeenCalled();
-  });
-});
-
-describe("handleSendLog", () => {
-  it("is not shown when the downloader has no getDebugLogFileUri (web)", async () => {
-    await render(<HomeScreen />);
-    expect(screen.queryByText("Debug-Log senden")).toBeNull();
-  });
-
-  it("sends the log via mail without a recipient when none is configured", async () => {
-    const getDebugLogFileUri = jest.fn().mockResolvedValue("file:///log.txt");
-    mockDownloader = makeDownloader({ getDebugLogFileUri });
-    (MailComposer.isAvailableAsync as jest.Mock).mockResolvedValue(true);
-    (MailComposer.composeAsync as jest.Mock).mockResolvedValue(undefined);
-    await render(<HomeScreen />);
-    await fireEvent.press(screen.getByText("Debug-Log senden"));
-    await waitFor(() => expect(MailComposer.composeAsync).toHaveBeenCalled());
-    expect(MailComposer.composeAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ attachments: ["file:///log.txt"], recipients: undefined })
-    );
-    expect(screen.getByText("Debug-Log senden")).toBeTruthy();
-  });
-
-  it("sends the log to the configured recipient when debugLogEmail is set", async () => {
-    Constants.expoConfig!.extra!.debugLogEmail = "logs@example.com";
-    const getDebugLogFileUri = jest.fn().mockResolvedValue("file:///log.txt");
-    mockDownloader = makeDownloader({ getDebugLogFileUri });
-    (MailComposer.isAvailableAsync as jest.Mock).mockResolvedValue(true);
-    (MailComposer.composeAsync as jest.Mock).mockResolvedValue(undefined);
-    await render(<HomeScreen />);
-    await fireEvent.press(screen.getByText("Debug-Log senden"));
-    await waitFor(() =>
-      expect(MailComposer.composeAsync).toHaveBeenCalledWith(expect.objectContaining({ recipients: ["logs@example.com"] }))
-    );
-  });
-
-  it("shows an error when no mail app is available", async () => {
-    const getDebugLogFileUri = jest.fn().mockResolvedValue("file:///log.txt");
-    mockDownloader = makeDownloader({ getDebugLogFileUri });
-    (MailComposer.isAvailableAsync as jest.Mock).mockResolvedValue(false);
-    await render(<HomeScreen />);
-    await fireEvent.press(screen.getByText("Debug-Log senden"));
-    await waitFor(() => expect(screen.getByText("Keine Mail-App auf diesem Gerät eingerichtet.")).toBeTruthy());
-    expect(MailComposer.composeAsync).not.toHaveBeenCalled();
-  });
-
-  it("shows a generic error when preparing the log throws", async () => {
-    const getDebugLogFileUri = jest.fn().mockRejectedValue(new Error("disk full"));
-    mockDownloader = makeDownloader({ getDebugLogFileUri });
-    await render(<HomeScreen />);
-    await fireEvent.press(screen.getByText("Debug-Log senden"));
-    await waitFor(() => expect(screen.getByText("Log konnte nicht vorbereitet werden.")).toBeTruthy());
-  });
-
-  it("disables the button while a send is already in flight", async () => {
-    let resolveLog!: (uri: string) => void;
-    const getDebugLogFileUri = jest.fn(
-      () =>
-        new Promise<string>((resolve) => {
-          resolveLog = resolve;
-        })
-    );
-    mockDownloader = makeDownloader({ getDebugLogFileUri });
-    await render(<HomeScreen />);
-    // Not awaited: handleSendLog is async and won't settle until getDebugLogFileUri resolves
-    // below, so awaiting this press would block on that still-pending promise.
-    fireEvent.press(screen.getByText("Debug-Log senden"));
-    const sendingButton = await screen.findByText("Bereite Log vor…");
-    expect(sendingButton.parent!.props.accessibilityState.disabled).toBe(true);
-    await act(async () => {
-      resolveLog("file:///log.txt");
-      await Promise.resolve();
-    });
-    expect(getDebugLogFileUri).toHaveBeenCalledTimes(1);
   });
 });
 

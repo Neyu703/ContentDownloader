@@ -125,6 +125,10 @@ object DownloadQueue {
     var ytdlpVersion: String? = null
         private set
 
+    /** What kept the last update of yt-dlp from working. */
+    @Volatile
+    private var engineFailure: String? = null
+
     /** Bumped on every state change; collectors re-read [snapshot]. StateFlow conflates for us. */
     private val _revision = MutableStateFlow(0L)
     val revision: StateFlow<Long> = _revision.asStateFlow()
@@ -201,15 +205,7 @@ object DownloadQueue {
                 DebugLog.add("yt-dlp version: ${ytdlpVersion ?: "unknown"}")
 
                 setSetup(SetupPhase.UPDATING, "setup.updating")
-                try {
-                    engine.updateYoutubeDL(appContext, YoutubeDL.UpdateChannel.NIGHTLY)
-                    ytdlpVersion = engine.version(appContext)
-                } catch (updateError: Throwable) {
-                    // Offline or GitHub unreachable: the bundled binary still works.
-                    tools.restoreYtdlp(appContext)
-                    Log.w(TAG, "yt-dlp update skipped", updateError)
-                    DebugLog.addError("yt-dlp update skipped (bundled binary still used)", updateError)
-                }
+                pullNewestEngine(appContext)
 
                 setSetup(SetupPhase.READY, "setup.ready", mapOf("version" to (ytdlpVersion ?: "?")))
             } catch (error: Throwable) {
@@ -219,6 +215,39 @@ object DownloadQueue {
                 throw error
             }
         }
+    }
+
+    /** Without a connection, or with GitHub out of reach, the yt-dlp from before goes on working. */
+    private fun pullNewestEngine(appContext: Context) {
+        try {
+            engine.updateYoutubeDL(appContext, YoutubeDL.UpdateChannel.NIGHTLY)
+            ytdlpVersion = engine.version(appContext)
+            EngineUpdate.rememberSuccess(appContext)
+            engineFailure = null
+        } catch (updateError: Throwable) {
+            tools.restoreYtdlp(appContext)
+            Log.w(TAG, "yt-dlp update skipped", updateError)
+            DebugLog.addError("yt-dlp update skipped (the version from before is still used)", updateError)
+            engineFailure = describeErrorRaw(updateError)
+        }
+    }
+
+    fun engineStatus(context: Context): Map<String, Any?> = mapOf(
+        "version" to ytdlpVersion,
+        "updatedAt" to EngineUpdate.lastSuccess(context.applicationContext)?.toDouble(),
+        "error" to engineFailure?.let { "errors.engineUpdateFailed" },
+        "errorParams" to engineFailure?.let { mapOf("raw" to it) }
+    )
+
+    /** Looks for a newer yt-dlp right now. New downloads wait until that is over, running ones would lose the files under their feet. */
+    suspend fun updateEngine(context: Context): Map<String, Any?> = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
+        prepare(appContext)
+        setupMutex.withLock {
+            check(synchronized(lock) { runningIds.isEmpty() }) { "errors.engineBusy" }
+            pullNewestEngine(appContext)
+        }
+        engineStatus(appContext)
     }
 
     fun enqueue(
@@ -489,12 +518,12 @@ object DownloadQueue {
     internal fun saveFile(context: Context, job: DownloadJob) {
         try {
             val file = File(job.filePath!!)
-            MediaStoreSaver.saveToDownloads(context, file.path, file.name, MIME_TYPES.getValue(file.extension)) {
+            MediaStoreSaver.saveToDownloads(context, file.path, file.name, MIME_TYPES.getValue(file.extension), job.options.subfolder) {
                 job.phase == JobPhase.CANCELLED
             }
             job.saveError = null
             job.saveErrorParams = null
-            job.savedTo = mapOf("folder" to DownloadsFolderPreference.getUri(context)?.let { folderDisplayName(context, it) })
+            job.savedTo = mapOf("folder" to (job.options.subfolder ?: DownloadsFolderPreference.getUri(context)?.let { folderDisplayName(context, it) }))
         } catch (error: Throwable) {
             DebugLog.addError("job ${job.id}: not saved", error)
             val raw = describeErrorRaw(error)

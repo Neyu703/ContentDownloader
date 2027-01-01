@@ -17,10 +17,18 @@ jest.mock("../../server/cookies.js", () => ({
   getCookiesStatus: jest.fn(),
 }));
 
+jest.mock("../../server/report.js", () => ({ readReport: jest.fn() }));
+jest.mock("../../server/environment.js", () => ({
+  ...jest.requireActual<typeof import("../../server/environment.js")>("../../server/environment.js"),
+  getEngineStatus: jest.fn(() => ({ version: "1", updatedAt: null })),
+  updateEngineNow: jest.fn(async () => ({ version: "2", updatedAt: 5 })),
+}));
+
 import { app } from "../../server/app.js";
 import { deleteCookies, getCookiesStatus, saveCookies } from "../../server/cookies.js";
 import { detectPlatform } from "../../server/platforms/registry.js";
 import { DOWNLOADS_DIR } from "../../server/environment.js";
+import { readReport } from "../../server/report.js";
 import type { Platform } from "../../server/platforms/Platform.js";
 
 const VALID_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
@@ -124,6 +132,34 @@ describe("/api/cookies", () => {
     expect(consoleLog).toHaveBeenCalledWith("Cookies entfernt");
 
     consoleLog.mockRestore();
+  });
+});
+
+describe("/api/engine", () => {
+  it("tells which yt-dlp is in use and updates it", async () => {
+    expect((await request(app).get("/api/engine")).body).toEqual({ version: "1", updatedAt: null });
+    expect((await request(app).post("/api/engine")).body).toEqual({ version: "2", updatedAt: 5 });
+  });
+});
+
+describe("GET /api/job/:jobId/report", () => {
+  const JOB_ID = "123e4567-e89b-42d3-a456-426614174000";
+
+  it("returns the log of a download", async () => {
+    jest.mocked(readReport).mockReturnValue("the log");
+    expect((await request(app).get(`/api/job/${JOB_ID}/report`)).body).toEqual({ log: "the log" });
+  });
+
+  it("says so once the log is gone", async () => {
+    jest.mocked(readReport).mockReturnValue(null);
+    const res = await request(app).get(`/api/job/${JOB_ID}/report`);
+    expect([res.status, res.body]).toEqual([404, { errorKey: "errors.reportGone" }]);
+  });
+
+  it("never looks for a file outside the logs", async () => {
+    jest.mocked(readReport).mockClear();
+    expect((await request(app).get("/api/job/..%2F..%2Fsecret/report")).status).toBe(404);
+    expect(readReport).not.toHaveBeenCalled();
   });
 });
 
@@ -283,6 +319,8 @@ describe("POST /api/convert", () => {
 
   it.each([
     [{}, { playsEverywhere: false, skipSegments: [] }],
+    [{ trackNumber: 3 }, { playsEverywhere: false, skipSegments: [], trackNumber: 3 }],
+    [{ trackNumber: "3 --exec rm" }, { playsEverywhere: false, skipSegments: [] }],
     [{ playsEverywhere: true, skipSegments: ["intro", "--exec rm", 3] }, { playsEverywhere: true, skipSegments: ["intro"] }],
   ])("takes over only options it knows from %j", async (sent, options) => {
     platform.download.mockResolvedValueOnce({ id: "x", title: "T", ext: "mp4", uploader: "Band", uploadDate: "20261224", resolution: 1080 });

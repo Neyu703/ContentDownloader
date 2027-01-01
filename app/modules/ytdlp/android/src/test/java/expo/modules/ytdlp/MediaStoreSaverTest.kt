@@ -158,7 +158,10 @@ class MediaStoreSaverTest {
         every { resolver.openOutputStream(uri) } returns ByteArrayOutputStream()
 
         MediaStoreSaver.saveToDownloads(context, sourceFile.absolutePath, "song.mp3", "audio/mpeg")
+        assertEquals("Download", values.captured.getAsString(MediaStore.MediaColumns.RELATIVE_PATH))
 
+        MediaStoreSaver.saveToDownloads(context, sourceFile.absolutePath, "song.mp3", "audio/mpeg", "Mix: 1")
+        assertEquals("Download/Mix 1", values.captured.getAsString(MediaStore.MediaColumns.RELATIVE_PATH))
         assertEquals("song.mp3", values.captured.getAsString(MediaStore.MediaColumns.DISPLAY_NAME))
         assertEquals("audio/mpeg", values.captured.getAsString(MediaStore.MediaColumns.MIME_TYPE))
     }
@@ -202,6 +205,39 @@ class MediaStoreSaverTest {
         assertEquals("content://tree/downloads/document/song.mp3", result)
         assertEquals(listOf<Byte>(1, 2, 3), output.toByteArray().toList())
         verify(exactly = 0) { resolver.insert(any(), any()) }
+    }
+
+    /** The picked folder; files can only be made in the one named "Mix" inside it. */
+    private fun folderAround(mix: DocumentFile): DocumentFile {
+        useCustomFolder()
+        every { mix.createFile("audio/mpeg", "song.mp3") } returns mockk { every { uri } returns Uri.parse("content://mix/song") }
+        every { resolver.openOutputStream(Uri.parse("content://mix/song")) } answers { ByteArrayOutputStream() }
+        val root = mockk<DocumentFile>()
+        every { root.canWrite() } returns true
+        every { DocumentFile.fromTreeUri(context, treeUri) } returns root
+        return root
+    }
+
+    private fun saveIntoMix() = MediaStoreSaver.saveToDownloads(context, sourceFile.absolutePath, "song.mp3", "audio/mpeg", "Mix")
+
+    @Test
+    fun `a folder for the playlist is made once and then used again`() {
+        val mix = mockk<DocumentFile> { every { isDirectory } returns true }
+        val root = folderAround(mix)
+        every { root.findFile("Mix") } returnsMany listOf(null, mix)
+        every { root.createDirectory("Mix") } returns mix
+
+        assertEquals("content://mix/song", saveIntoMix())
+        assertEquals("content://mix/song", saveIntoMix())
+        verify(exactly = 1) { root.createDirectory("Mix") }
+    }
+
+    @Test
+    fun `throws when the folder for the playlist cannot be made, also because a file has its name`() {
+        val root = folderAround(mockk())
+        every { root.findFile("Mix") } returns mockk { every { isDirectory } returns false }
+        every { root.createDirectory("Mix") } returns null
+        assertEquals("errors.saveInsertFailed", assertThrows(IllegalStateException::class.java) { saveIntoMix() }.message)
     }
 
     @Test

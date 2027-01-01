@@ -15,6 +15,8 @@ export function createNativeYtdlpMock() {
     moveToFront: jest.fn().mockResolvedValue(undefined),
     removeIfFinished: jest.fn().mockResolvedValue(undefined),
     getDebugLogFile: jest.fn().mockResolvedValue("/cache/ytdlp-debug-log.txt"),
+    getEngineStatus: jest.fn().mockResolvedValue({ version: "2026.12.12", updatedAt: null, error: null, errorParams: null }),
+    updateEngine: jest.fn().mockResolvedValue({ version: "2026.12.31", updatedAt: 1, error: null, errorParams: null }),
     requestNotificationPermission: jest.fn().mockResolvedValue(true),
     saveToDownloads: jest.fn().mockResolvedValue("content://downloads/x"),
     saveThumbnail: jest.fn().mockResolvedValue("content://downloads/t"),

@@ -1,8 +1,8 @@
+import type AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState } from "react-native";
 import type { NativeJob, NativeState } from "../../modules/ytdlp";
 import { createNativeYtdlpMock } from "../../__mocks__/nativeYtdlp";
-import type { JobState } from "../../downloader/types";
-import { freshDownloaderFrom } from "../../downloader/testUtils";
+import type { Downloader, JobState } from "../../downloader/types";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock")
@@ -14,8 +14,14 @@ jest.mock("../../modules/ytdlp", () => ({
   default: mockYtdlp,
 }));
 
-function freshDownloader() {
-  return freshDownloaderFrom("./index.native");
+function freshDownloader(downloadOptions?: object) {
+  let downloader!: Downloader;
+  jest.isolateModules(() => {
+    const storage = require("@react-native-async-storage/async-storage") as typeof AsyncStorage;
+    if (downloadOptions) void storage.setItem("contentdownloader.downloadOptions", JSON.stringify(downloadOptions));
+    downloader = (require("../../downloader/index.native") as typeof import("../../downloader/index.native")).downloader;
+  });
+  return downloader;
 }
 
 function flushPromises() {
@@ -49,6 +55,7 @@ function nativeJob(overrides: Partial<NativeJob> = {}): NativeJob {
     saveError: null,
     saveErrorParams: null,
     isFromLastRun: false,
+    options: { position: null, subfolder: null },
     createdAt: 0,
     startedAt: null,
     finishedAt: null,
@@ -140,6 +147,8 @@ describe("subscribe", () => {
           updatedAt: 0,
           groupId: null,
           groupTitle: null,
+          playlistPosition: null,
+          subfolder: null,
         },
       ],
       { phase: "ready", message: "up to date" }
@@ -257,6 +266,8 @@ describe("enqueue", () => {
       playsEverywhere: false,
       skipSegments: [],
       nameParts: ["title"],
+      position: null,
+      subfolder: null,
     });
     expect(id).toBe("native-job-id");
   });
@@ -281,6 +292,8 @@ describe("enqueue", () => {
       playsEverywhere: false,
       skipSegments: [],
       nameParts: ["title"],
+      position: null,
+      subfolder: null,
       url: "u",
       format: "audio",
       quality: "320",
@@ -291,6 +304,23 @@ describe("enqueue", () => {
       uploader: "Band",
       duration: 61,
     });
+  });
+});
+
+describe("playlist options", () => {
+  const entry = { url: "u", format: "audio", quality: "320", groupTitle: "Mix", playlistPosition: "03" } as const;
+
+  it("numbers the entry and gives the playlist a folder only if the settings say so", async () => {
+    await freshDownloader().enqueue(entry);
+    expect(mockYtdlp.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ position: null, subfolder: null }));
+    await freshDownloader({ isNumberingPlaylists: true, hasPlaylistFolders: true }).enqueue(entry);
+    expect(mockYtdlp.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ position: "03", subfolder: "Mix" }));
+  });
+
+  it("saves into the folder the download was started with", async () => {
+    const downloader = freshDownloader();
+    await downloader.saveToDownloads!(jobState({ result: "/cache/Song.mp3", ext: "mp3", subfolder: "Mix" }));
+    expect(mockYtdlp.saveToDownloads).toHaveBeenCalledWith("/cache/Song.mp3", "Song.mp3", "audio/mpeg", "Mix");
   });
 });
 
@@ -396,6 +426,24 @@ describe("getDebugLogFileUri", () => {
   });
 });
 
+describe("the log and yt-dlp itself", () => {
+  it("saves the log like a finished file", async () => {
+    await freshDownloader().saveDebugLog!();
+    expect(mockYtdlp.saveToDownloads).toHaveBeenLastCalledWith("/cache/ytdlp-debug-log.txt", "reaper-log.txt", "text/plain", null);
+  });
+
+  it("tells the version and updates it", async () => {
+    const downloader = freshDownloader();
+    expect(await downloader.getEngineStatus()).toMatchObject({ version: "2026.12.12", updatedAt: null, errorKey: undefined });
+    expect(await downloader.updateEngine()).toMatchObject({ version: "2026.12.31", updatedAt: 1 });
+  });
+
+  it("passes on why an update failed", async () => {
+    mockYtdlp.updateEngine.mockResolvedValueOnce({ version: "1", updatedAt: null, error: "errors.engineUpdateFailed", errorParams: { raw: "offline" } });
+    expect(await freshDownloader().updateEngine()).toMatchObject({ version: "1", errorKey: "errors.engineUpdateFailed", errorParams: { raw: "offline" } });
+  });
+});
+
 describe("saveToDownloads", () => {
   it("no-ops when the job has no result yet", async () => {
     const downloader = freshDownloader();
@@ -409,14 +457,15 @@ describe("saveToDownloads", () => {
     expect(mockYtdlp.saveToDownloads).toHaveBeenCalledWith(
       "/cache/My Video.mp3",
       "My Video.mp3",
-      "audio/mpeg"
+      "audio/mpeg",
+      null
     );
   });
 
   it("saves an mp4 job with video/mp4 mimeType", async () => {
     const downloader = freshDownloader();
     await downloader.saveToDownloads!(jobState({ result: "/cache/Clip.mp4", ext: "mp4" }));
-    expect(mockYtdlp.saveToDownloads).toHaveBeenCalledWith("/cache/Clip.mp4", "Clip.mp4", "video/mp4");
+    expect(mockYtdlp.saveToDownloads).toHaveBeenCalledWith("/cache/Clip.mp4", "Clip.mp4", "video/mp4", null);
   });
 
   it("derives the filename from a backslash-separated (Windows-style) path", async () => {
@@ -425,7 +474,8 @@ describe("saveToDownloads", () => {
     expect(mockYtdlp.saveToDownloads).toHaveBeenCalledWith(
       "C:\\cache\\Song.mp3",
       "Song.mp3",
-      "audio/mpeg"
+      "audio/mpeg",
+      null
     );
   });
 
@@ -435,7 +485,8 @@ describe("saveToDownloads", () => {
     expect(mockYtdlp.saveToDownloads).toHaveBeenCalledWith(
       "/cache/My Video.mp3",
       "RenamedTitle.mp3",
-      "audio/mpeg"
+      "audio/mpeg",
+      null
     );
   });
 });

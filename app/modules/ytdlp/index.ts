@@ -53,6 +53,8 @@ export interface NativeJob {
   saveErrorParams: Record<string, unknown> | null;
   /** Had already ended when the app was started. */
   isFromLastRun: boolean;
+  /** The ones of the request that matter after the download too. */
+  options: Pick<NativeRequest, "position" | "subfolder">;
   createdAt: number;
   startedAt: number | null;
   finishedAt: number | null;
@@ -77,10 +79,22 @@ export interface NativeRequest {
   skipSegments: string[];
   /** What the file is named after, see downloader/downloadOptions.ts. */
   nameParts: string[];
+  /** Goes in front of the file name and, as a number, into the tags of an audio file, such as "03". */
+  position: string | null;
+  /** Folder inside the chosen one that the file is saved into. */
+  subfolder: string | null;
 }
 
 /** `formats` is the JSON of a list of SourceFormat, or null if the source names none. */
 export type NativeVideoInfo = Omit<VideoInfo, "formats"> & { formats: string | null };
+
+export interface NativeEngineStatus {
+  version: string | null;
+  updatedAt: number | null;
+  /** Translation key of why the last update failed. */
+  error: string | null;
+  errorParams: Record<string, unknown> | null;
+}
 
 export interface NativeState {
   setup: NativeSetupState;
@@ -107,11 +121,14 @@ declare class NativeYtdlp extends NativeModule<YtdlpEvents> {
   moveToFront(id: string): Promise<void>;
   /** Dismisses a single finished (done/error/cancelled) job. No-op for an active job. */
   removeIfFinished(id: string): Promise<void>;
+  getEngineStatus(): Promise<NativeEngineStatus>;
+  /** Rejects with "errors.engineBusy" while downloads are running. */
+  updateEngine(): Promise<NativeEngineStatus>;
   /** Writes the current log to a cache file and returns its absolute (non-URI) path. */
   getDebugLogFile(): Promise<string>;
   requestNotificationPermission(): Promise<boolean>;
   /** Copies a cache file into the public Downloads collection (or the picked folder, if any); returns the resulting content URI. */
-  saveToDownloads(filePath: string, filename: string, mimeType: string): Promise<string>;
+  saveToDownloads(filePath: string, filename: string, mimeType: string, subfolder: string | null): Promise<string>;
   /** Downloads a picture and saves it like saveToDownloads(), named `baseName` plus the matching extension. */
   saveThumbnail(imageUrl: string, baseName: string): Promise<string>;
   /** Whether finished files are saved like saveToDownloads() without a tap. */

@@ -120,6 +120,18 @@ class DebugLogTest {
     }
 
     @Test
+    fun `writeToFile leaves out the values of the stored cookies`() {
+        CookiesStore.save(context, "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tverysecret1\n.youtube.com\tTRUE\t/\tTRUE\t0\tHL\ten\n")
+        try {
+            DebugLog.add("header with verysecret1 opened")
+            val report = File(DebugLog.writeToFile(context)).readText()
+            assertTrue(report, report.endsWith("header with […] opened"))
+        } finally {
+            CookiesStore.clear(context)
+        }
+    }
+
+    @Test
     fun `writeToFile overwrites rather than accumulating a new file per call`() {
         DebugLog.add("first snapshot")
         DebugLog.writeToFile(context)

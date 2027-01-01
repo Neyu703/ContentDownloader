@@ -1,6 +1,7 @@
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { ListGroup, SwitchRow } from "@neyu703/react-lib/native";
+import { downloader } from "../downloader";
 import { NAME_PARTS, saveDownloadOptions, useDownloadOptions, type NamePart } from "../downloader/downloadOptions";
 import { composeFileName } from "../lib/fileName";
 import { useStyles } from "../styles/useStyles";
@@ -43,6 +44,20 @@ export function FileNamePage() {
             onChange={(isOn) => toggle(part, isOn)}
           />
         ))}
+      </ListGroup>
+      <ListGroup title={translate("fileName.playlists")} footer={translate("fileName.playlistsFooter")}>
+        <SwitchRow
+          label={translate("fileName.numberPlaylists")}
+          checked={options.isNumberingPlaylists}
+          onChange={(isNumberingPlaylists) => void saveDownloadOptions({ ...options, isNumberingPlaylists })}
+        />
+        {downloader.pickDownloadsFolder && (
+          <SwitchRow
+            label={translate("fileName.playlistFolders")}
+            checked={options.hasPlaylistFolders}
+            onChange={(hasPlaylistFolders) => void saveDownloadOptions({ ...options, hasPlaylistFolders })}
+          />
+        )}
       </ListGroup>
     </>
   );

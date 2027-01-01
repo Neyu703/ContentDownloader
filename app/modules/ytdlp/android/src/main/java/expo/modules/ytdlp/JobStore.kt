@@ -82,7 +82,9 @@ object JobStore {
     private fun restoreOptions(json: JSONObject) = DownloadOptions(
         json.getBoolean("playsEverywhere"),
         json.getJSONArray("skipSegments").texts(),
-        json.getJSONArray("nameParts").texts()
+        json.getJSONArray("nameParts").texts(),
+        json.text("position"),
+        json.text("subfolder")
     )
 
     private fun JSONArray.texts(): List<String> = (0 until length()).map(::getString)

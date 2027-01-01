@@ -20,3 +20,7 @@ it.each([
 it("leaves out what is unknown", () => {
   expect(composeFileName(["channel", "date", "title"], { ...video, uploader: null, uploadDate: undefined })).toBe("Song");
 });
+
+it("puts the place in the playlist in front", () => {
+  expect(composeFileName(["title"], { ...video, position: "03" })).toBe("03 - Song");
+});

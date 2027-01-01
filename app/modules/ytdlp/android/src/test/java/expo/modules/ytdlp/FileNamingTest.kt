@@ -67,6 +67,18 @@ class FileNamingTest {
         assertEquals("Song", FileNaming.compose(job, "Song", null))
     }
 
+    @Test
+    fun `compose puts the place in the playlist in front`() {
+        val job = DownloadJob("id", "u", "audio", "320", options = DownloadOptions(position = "03"))
+        assertEquals("03 - Song", FileNaming.compose(job, "Song", null))
+    }
+
+    @Test
+    fun `sanitizeFolderName never leads out of the folder around it`() {
+        assertEquals("Mix 1", FileNaming.sanitizeFolderName("../Mix 1."))
+        assertEquals("download", FileNaming.sanitizeFolderName("/../"))
+    }
+
     // --- readResolution() ---
 
     @Test

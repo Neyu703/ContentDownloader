@@ -131,6 +131,7 @@ class BasePlatformTest {
                 "-x" to null,
                 "--audio-format" to "mp3",
                 "--audio-quality" to "192K",
+                "--embed-metadata" to null,
                 "--no-playlist" to null,
                 "--no-warnings" to null,
                 "--cache-dir" to File("/out/yt-dlp-cache").path,
@@ -245,5 +246,15 @@ class BasePlatformTest {
         }
         assertEquals("mp3", audioOptions("192")["--audio-format"])
         assertEquals("192K", audioOptions("192")["--audio-quality"])
+    }
+
+    @Test
+    fun `an entry of a numbered playlist gets its track number`() {
+        fun tagOf(format: String): String? {
+            val job = DownloadJob("id-1", "https://www.tiktok.com/@someuser/video/123", format, "best", options = DownloadOptions(position = "03"))
+            return tiktok().requestOptions(job, "/out", null).toMap()["--parse-metadata"]
+        }
+        assertEquals("3:%(meta_track)s", tagOf("audio"))
+        assertNull(tagOf("video"))
     }
 }

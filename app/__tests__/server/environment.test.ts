@@ -12,6 +12,8 @@ jest.mock("node:fs", () => ({
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import {
+  getEngineStatus,
+  updateEngineNow,
   updateYtDlp,
   checkEnvironment,
   getYtDlpVersion,
@@ -179,6 +181,41 @@ describe("updateYtDlp", () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+});
+
+describe("updateEngineNow", () => {
+  it("tries once for everyone who asks meanwhile, and keeps the reason in short", async () => {
+    jest.spyOn(console, "log").mockImplementation(() => {});
+    const [plain, fallback, version] = [createFakeChild(), createFakeChild(), createFakeChild()];
+    [plain, fallback, version, version].forEach(mockNextSpawn);
+    const before = getEngineStatus().updatedAt;
+    const both = Promise.all([updateEngineNow(), updateEngineNow()]);
+    plain.emit("close", 1);
+    await waitFor(() => expect(spawn).toHaveBeenCalledTimes(2));
+    fallback.stderr.emit("data", Buffer.from("WARNING: old pip\nERROR: No matching distribution\nnotice: see docs"));
+    fallback.emit("close", 1);
+    await waitFor(() => expect(spawn).toHaveBeenCalledTimes(4));
+    await resolveSpawn(version, "2026.12.12\n");
+    const [status] = await both;
+    expect(status).toEqual({
+      version: "2026.12.12",
+      updatedAt: before,
+      errorKey: "errors.engineUpdateFailed",
+      errorParams: { raw: "ERROR: No matching distribution" },
+    });
+  });
+
+  it("names the new version and forgets the failure once it works", async () => {
+    jest.spyOn(console, "log").mockImplementation(() => {});
+    const [pip, version] = [createFakeChild(), createFakeChild()];
+    [pip, version].forEach(mockNextSpawn);
+    const updating = updateEngineNow();
+    await resolveSpawn(pip, "Successfully installed yt-dlp\n");
+    await waitFor(() => expect(spawn).toHaveBeenCalledTimes(2));
+    await resolveSpawn(version, "2026.12.31\n");
+    expect(await updating).toEqual({ version: "2026.12.31", updatedAt: expect.any(Number) });
+    expect(getEngineStatus()).toEqual(await updating);
   });
 });
 

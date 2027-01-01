@@ -751,4 +751,9 @@ describe("options of a download", () => {
     expect(tiktok().buildFormatArgs("audio", "opus")[1]).toBe("bestaudio[acodec=opus]/bestaudio/best");
     expect(tiktok().buildFormatArgs("audio", "flac")[1]).toBe("bestaudio/best");
   });
+
+  it("writes the track number of a playlist's entry into the tags", () => {
+    const args = tiktok().buildFormatArgs("audio", "320", { playsEverywhere: false, skipSegments: [], trackNumber: 3 });
+    expect(args.slice(-2)).toEqual(["--parse-metadata", "3:%(meta_track)s"]);
+  });
 });

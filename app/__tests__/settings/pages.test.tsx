@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { BackgroundProvider } from "../../backgrounds/BackgroundContext";
 import { DisplayPreferencesProvider } from "../../display/DisplayPreferencesContext";
+import { downloader } from "../../downloader";
 import { initI18n } from "../../i18n";
 import { BackgroundPage } from "../../settings/BackgroundPage";
 import { DisplayPage } from "../../settings/DisplayPage";
@@ -34,6 +35,8 @@ jest.mock("../../backgrounds/registry", () => ({
     { id: "dawn", labelKey: "background.gradient.dawn", component: () => null, Preview: () => null, defaultParams: {} },
   ],
 }));
+
+jest.mock("../../downloader", () => ({ downloader: {} }));
 
 const chosen = (name: string) => screen.getByRole("radio", { name, checked: true });
 const stored = async (key: string) => JSON.parse((await AsyncStorage.getItem(`contentdownloader.${key}`))!);
@@ -176,6 +179,23 @@ describe("FileNamePage", () => {
     expect(screen.getByRole("switch", { name: "Titel" })).toBeDisabled();
     await press("Datum");
     expect(screen.getByRole("switch", { name: "Titel" })).toBeEnabled();
+  });
+
+  it("numbers playlists and, where files are saved into folders, gives each its own", async () => {
+    const { rerender } = await render(<FileNamePage />);
+    await press("Nummer voranstellen");
+    expect(await stored("downloadOptions")).toMatchObject({ isNumberingPlaylists: true, hasPlaylistFolders: false });
+    expect(screen.queryByRole("switch", { name: "Eigener Ordner je Playlist" })).toBeNull();
+
+    const original = downloader.pickDownloadsFolder;
+    downloader.pickDownloadsFolder = jest.fn();
+    try {
+      await rerender(<FileNamePage />);
+      await press("Eigener Ordner je Playlist");
+      expect(await stored("downloadOptions")).toMatchObject({ isNumberingPlaylists: true, hasPlaylistFolders: true });
+    } finally {
+      downloader.pickDownloadsFolder = original;
+    }
   });
 });
 

@@ -39,7 +39,7 @@ class ThumbnailSaverTest {
         every { context.cacheDir } returns cache.root
         server = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
         mockkObject(MediaStoreSaver)
-        every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any()) } answers {
+        every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any(), any()) } answers {
             savedBytes = File(secondArg<String>()).readBytes()
             "content://saved"
         }
@@ -90,7 +90,7 @@ class ThumbnailSaverTest {
     private fun assertRejected(imageUrl: String, message: String) {
         val error = assertThrows(RuntimeException::class.java) { ThumbnailSaver.save(context, imageUrl, "A Title") }
         assertEquals(message, error.message)
-        verify(exactly = 0) { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any(), any()) }
         assertTrue(cache.root.listFiles().isNullOrEmpty())
     }
 

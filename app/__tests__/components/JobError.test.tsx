@@ -9,6 +9,8 @@ jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock")
 );
 
+jest.mock("../../downloader", () => ({ downloader: {} }));
+
 jest.mock("../../components/CookieImportModal", () => {
   const { Text } = jest.requireActual<typeof import("react-native")>("react-native");
   return {
@@ -34,10 +36,11 @@ const JOB: JobState = {
 };
 
 describe("JobError", () => {
-  it("offers nothing further for an error without a remedy or details", async () => {
+  it("offers only the report for an error without a remedy or details", async () => {
     await render(<JobError job={JOB} />);
     expect(screen.queryByText("Mehr zum Fehler")).toBeNull();
     expect(screen.queryByText("Cookies importieren")).toBeNull();
+    expect(screen.getByText("Fehlerbericht")).toBeTruthy();
   });
 
   it("does not repeat an unknown message as its own details", async () => {

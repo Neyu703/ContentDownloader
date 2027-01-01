@@ -37,6 +37,8 @@ let mockDownloader: {
   setServerKey?: jest.Mock;
   getServerAccess?: jest.Mock;
   getWifiStatus?: jest.Mock;
+  saveDebugLog?: jest.Mock;
+  getEngineStatus: jest.Mock;
 };
 jest.mock("../../downloader", () => ({
   get downloader() {
@@ -54,7 +56,12 @@ const mockDimensions = jest.fn(() => ({ width: 390, height: 844, scale: 1, fontS
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({ __esModule: true, default: () => mockDimensions() }));
 
 function makeDownloader(overrides: Record<string, jest.Mock> = {}) {
-  return { getAutoSave: jest.fn().mockResolvedValue(false), setAutoSave: jest.fn().mockResolvedValue(undefined), ...overrides };
+  return {
+    getAutoSave: jest.fn().mockResolvedValue(false),
+    setAutoSave: jest.fn().mockResolvedValue(undefined),
+    getEngineStatus: jest.fn().mockResolvedValue({ version: "2026.12.12", updatedAt: null }),
+    ...overrides,
+  };
 }
 
 function makeDownloaderWithFolderPicker(overrides: Record<string, jest.Mock> = {}) {
@@ -100,6 +107,25 @@ describe("SettingsScreen saving without a tap", () => {
     await fireEvent.press(row);
     expect(row).not.toBeChecked();
     expect(mockDownloader.setAutoSave).toHaveBeenCalledWith(false);
+  });
+});
+
+describe("SettingsScreen help", () => {
+  it("shows which yt-dlp is in use", async () => {
+    await renderSettings();
+    expect(screen.queryByText("Fehlerbericht")).toBeNull();
+    await fireEvent.press(screen.getByText("Download-Engine"));
+    expect(await screen.findByText("2026.12.12")).toBeTruthy();
+    expect(screen.getByText("Jetzt aktualisieren")).toBeTruthy();
+  });
+
+  it("passes on the log on Android", async () => {
+    mockDownloader = makeDownloader({ saveDebugLog: jest.fn() });
+    await renderSettings();
+    await fireEvent.press(screen.getByText("Fehlerbericht"));
+    expect(screen.getByText("Als Datei speichern")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Schließen"));
+    await waitFor(() => expect(screen.queryByText("Als Datei speichern")).toBeNull());
   });
 });
 

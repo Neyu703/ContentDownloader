@@ -18,6 +18,10 @@ export interface DownloadOptions {
   segmentKinds: SegmentKind[];
   /** What a file is named after, in this order; never empty. */
   nameParts: NamePart[];
+  /** Puts an entry's place in its playlist in front of the name, and into the track number of an audio file. */
+  isNumberingPlaylists: boolean;
+  /** Native only: saves a playlist into a folder of its own. */
+  hasPlaylistFolders: boolean;
 }
 
 export const DEFAULT_DOWNLOAD_OPTIONS: DownloadOptions = {
@@ -25,6 +29,8 @@ export const DEFAULT_DOWNLOAD_OPTIONS: DownloadOptions = {
   isSkippingSegments: false,
   segmentKinds: ["sponsor", "intro", "outro"],
   nameParts: ["title"],
+  isNumberingPlaylists: false,
+  hasPlaylistFolders: false,
 };
 
 /** The known values of a stored list, each once, or `fallback` if it is none. */
@@ -43,6 +49,8 @@ function parseOptions(raw: string): DownloadOptions | null {
       isSkippingSegments: stored.isSkippingSegments === true,
       segmentKinds: knownValues(stored.segmentKinds, SEGMENT_KINDS, DEFAULT_DOWNLOAD_OPTIONS.segmentKinds),
       nameParts: nameParts.length > 0 ? nameParts : DEFAULT_DOWNLOAD_OPTIONS.nameParts,
+      isNumberingPlaylists: stored.isNumberingPlaylists === true,
+      hasPlaylistFolders: stored.hasPlaylistFolders === true,
     };
   } catch {
     return null;

@@ -11,6 +11,7 @@ import { BackupImportSheet } from "../components/BackupImportSheet";
 import { ChangelogModal } from "../components/ChangelogModal";
 import { CookieImportModal } from "../components/CookieImportModal";
 import { Icon } from "../components/Icon";
+import { ReportSheet } from "../components/ReportSheet";
 import { ServerKeyModal } from "../components/ServerKeyModal";
 import { WifiAccessModal } from "../components/WifiAccessModal";
 import { useServerAccess } from "../hooks/useServerAccess";
@@ -25,6 +26,7 @@ import { Enter } from "../motion/Enter";
 import { AppIconPage } from "../settings/AppIconPage";
 import { BackgroundPage } from "../settings/BackgroundPage";
 import { DisplayPage } from "../settings/DisplayPage";
+import { EnginePage } from "../settings/EnginePage";
 import { FileNamePage } from "../settings/FileNamePage";
 import { LanguagePage } from "../settings/LanguagePage";
 import { SegmentsPage } from "../settings/SegmentsPage";
@@ -36,7 +38,7 @@ import { useStyles } from "../styles/useStyles";
 import { useTopInset } from "../styles/useTopInset";
 import { useTheme } from "../theme/ThemeContext";
 
-type PageId = "theme" | "background" | "appIcon" | "display" | "language" | "fileName" | "segments";
+type PageId = "theme" | "background" | "appIcon" | "display" | "language" | "fileName" | "segments" | "engine";
 
 /** From this width on the list and the open page stand side by side. */
 const TWO_PANE_MIN_WIDTH = 840;
@@ -52,6 +54,7 @@ const PAGE_TITLE_KEYS: Record<PageId, string> = {
   language: "settings.language",
   fileName: "fileName.title",
   segments: "segments.title",
+  engine: "engine.title",
 };
 
 /** Fills of the icon tiles; each keeps the white icon on it readable, in light and dark alike. */
@@ -84,6 +87,7 @@ export function SettingsScreen() {
   // Another device in the home network: it downloads, the computer with the server is managed there.
   const isPairedDevice = access === "paired" || access === "pairingRequired";
   const [isWifiVisible, setIsWifiVisible] = useState(false);
+  const [isReportVisible, setIsReportVisible] = useState(false);
   const [isServerKeyVisible, setIsServerKeyVisible] = useState(false);
   const [downloadsFolderName, setDownloadsFolderName] = useState<string | null>(null);
   const [isPickingFolder, setIsPickingFolder] = useState(false);
@@ -162,6 +166,7 @@ export function SettingsScreen() {
     language: <LanguagePage value={languageSetting} onChange={handleLanguageChange} />,
     fileName: <FileNamePage />,
     segments: <SegmentsPage />,
+    engine: <EnginePage canUpdate={!isPairedDevice} />,
   };
 
   const list = (
@@ -266,6 +271,10 @@ export function SettingsScreen() {
           onClick={() => setIsChangelogVisible(true)}
         />
         {Platform.OS === "android" && updateRows}
+        <ListRow {...pageRow("engine")} icon="construct" iconColor={TILE.brown} />
+        {downloader.saveDebugLog && (
+          <ListRow label={translate("report.title")} icon="bug" iconColor={TILE.pink} trailing="page" onClick={() => setIsReportVisible(true)} />
+        )}
         <ListRow label={translate("settings.version")} value={Constants.expoConfig?.version ?? ""} />
       </ListGroup>
     </ScrollView>
@@ -310,6 +319,7 @@ export function SettingsScreen() {
       <ChangelogModal visible={isChangelogVisible} onClose={() => setIsChangelogVisible(false)} />
       <CookieImportModal visible={isCookieImportVisible} onClose={() => setIsCookieImportVisible(false)} />
       <WifiAccessModal visible={isWifiVisible} onClose={() => setIsWifiVisible(false)} />
+      <ReportSheet isOpen={isReportVisible} onClose={() => setIsReportVisible(false)} />
       <ServerKeyModal visible={isServerKeyVisible} onClose={() => setIsServerKeyVisible(false)} />
     </View>
   );

@@ -23,11 +23,53 @@ export const PLAYLIST_PAGE_SIZE = 50;
 export const UPDATE_RETRY_ATTEMPTS = 8;
 const UPDATE_RETRY_DELAY_MS = 5000;
 
+export interface EngineStatus {
+  version: string | null;
+  /** When an update last worked, in this run of the server. */
+  updatedAt: number | null;
+  /** Why the last try failed, unless it worked. */
+  errorKey?: string;
+  errorParams?: Record<string, string | number>;
+}
+
+let lastUpdate: Omit<EngineStatus, "version"> = { updatedAt: null };
+let runningUpgrade: Promise<void> | null = null;
+
+export function getEngineStatus(): EngineStatus {
+  return { version: cachedYtDlpVersion, ...lastUpdate };
+}
+
+/** One try, shared by everyone who asks for it meanwhile: two pips at once would get in each other's way. */
+function upgradeYtDlp(): Promise<void> {
+  runningUpgrade ??= upgradeYtDlpViaPip()
+    .then((output) => {
+      console.log(output.trim());
+      lastUpdate = { updatedAt: Date.now() };
+    })
+    .catch((err: unknown) => {
+      // pip says a lot before it comes to the point.
+      const raw = errorMessage(err).split("\n").filter((line) => line.startsWith("ERROR:")).at(-1) ?? errorMessage(err);
+      lastUpdate = { updatedAt: lastUpdate.updatedAt, errorKey: "errors.engineUpdateFailed", errorParams: { raw } };
+      throw err;
+    })
+    .finally(() => {
+      runningUpgrade = null;
+    });
+  return runningUpgrade;
+}
+
+/** Tries once, for someone who is waiting for the answer. */
+export async function updateEngineNow(): Promise<EngineStatus> {
+  // The status says how it went.
+  await upgradeYtDlp().catch(() => {});
+  await checkYtDlpVersion();
+  return getEngineStatus();
+}
+
 export async function updateYtDlp(): Promise<void> {
   for (let attempt = 1; attempt <= UPDATE_RETRY_ATTEMPTS; attempt++) {
     try {
-      const output = await upgradeYtDlpViaPip();
-      console.log(output.trim());
+      await upgradeYtDlp();
       return;
     } catch (err) {
       if (attempt === UPDATE_RETRY_ATTEMPTS) {

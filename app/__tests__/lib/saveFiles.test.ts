@@ -13,6 +13,11 @@ it("shares a file from the cache on native", async () => {
   expect(Sharing.shareAsync).toHaveBeenCalledWith("file:///cache/history.json", expect.anything());
 });
 
+it("passes the kind of text on", async () => {
+  await saveTextFile("log.txt", "x", "text/plain");
+  expect(Sharing.shareAsync).toHaveBeenLastCalledWith("file:///cache/log.txt", expect.objectContaining({ mimeType: "text/plain" }));
+});
+
 describe("web", () => {
   const link = { href: "", download: "", click: jest.fn() };
 
@@ -36,5 +41,7 @@ describe("web", () => {
   it("saves text as a file", async () => {
     await saveTextFileWeb("history.json", "{}");
     expect(link.download).toBe("history.json");
+    await saveTextFileWeb("log.txt", "x", "text/plain");
+    expect(link.download).toBe("log.txt");
   });
 });
