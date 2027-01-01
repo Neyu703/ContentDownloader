@@ -96,6 +96,12 @@ class DownloadQueueTest {
         }
     }
 
+    /** As if it had taken up a slot. */
+    private fun markRunning(id: String) {
+        @Suppress("UNCHECKED_CAST")
+        (privateField("runningIds").get(DownloadQueue) as MutableSet<String>).add(id)
+    }
+
     private fun response(out: String) = YoutubeDLResponse(emptyList(), 0, 0L, out, "")
 
     /**
@@ -1182,6 +1188,7 @@ class DownloadQueueTest {
         val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320")
         val coroutineJob = Job()
         seedJob(job, coroutineJob)
+        markRunning("id-1")
 
         DownloadQueue.cancel("id-1")
 
@@ -1197,6 +1204,7 @@ class DownloadQueueTest {
         every { engine.destroyProcessById("id-1") } throws RuntimeException("no such process")
         val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320")
         seedJob(job)
+        markRunning("id-1")
 
         DownloadQueue.cancel("id-1")
 
@@ -1219,6 +1227,51 @@ class DownloadQueueTest {
 
         val remaining = (DownloadQueue.snapshot()["jobs"] as List<*>).map { (it as Map<*, *>)["id"] }
         assertEquals(listOf("c"), remaining)
+    }
+
+    // --- cancelling and parallel downloads ---
+
+    @Test
+    fun `cancelling stops only the processes of running downloads, and the next one takes the slot`() {
+        val downloads = SlowDownloads()
+        val ids = listOf("a", "b", "c", "d").map(::enqueueKnown)
+        assertEquals(ids.take(2).toSet(), setOf(downloads.nextStarted(), downloads.nextStarted()))
+
+        DownloadQueue.cancel(ids[3])
+        DownloadQueue.cancel(ids[0])
+        assertEquals(ids[2], downloads.nextStarted())
+        verify(timeout = 1000) { engine.destroyProcessById(ids[0]) }
+        verify(exactly = 0) { engine.destroyProcessById(ids[3]) }
+
+        downloads.finish(ids[1])
+        downloads.finish(ids[2])
+        waitUntil { !DownloadQueue.hasPendingWork() }
+        assertEquals(listOf(ids[1], ids[2]), jobIds())
+    }
+
+    @Test
+    fun `changes from several threads at once all end up stored`() {
+        // Made by whoever comes first, as a download may be stopped before it got to the engine.
+        val gates = java.util.concurrent.ConcurrentHashMap<String, CountDownLatch>()
+        fun gate(id: String) = gates.computeIfAbsent(id) { CountDownLatch(1) }
+        every { engine.execute(any(), any(), any(), isNull(inverse = true)) } answers {
+            gate(secondArg()).await(10, TimeUnit.SECONDS)
+            throw YoutubeDL.CanceledException()
+        }
+        every { engine.destroyProcessById(any()) } answers {
+            gate(firstArg()).countDown()
+            true
+        }
+        val ids = (1..12).map { enqueueKnown("v$it") }
+
+        ids.mapIndexed { index, id ->
+            Thread { if (index % 2 == 0) DownloadQueue.cancel(id) else DownloadQueue.pause(id) }.apply { start() }
+        }.forEach { it.join(5000) }
+
+        waitUntil { !DownloadQueue.hasPendingWork() && (privateField("runningIds").get(DownloadQueue) as Set<*>).isEmpty() }
+        val kept = ids.filterIndexed { index, _ -> index % 2 == 1 }
+        assertEquals(kept, jobIds())
+        waitUntil { JobStore.load(context).map { it.id to it.phase } == kept.map { it to JobPhase.PAUSED } }
     }
 
     // --- removeIfFinished() ---

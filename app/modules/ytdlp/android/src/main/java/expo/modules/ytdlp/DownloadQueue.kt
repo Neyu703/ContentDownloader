@@ -115,6 +115,9 @@ object DownloadQueue {
     private val setupMutex = Mutex()
     private val lock = Any()
 
+    /** Keeps the writes of the list in order, so that [lock] is free while they run. Never taken while holding [lock]. */
+    private val storeLock = Any()
+
     /** Whether an activity of the app is visible; a foreground service alone does not count. Faked by tests. */
     internal var isAppInForeground: () -> Boolean = ::hasVisibleActivity
 
@@ -220,7 +223,7 @@ object DownloadQueue {
 
     private fun persist() {
         val context = storeContext ?: return
-        synchronized(lock) { JobStore.save(context, jobs) }
+        synchronized(storeLock) { JobStore.save(context, synchronized(lock) { jobs.toList() }) }
     }
 
     fun hasPendingWork(): Boolean {
@@ -404,7 +407,10 @@ object DownloadQueue {
     /** Called with [lock] held. */
     private fun stop(job: DownloadJob, phase: JobPhase) {
         if (job.isLive && job.phase == JobPhase.DOWNLOADING) {
-            advance(job, JobPhase.CONVERTING)
+            // Not advance(), which stores the list; the caller does that once the lock is free.
+            job.phase = JobPhase.CONVERTING
+            job.updatedAt = System.currentTimeMillis()
+            DebugLog.add("job ${job.id} -> ${job.phase.jsName}")
             scope.launch { signalProcessesOf(job.id, INTERRUPT) }
             return
         }
@@ -487,7 +493,9 @@ object DownloadQueue {
     /** All of them at once, or a waiting one would start in the slot of the one before. */
     private fun cancelWhere(isMeant: (DownloadJob) -> Boolean) {
         val now = System.currentTimeMillis()
+        val running: Set<String>
         val cancelled = synchronized(lock) {
+            running = runningIds.toSet()
             jobs.filter { isMeant(it) && !it.phase.isFinished }.onEach { job ->
                 job.phase = JobPhase.CANCELLED
                 job.finishedAt = now
@@ -498,8 +506,8 @@ object DownloadQueue {
         }
         if (cancelled.isEmpty()) return
         for (job in cancelled) {
-            // Kills the running yt-dlp process; one that has not started yet is stopped by cancelling its coroutine.
-            stopProcesses(job.id)
+            // Only a running one has processes; one that has not started yet is stopped by cancelling its coroutine.
+            if (job.id in running) stopProcesses(job.id)
             synchronized(lock) { coroutines.remove(job.id) }?.cancel()
             // Of a paused one no run is left that would clean up.
             storeContext?.let { deletePartialFiles(it, job) }
