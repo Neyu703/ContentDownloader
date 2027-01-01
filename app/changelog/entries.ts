@@ -9,6 +9,20 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.26.0",
+    date: "2027-01-01",
+    notes: {
+      de: [
+        "Voreinstellungen: Leg in den Einstellungen Format, Qualität und auf Android einen Unterordner fest und wähl sie auf der Startseite mit einem Tipp.",
+        "Ausschnitte bis 30 Sekunden gibt es jetzt auch als GIF.",
+      ],
+      en: [
+        "Presets: set a format, a quality and on Android a subfolder in the settings, and choose them on the start page with one tap.",
+        "Parts of up to 30 seconds are now available as a GIF too.",
+      ],
+    },
+  },
+  {
     version: "1.25.0",
     date: "2027-01-01",
     notes: {
