@@ -85,7 +85,8 @@ export function useDownloadForm({
 
   const playlist = usePlaylistPicker({
     format,
-    quality,
+    // Not the one lowered to the previewed video: the others of the playlist may go higher.
+    quality: qualities[format],
     submit,
     setSubmitError: setError,
     onUrlConsumed: (playlistUrl) => setUrl((current) => removeLink(current, playlistUrl)),

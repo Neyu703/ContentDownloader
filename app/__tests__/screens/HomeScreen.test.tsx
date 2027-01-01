@@ -893,6 +893,24 @@ describe("a link to a video inside a playlist", () => {
   });
 });
 
+describe("the quality of a playlist", () => {
+  it("is the chosen one, even if the previewed video of it does not go that high", async () => {
+    await AsyncStorage.setItem("contentdownloader.formatPreference", JSON.stringify({ format: "video", qualities: { audio: "320", video: "1080" } }));
+    const formats = [{ vcodec: "avc1", acodec: "none", width: 854, height: 480, filesize: 1048576 }];
+    const getVideoInfo = jest.fn().mockResolvedValue({ title: "Small", duration: 60, thumbnail: null, uploader: null, formats });
+    mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview: jest.fn(), getPlaylistInfo: jest.fn().mockResolvedValue(makePlaylistInfo()) });
+    await render(<HomeScreen />);
+    await fireEvent.changeText(screen.getByPlaceholderText(URL_PLACEHOLDER), "https://www.youtube.com/watch?v=abc&list=PL1");
+    expect(await screen.findByText("Small")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Herunterladen"));
+    await fireEvent.press(screen.getByText("Ganze Playlist"));
+    await fireEvent.press(await screen.findByText("2 Videos herunterladen"));
+    await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledTimes(2));
+    expect(mockDownloader.enqueue).toHaveBeenCalledWith(expect.objectContaining({ quality: "1080" }));
+    await AsyncStorage.clear();
+  });
+});
+
 describe("a link that was downloaded before", () => {
   const entry = { url: "https://youtube.com/watch?v=old", format: "audio", quality: "320", title: null, thumbnail: null, result: null, createdAt: 0, completedAt: Date.UTC(2026, 4, 3, 12) };
 
