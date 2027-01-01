@@ -9,6 +9,26 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.37.0",
+    date: "2027-01-01",
+    notes: {
+      de: [
+        "Downloads lassen sich für eine Uhrzeit planen. Einen geplanten Download kannst du sofort starten, verschieben oder abbrechen.",
+        "Du kannst Kanälen und Playlists folgen: Neue Videos werden alle sechs Stunden von selbst geladen.",
+        "Die Web-Version nutzt am Rechner das ganze Fenster, mit Navigation an der Seite und Downloads in mehreren Spalten.",
+        "„In anderem Format laden“ behält Untertitel, Tonspur und die Aufteilung nach Kapiteln.",
+        "Direkt nach dem Start abgebrochene Downloads blockieren keinen Platz mehr, sodass die nächsten weiter laden.",
+      ],
+      en: [
+        "Downloads can be planned for a time of day. A planned download can be started now, moved or cancelled.",
+        "Follow a channel or playlist: its new videos are downloaded on their own every six hours.",
+        "The web version uses the whole window on a computer, with the navigation at the side and downloads in several columns.",
+        "Downloading in another format keeps subtitles, audio track and the split into chapters.",
+        "Downloads cancelled right after their start no longer block a slot, so the next ones keep loading.",
+      ],
+    },
+  },
+  {
     version: "1.36.0",
     date: "2027-01-01",
     notes: {
