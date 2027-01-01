@@ -10,6 +10,7 @@ import { makeCookieImportStyles } from "./cookieImport";
 import { makeBackgroundStyles } from "./background";
 import { makeSettingsStyles } from "./settings";
 import { makeHistoryStyles } from "./history";
+import { makeFirstStepsStyles } from "./firstSteps";
 import { makeBookmarkletStyles } from "./bookmarklet";
 import { makeWifiStyles } from "./wifi";
 
@@ -30,6 +31,7 @@ export function makeStyles(
     ...makeBackgroundStyles(colors),
     ...makeSettingsStyles(colors, isBackgroundActive),
     ...makeHistoryStyles(colors),
+    ...makeFirstStepsStyles(colors),
     ...makeBookmarkletStyles(colors),
     ...makeWifiStyles(colors),
   });

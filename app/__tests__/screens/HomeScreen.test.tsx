@@ -2073,6 +2073,20 @@ describe("URL field keyboard and focus", () => {
   });
 });
 
+describe("empty list", () => {
+  it("explains the steps until something was downloaded", async () => {
+    await render(<HomeScreen />);
+    expect(await screen.findByText("Wähl Audio oder Video und die Qualität")).toBeTruthy();
+  });
+
+  it("only says what works afterwards", async () => {
+    await AsyncStorage.setItem("contentdownloader.statistics", JSON.stringify({ since: 1, kinds: { "audio:320": 1 }, sites: {} }));
+    await render(<HomeScreen />);
+    expect(await screen.findByText(/^Füge einen Link ein oder such/)).toBeTruthy();
+    expect(screen.queryByText("Wähl Audio oder Video und die Qualität")).toBeNull();
+  });
+});
+
 describe("share-intent prefill", () => {
   it("does nothing when there is no pending share", async () => {
     mockShareIntent(null);

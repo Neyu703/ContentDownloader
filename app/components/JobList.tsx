@@ -5,9 +5,11 @@ import { Button, EmptyState, Fold, UndoBar } from "@neyu703/react-lib/native";
 import { downloader } from "../downloader";
 import type { JobState } from "../downloader/types";
 import type { JobListState } from "../hooks/useJobList";
+import { useIsFirstStart } from "../hooks/useIsFirstStart";
 import { useNow } from "../hooks/useNow";
 import { isActivePhase, isFinishedPhase } from "../lib/format";
 import { useStyles } from "../styles/useStyles";
+import { FirstSteps } from "./FirstSteps";
 import { JobGroupRow } from "./JobGroupRow";
 import { JobRow, type JobRowActions } from "./JobRow";
 
@@ -27,7 +29,7 @@ export function JobList({
   sharingId,
   actions,
   onRetryAll,
-onSaveZip,
+  onSaveZip,
 }: {
   list: JobListState;
   sharingId: string | null;
@@ -39,6 +41,7 @@ onSaveZip,
 }) {
   const styles = useStyles();
   const { t: translate } = useTranslation();
+  const isFirstStart = useIsFirstStart();
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set());
   const [savingGroup, setSavingGroup] = useState<string | null>(null);
   const visibleJobs = list.jobs.filter((job) => !list.dismissedIds.has(job.id));
@@ -133,7 +136,7 @@ onSaveZip,
       <View testID="job-list">{rows}</View>
       <Fold isOpen={visibleJobs.length === 0} startsOpen>
         <EmptyState icon="cloud-download-outline" title={translate("home.empty")}>
-          {translate("home.emptyHint")}
+          {isFirstStart ? <FirstSteps /> : translate("home.emptyHint")}
         </EmptyState>
       </Fold>
       <Fold isOpen={list.cancelledCount > 0}>

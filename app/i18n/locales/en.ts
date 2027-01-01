@@ -585,6 +585,12 @@ export const en: typeof de = {
     playlistFolders: "A folder for each playlist",
     playlistsFooter: "“Title” becomes “03 - Title”, so that the order is right. Audio files also get it as their track number.",
   },
+  firstSteps: {
+    link: "Paste a link, or share it with Reaper from another app",
+    linkWeb: "Paste a link, or drag it into this window",
+    choose: "Choose audio or video and the quality",
+    save: "Save the finished file",
+  },
   statistics: {
     title: "Statistics",
     total: "Downloads",

@@ -98,7 +98,7 @@ nach Aufwand sortiert, klein → groß.
   Listener, der beim App-Fokus einen YouTube/Content-Link im Clipboard erkennt und einen
   dezenten Banner "Link erkannt — einfügen?" zeigt, spart den manuellen Klick.
   **Aufwand: klein**.
-- [ ] **[3-2] Onboarding beim ersten Start** — kurzer Hinweis-Screen (Format wählen, Link einfügen,
+- [x] **[3-2] Onboarding beim ersten Start** — kurzer Hinweis-Screen (Format wählen, Link einfügen,
   Speichern) statt einer leeren Karte ohne Erklärung. **Aufwand: klein**.
 - [x] **[3-3] Haptisches Feedback** — kurze Vibration bei "Fertig"/"Fehlgeschlagen" (nativ), zusätzlich zur
   visuellen Statusänderung. **Aufwand: klein**.

@@ -586,6 +586,12 @@ export const de = {
     playlistFolders: "Eigener Ordner je Playlist",
     playlistsFooter: "Aus „Titel“ wird „03 - Titel“, damit die Reihenfolge stimmt. Audiodateien bekommen die Nummer auch als Titelnummer.",
   },
+  firstSteps: {
+    link: "Füge einen Link ein, oder teile ihn aus einer anderen App mit Reaper",
+    linkWeb: "Füge einen Link ein, oder zieh ihn in dieses Fenster",
+    choose: "Wähl Audio oder Video und die Qualität",
+    save: "Speichere die fertige Datei",
+  },
   statistics: {
     title: "Statistik",
     total: "Downloads",
