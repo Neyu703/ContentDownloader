@@ -31,7 +31,8 @@
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.2",
     "react-native-web": "^0.21.4",
-    "vgpu": "0.7.1"
+    "vgpu": "0.7.1",
+    "yazl": "3.3.1"
   },
   "devDependencies": {
     "@react-native/jest-preset": "0.86.3",
@@ -40,6 +41,7 @@
     "@types/node": "26.6.12",
     "@types/react": "~19.2.2",
     "@types/supertest": "7.2.1",
+    "@types/yazl": "3.3.1",
     "jest": "30.5.2",
     "jest-expo": "57.0.6",
     "supertest": "7.3.2",

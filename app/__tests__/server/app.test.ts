@@ -663,6 +663,25 @@ describe("download queue and DELETE /api/job/:jobId", () => {
   });
 });
 
+describe("/api/zip", () => {
+  it("hands finished files out as one ZIP, and leaves out what is not there", async () => {
+    const id = "22222222-1111-1111-1111-111111111111";
+    fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(DOWNLOADS_DIR, `${id}.mp3`), "audio");
+    fs.writeFileSync(path.join(DOWNLOADS_DIR, "33333333-1111-1111-1111-111111111111.mp3.part"), "aud");
+    const files = [{ id, name: "So/ng" }, { id: "33333333-1111-1111-1111-111111111111", name: "x" }, { id: "../cookies", name: "y" }];
+
+    const { body } = await request(app).post("/api/zip").send({ files });
+    expect(body).toEqual({ id: expect.any(String), count: 1 });
+    const res = await request(app).get(`/api/download/${body.id}`).query({ name: "Mix" });
+    expect(res.headers["content-type"]).toBe("application/zip");
+    expect(res.headers["content-disposition"]).toContain("Mix.zip");
+    expect((await request(app).get(`/api/download/${body.id}`)).headers["content-disposition"]).toContain("download.zip");
+
+    for (const nothing of [{ files: files.slice(1) }, {}]) expect((await request(app).post("/api/zip").send(nothing)).status).toBe(404);
+  });
+});
+
 describe("GET /api/download/:id", () => {
   beforeEach(() => {
     fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });

@@ -6,6 +6,7 @@ import { useShareIntent } from "expo-share-intent";
 import * as Sharing from "expo-sharing";
 import { savePresets } from "../../downloader/presets";
 import { DEFAULT_DOWNLOAD_OPTIONS, saveDownloadOptions } from "../../downloader/downloadOptions";
+import { useIncomingLink } from "../../hooks/useIncomingLink";
 import { HomeScreen } from "../../screens/HomeScreen";
 import { initI18n } from "../../i18n";
 import type { JobState, PlaylistInfo, SetupState } from "../../downloader/types";
@@ -14,6 +15,7 @@ import { darkColors } from "../../theme/colors";
 // HomeScreen renders every label via useTranslation()'s translate(), which otherwise returns the raw key.
 initI18n("de");
 
+jest.mock("../../hooks/useIncomingLink", () => ({ useIncomingLink: jest.fn() }));
 jest.mock("expo-clipboard", () => ({ getStringAsync: jest.fn() }));
 jest.mock("expo-share-intent", () => ({ useShareIntent: jest.fn() }));
 jest.mock("expo-sharing", () => ({ isAvailableAsync: jest.fn(), shareAsync: jest.fn() }));
@@ -1576,6 +1578,18 @@ describe("a playlist as one entry", () => {
     expect(header().props.accessibilityLabel).toBe("My Playlist, 2 von 2 fertig, gespeichert");
   });
 
+  it("hands several files out as one ZIP in a browser", async () => {
+    const saveAsZip = jest.fn().mockRejectedValue(new Error("Datei weg"));
+    mockDownloader = makeDownloader({ saveAsZip });
+    await render(<HomeScreen />);
+    await mockDownloader.push([entry("a", "done")]);
+    expect(screen.queryByText("Als ZIP")).toBeNull();
+    await mockDownloader.push([entry("a", "done"), entry("b", "done")]);
+    await fireEvent.press(screen.getByLabelText("Als ZIP: My Playlist"));
+    expect(saveAsZip).toHaveBeenCalledWith([expect.objectContaining({ id: "a" }), expect.objectContaining({ id: "b" })], "My Playlist");
+    expect(await screen.findByText(/Datei weg/)).toBeTruthy();
+  });
+
   it("downloads from the server in a browser", async () => {
     await render(<HomeScreen />);
     await mockDownloader.push([entry("a", "done")]);
@@ -1839,6 +1853,13 @@ describe("downloads that are already there", () => {
     await render(<HomeScreen />);
     expect(screen.getByText("My Song")).toBeTruthy();
   });
+});
+
+it("puts a link that the page was opened with into the field without starting anything", async () => {
+  await render(<HomeScreen />);
+  await act(async () => jest.mocked(useIncomingLink).mock.lastCall![0]("https://youtu.be/abc"));
+  expect(screen.getByPlaceholderText(URL_PLACEHOLDER).props.value).toBe("https://youtu.be/abc");
+  expect(mockDownloader.enqueue).not.toHaveBeenCalled();
 });
 
 describe("clearing the link field", () => {

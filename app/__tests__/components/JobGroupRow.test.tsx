@@ -19,6 +19,7 @@ const row = (isOpen: boolean) => (
     onToggle={jest.fn()}
     isSaving={false}
     onSaveAll={jest.fn()}
+    onSaveZip={jest.fn()}
     onRetryFailed={jest.fn()}
     onCancel={jest.fn()}
     onDismiss={jest.fn()}

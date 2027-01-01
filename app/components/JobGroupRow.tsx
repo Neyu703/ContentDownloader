@@ -31,6 +31,7 @@ export function JobGroupRow({
   onToggle,
   isSaving,
   onSaveAll,
+  onSaveZip,
   onRetryFailed,
   onCancel,
   onDismiss,
@@ -46,6 +47,7 @@ export function JobGroupRow({
   onToggle: () => void;
   isSaving: boolean;
   onSaveAll: (finished: JobState[]) => void;
+  onSaveZip: (finished: JobState[], title: string) => void;
   onRetryFailed: (failed: JobState[]) => void;
   onCancel: (running: JobState[]) => void;
   onDismiss: (jobs: JobState[]) => void;
@@ -128,6 +130,11 @@ export function JobGroupRow({
                   scale={scale}
                 >
                   {saveLabel}
+                </Button>
+              )}
+              {downloader.saveAsZip && unsaved.length > 1 && (
+                <Button icon="archive-outline" aria-label={actionLabel(translate("jobGroup.saveZip"))} onClick={() => onSaveZip(unsaved, title)} scale={scale}>
+                  {translate("jobGroup.saveZip")}
                 </Button>
               )}
               {failed.length > 0 && (

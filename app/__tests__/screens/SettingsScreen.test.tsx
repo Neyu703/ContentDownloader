@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import * as DocumentPicker from "expo-document-picker";
 import { loadAppIcon, saveAppIcon } from "../../appIcons/appIcon";
 import { saveTextFile } from "../../lib/saveTextFile";
+import { useAppInstall } from "../../hooks/useAppInstall";
 import { SettingsScreen } from "../../screens/SettingsScreen";
 import i18n, { initI18n } from "../../i18n";
 import { BackgroundProvider } from "../../backgrounds/BackgroundContext";
@@ -13,6 +14,8 @@ import { ThemeProvider } from "../../theme/ThemeContext";
 
 initI18n("de");
 
+jest.mock("../../lib/bookmarklet", () => ({ ...jest.requireActual("../../lib/bookmarklet"), setBookmarklet: jest.fn() }));
+jest.mock("../../hooks/useAppInstall", () => ({ useAppInstall: jest.fn(() => null) }));
 jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
 jest.mock("../../appIcons/appIcon", () => ({ loadAppIcon: jest.fn(), saveAppIcon: jest.fn() }));
 jest.mock("../../lib/saveTextFile", () => ({ saveTextFile: jest.fn() }));
@@ -109,7 +112,7 @@ afterEach(async () => {
 describe("SettingsScreen saving without a tap", () => {
   it("shows the stored choice and stores a new one", async () => {
     mockDownloader = makeDownloader({ getAutoSave: jest.fn().mockResolvedValue(true) });
-    await renderSettings();
+    await render(<SettingsScreen />);
     const row = screen.getByRole("switch", { name: /Automatisch speichern/ });
     await waitFor(() => expect(row).toBeChecked());
     await fireEvent.press(row);
@@ -449,6 +452,21 @@ describe("SettingsScreen on Android", () => {
 });
 
 describe("SettingsScreen server key", () => {
+  it("explains the bookmark and offers the installation in a browser", async () => {
+    Platform.OS = "web";
+    const install = jest.fn();
+    jest.mocked(useAppInstall).mockReturnValue(install);
+    Object.assign(globalThis, { window: Object.assign(globalThis.window ?? {}, { location: { origin: "https://example.com", pathname: "/" } }) });
+    await renderSettings();
+    await fireEvent.press(await screen.findByLabelText("Link aus dem Browser senden"));
+    expect(screen.getByText("An Reaper senden")).toBeTruthy();
+    await fireEvent.press(screen.getAllByLabelText("Schließen").at(-1)!);
+    await fireEvent.press(screen.getByText("Als App installieren"));
+    expect(install).toHaveBeenCalled();
+    jest.mocked(useAppInstall).mockReturnValue(null);
+    Platform.OS = "ios";
+  });
+
   it("opens the access for the home network on the computer itself", async () => {
     mockDownloader = makeDownloader({ getServerAccess: jest.fn().mockResolvedValue("local"), getWifiStatus: jest.fn(() => new Promise(() => {})) });
     await render(<SettingsScreen />);

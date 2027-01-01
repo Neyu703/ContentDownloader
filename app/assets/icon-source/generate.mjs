@@ -12,6 +12,7 @@ const EDGE =
   process.env.EDGE_PATH ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const source = fileURLToPath(new URL(".", import.meta.url));
 const assets = join(source, "..");
+const webRoot = join(assets, "..", "public");
 const res = join(assets, "..", "android", "app", "src", "main", "res");
 const moduleRes = join(assets, "..", "modules", "ytdlp", "android", "src", "main", "res");
 const [standard] = ICONS;
@@ -102,6 +103,10 @@ const targets = (pages) => {
     { file: join(assets, "android-icon-monochrome.png"), markup: toSvg(mono, { scale }), size: 432 },
     { file: join(assets, "favicon.png"), markup: full, size: 48, mask: "square" },
     { file: join(assets, "splash-icon.png"), markup: full, size: 1024, mask: "square", share: SPLASH_SHARE },
+    // Of the installed web app. Systems cut the maskable one to a shape of their own.
+    { file: join(webRoot, "icon-192.png"), markup: full, size: 192, mask: "square" },
+    { file: join(webRoot, "icon-512.png"), markup: full, size: 512, mask: "square" },
+    { file: join(webRoot, "icon-maskable-512.png"), markup: toSvg(art, { background, scale }), size: 512, alpha: false },
     // Shown in the settings, in the browser also as the icon of the tab.
     ...ICONS.map((icon) => ({
       file: join(assets, "app-icons", `${icon.id}.png`),

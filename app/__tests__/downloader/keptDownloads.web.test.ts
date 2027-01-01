@@ -71,6 +71,18 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+it("downloads several files as one ZIP under their names, and marks them as saved", async () => {
+  Object.assign(globalThis.window, { location: { href: "http://localhost:3001/" } });
+  keep(job(), job({ id: "b", result: "/api/download/r2?name=Other%20song" }));
+  fetchMock.mockResolvedValue(answer({ id: "zip-1" }));
+  const { downloader, jobs } = await openPage();
+  await downloader.saveAsZip!(jobs(), "My mix");
+  const [, { body }] = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/api/zip"))!;
+  expect(JSON.parse(body)).toEqual({ files: [{ id: "r1", name: "Song" }, { id: "r2", name: "Other song" }] });
+  expect(mockStartBrowserDownload).toHaveBeenCalledWith(expect.stringContaining("/api/download/zip-1?name=My%20mix"));
+  expect(jobs().map(({ savedTo }) => savedTo)).toEqual([{ folder: null }, { folder: null }]);
+});
+
 describe("downloads after a reload", () => {
   it("asks again for one whose server was gone, as it takes its downloads up after a restart", async () => {
     keep(job({ phase: "error", result: null, errorKey: "errors.serverUnreachable" }));

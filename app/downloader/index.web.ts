@@ -498,6 +498,16 @@ export const downloader: Downloader = {
     }
   },
 
+  async saveAsZip(finishedJobs, title) {
+    const files = finishedJobs.map(({ result }) => {
+      const { pathname, searchParams } = new URL(result!, window.location.href);
+      return { id: pathname.split("/").pop(), name: searchParams.get("name") };
+    });
+    const { id } = await postJson<{ id: string }>("/api/zip", { files });
+    startBrowserDownload(`${SERVER_URL}/api/download/${id}?name=${encodeURIComponent(title)}`);
+    for (const job of finishedJobs) patchJob(job.id, { savedTo: { folder: null } });
+  },
+
   async openFile(job) {
     // Opened first: a browser only allows a new tab while the click is being handled.
     const tab = window.open("about:blank", "_blank");

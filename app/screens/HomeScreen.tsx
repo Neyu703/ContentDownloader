@@ -18,6 +18,7 @@ import { ShareSheet, type SharedLink } from "../components/ShareSheet";
 import { UpdateNotice } from "../components/UpdateNotice";
 import { useDownloadForm } from "../hooks/useDownloadForm";
 import { useHomeScroll } from "../hooks/useHomeScroll";
+import { useIncomingLink } from "../hooks/useIncomingLink";
 import { useJobList } from "../hooks/useJobList";
 import { useJobShare } from "../hooks/useJobShare";
 import { useStableActions } from "../hooks/useStableActions";
@@ -70,6 +71,12 @@ export function HomeScreen() {
     setSharedLink(null);
     await form.startWithFormat(format);
   }
+
+  // What the bookmark or another app hands to the web app.
+  useIncomingLink((links) => {
+    form.setUrl(links);
+    navigation.navigate("Home");
+  });
 
   const isFocused = useIsFocused();
   const isDraggingLink = useWebLinkIntake(isFocused, (links) => {
@@ -143,7 +150,7 @@ export function HomeScreen() {
           scrollEnabled={canScroll(isWide)}
           keyboardShouldPersistTaps="handled"
         >
-          <JobList list={list} sharingId={sharingId} actions={jobActions} onRetryAll={form.retryAll} />
+          <JobList list={list} sharingId={sharingId} actions={jobActions} onRetryAll={form.retryAll} onSaveZip={(jobs, title) => changeJob(downloader.saveAsZip!(jobs, title))} />
         </ScrollView>
       </ScrollView>
       {isDraggingLink && (

@@ -8,6 +8,7 @@ import { STANDARD_APP_ICON_ID, type AppIconId } from "../appIcons/registry";
 import { useBackground } from "../backgrounds/BackgroundContext";
 import { backgroundRegistry } from "../backgrounds/registry";
 import { BackupImportSheet } from "../components/BackupImportSheet";
+import { BookmarkletSheet } from "../components/BookmarkletSheet";
 import { ChangelogModal } from "../components/ChangelogModal";
 import { CookieImportModal } from "../components/CookieImportModal";
 import { Icon } from "../components/Icon";
@@ -22,6 +23,7 @@ import { saveDownloadOptions, useDownloadOptions } from "../downloader/downloadO
 import { usePresets } from "../downloader/presets";
 import { PARALLEL_CHOICES } from "../downloader/types";
 import { useAndroidBack } from "../hooks/useAndroidBack";
+import { useAppInstall } from "../hooks/useAppInstall";
 import { useBackup } from "../hooks/useBackup";
 import i18n from "../i18n";
 import { loadLanguageSetting, resolveLanguage, saveLanguageSetting, type LanguageSetting } from "../i18n/languagePreference";
@@ -102,6 +104,7 @@ export function SettingsScreen() {
   /** null while it is not known, and with a server that always runs two. */
   const [parallelCount, setParallelCount] = useState<number | null>(null);
   const [isSitesOpen, setIsSitesOpen] = useState(false);
+  const [isBookmarkletOpen, setIsBookmarkletOpen] = useState(false);
   const [isParallelOpen, setIsParallelOpen] = useState(false);
   const [isAutoSaveOn, setIsAutoSaveOn] = useState(false);
 
@@ -167,6 +170,7 @@ export function SettingsScreen() {
 
   const backup = useBackup();
   const updateRows = useUpdateRows();
+  const installApp = useAppInstall();
 
   const chosenBackground = backgroundRegistry.find((entry) => entry.id === backgroundId);
 
@@ -273,6 +277,9 @@ export function SettingsScreen() {
             onClick={() => setIsCookieImportVisible(true)}
           />
         )}
+        {Platform.OS === "web" && (
+          <ListRow label={translate("bookmarklet.title")} icon="bookmark" iconColor={TILE.violet} trailing="page" onClick={() => setIsBookmarkletOpen(true)} />
+        )}
         {access === "local" && (
           <ListRow label={translate("wifi.title")} icon="wifi" iconColor={TILE.teal} trailing="page" onClick={() => setIsWifiVisible(true)} />
         )}
@@ -322,6 +329,7 @@ export function SettingsScreen() {
           onClick={() => setIsChangelogVisible(true)}
         />
         {Platform.OS === "android" && updateRows}
+        {installApp && <ListRow label={translate("settings.installApp")} icon="desktop" iconColor={TILE.green} onClick={installApp} />}
         <ListRow label={translate("settings.supportedSites")} icon="globe" iconColor={TILE.blue} trailing="page" onClick={() => setIsSitesOpen(true)} />
         <ListRow {...pageRow("engine")} icon="construct" iconColor={TILE.brown} />
         {downloader.saveDebugLog && (
@@ -380,6 +388,7 @@ export function SettingsScreen() {
         )}
         <Notice tone="info">{translate("settings.parallelHint")}</Notice>
       </Sheet>
+      {Platform.OS === "web" && <BookmarkletSheet isOpen={isBookmarkletOpen} onClose={() => setIsBookmarkletOpen(false)} />}
       <SupportedSitesSheet isOpen={isSitesOpen} onClose={() => setIsSitesOpen(false)} />
       <ChangelogModal visible={isChangelogVisible} onClose={() => setIsChangelogVisible(false)} />
       <CookieImportModal visible={isCookieImportVisible} onClose={() => setIsCookieImportVisible(false)} />

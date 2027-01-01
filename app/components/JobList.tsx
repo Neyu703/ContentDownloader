@@ -27,12 +27,15 @@ export function JobList({
   sharingId,
   actions,
   onRetryAll,
+onSaveZip,
 }: {
   list: JobListState;
   sharingId: string | null;
   /** Has to stay the same object between renders. */
   actions: JobRowActions;
   onRetryAll: (failedJobs: JobState[]) => void;
+  /** Web only, see `saveAsZip`. */
+  onSaveZip: (finished: JobState[], title: string) => void;
 }) {
   const styles = useStyles();
   const { t: translate } = useTranslation();
@@ -91,6 +94,7 @@ export function JobList({
         onToggle={() => toggleGroup(id)}
         isSaving={savingGroup === id}
         onSaveAll={(finished) => void saveAll(id, finished)}
+        onSaveZip={onSaveZip}
         onRetryFailed={onRetryAll}
         onCancel={list.cancelMany}
         onDismiss={list.dismiss}

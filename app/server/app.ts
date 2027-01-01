@@ -25,6 +25,7 @@ import { readReport } from "./report.js";
 import { errorMessage, isHttpOrHttps } from "./utils.js";
 import { getWifiStatus, isWifiAccessAvailable, setWifiAccess } from "./wifi/access.js";
 import { isPaired, pairDevice, removeDevice } from "./wifi/devices.js";
+import { isZip, prepareZip, sendZip } from "./zip.js";
 import { isPlaylistCapable, type ClipRange, type Platform } from "./platforms/Platform.js";
 
 fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
@@ -59,6 +60,7 @@ const MIME_TYPES: Record<string, string> = {
   ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
   ".map": "application/json; charset=utf-8",
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -493,6 +495,27 @@ async function handleJobAction(res: ServerResponse, jobId: string, action: strin
   await handleGetJob(res, jobId);
 }
 
+/** Takes finished downloads with the names they are to have, and answers with the id of a ZIP of them. */
+async function handlePostZip(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  await withJsonBody(req, res, (body) => {
+    const wanted = Array.isArray(body?.files) ? (body.files as { id?: unknown; name?: unknown }[]) : [];
+    const files = wanted.flatMap(({ id, name }) => {
+      const filePath = findFinishedFile(String(id));
+      return filePath ? [{ filePath, name: sanitizeFilename(String(name)) + path.extname(filePath) }] : [];
+    });
+    if (files.length > 0) sendJson(res, 200, { id: prepareZip(files), count: files.length });
+    else sendJson(res, 404, { errorKey: "errors.fileExpired" });
+  });
+}
+
+/** Files are named after their download; a job that has not ended has none to hand out. */
+function findFinishedFile(id: string): string | null {
+  // The id becomes part of a file name.
+  if (!DOWNLOAD_ID_PATTERN.test(id)) return null;
+  const name = fs.readdirSync(DOWNLOADS_DIR).find((file) => file.startsWith(`${id}.`) && path.extname(file) in MEDIA_TYPES);
+  return name ? path.join(DOWNLOADS_DIR, name) : null;
+}
+
 /** The part of a file that a player asks for when it jumps; null for the whole file, or if the request makes no sense. */
 function requestedRange(header: string | undefined, size: number): { start: number; end: number } | null {
   const [, first, last] = header?.match(/^bytes=(\d*)-(\d*)$/) ?? [];
@@ -514,6 +537,12 @@ async function handleDownload(
 ): Promise<void> {
   if (!DOWNLOAD_ID_PATTERN.test(id)) {
     sendJson(res, 400, { errorKey: "errors.invalidDownloadId" });
+    return;
+  }
+
+  if (isZip(id)) {
+    res.writeHead(200, { "Content-Type": "application/zip", "Content-Disposition": contentDispositionHeader(`${sanitizeFilename(query.get("name") ?? "download")}.zip`, "attachment") });
+    sendZip(res, id);
     return;
   }
 
@@ -650,6 +679,7 @@ const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: Ser
     if (method === "GET" && pathname === "/api/search") return await handleSearch(res, searchParams);
     if (method === "GET" && pathname === "/api/playlist-info") return await handlePlaylistInfo(res, searchParams);
     if (method === "POST" && pathname === "/api/convert") return await handleConvert(req, res);
+    if (method === "POST" && pathname === "/api/zip") return await handlePostZip(req, res);
     if (method === "GET" && pathname === "/api/cookies") return await handleGetCookies(res);
     if (method === "POST" && pathname === "/api/cookies") return await handlePostCookies(req, res);
     if (method === "DELETE" && pathname === "/api/cookies") return await handleDeleteCookies(res);

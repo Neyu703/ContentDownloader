@@ -144,7 +144,7 @@ nach Aufwand sortiert, klein → groß.
   heruntergeladene MP3s nicht unterschiedlich laut sind. **Aufwand: klein**.
 - [ ] **[4-5] Thumbnail separat als Bild speichern** — eigener kleiner Download-Button für nur das
   Vorschaubild, ohne das ganze Video/Audio. **Aufwand: klein** (Daten aus `getVideoInfo()` schon da).
-- [ ] **[4-6] Playlist als ZIP bündeln** — nach einem Playlist-Batch-Download (Abschnitt 1) alle Dateien
+- [x] **[4-6] Playlist als ZIP bündeln** — nach einem Playlist-Batch-Download (Abschnitt 1) alle Dateien
   optional gesammelt als eine ZIP-Datei anbieten, statt einzeln teilen zu müssen.
   **Aufwand: klein–mittel**.
 - [x] **[4-7] Ausschnitt/Clip-Download** — Start-/Endzeit angeben, um nur einen Ausschnitt herunterzuladen
@@ -225,7 +225,7 @@ Ideen, die gezielt diese drei Formfaktoren bedienen, statt generisch "responsive
   Fenster ziehen können, statt zwingend copy-paste. Nur für den Web-Build relevant.
   **Aufwand: klein–mittel** (`onDrop`-Handler nur im Web-Zweig, ähnlich wie
   `downloader/index.web.ts` bereits plattformspezifisch ist).
-- [ ] **[7-8] PWA-Installierbarkeit (Desktop-Web)** — der Web-Build als installierbare Progressive Web App
+- [x] **[7-8] PWA-Installierbarkeit (Desktop-Web)** — der Web-Build als installierbare Progressive Web App
   (eigenes Fenster, Taskleisten-Icon) statt nur Browser-Tab. **Aufwand: klein–mittel**
   (Manifest + Service Worker).
 - [ ] **[7-9] Verlauf/Einstellungen geräteübergreifend synchron** — siehe Abschnitt 9 (Sync), hier nur als

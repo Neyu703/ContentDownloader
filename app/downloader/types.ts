@@ -255,6 +255,8 @@ export interface Downloader {
   saveToDownloads?(job: JobState, filenameOverride?: string): Promise<void>;
   /** Saves those of the finished downloads that are not saved yet. Each job says what became of it. */
   saveAll(jobs: JobState[]): Promise<void>;
+  /** Web only: the same as one ZIP file. Rejects if none of the files is there any more. */
+  saveAsZip?(jobs: JobState[], title: string): Promise<void>;
   /** Plays or shows a finished file, natively in the app the user has for it. */
   openFile(job: JobState): Promise<void>;
   /** Native only: the same for a saved copy, whose download may be long gone. */
