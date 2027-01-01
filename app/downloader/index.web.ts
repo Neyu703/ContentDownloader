@@ -24,6 +24,9 @@ const SERVER_URL = CONFIGURED_SERVER_URL || (__DEV__ ? "http://localhost:3001" :
 function serverAddress(): string {
   return SERVER_URL || window.location.origin;
 }
+function unreachableError(): Error {
+  return new Error(i18n.t("errors.serverUnreachable", { serverUrl: serverAddress() }));
+}
 const POLL_INTERVAL_MS = 600;
 // A short network hiccup must not fail a download that goes on in the server, so only more than
 // this many failed polls in a row (about 6 s) count as the server being gone.
@@ -56,17 +59,6 @@ interface ServerJob {
   errorKey?: string;
   errorParams?: Record<string, string | number>;
 }
-
-const STAGE_TO_PHASE: Record<ServerJob["stage"], JobPhase> = {
-  starting: "queued",
-  fetching_info: "fetching_info",
-  waiting: "waiting",
-  paused: "paused",
-  downloading: "downloading",
-  converting: "converting",
-  done: "done",
-  error: "error",
-};
 
 // yt-dlp reports ETA as an already-formatted "M:SS" / "H:MM:SS" string, not seconds.
 function parseEtaToSeconds(eta: string): number | null {
@@ -137,11 +129,16 @@ async function parseError(res: Response): Promise<string> {
   return i18n.t(errorKey, errorParams);
 }
 
-/** Fetches JSON from the local server, throwing a translated error on a non-ok response. */
-async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
+/** serverFetch() that throws a translated error on a non-ok response. */
+async function fetchOk(path: string, init?: RequestInit): Promise<Response> {
   const res = await serverFetch(path, init);
   if (!res.ok) throw new Error(await parseError(res));
-  return res.json() as Promise<T>;
+  return res;
+}
+
+/** Fetches JSON from the local server. */
+async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
+  return (await fetchOk(path, init)).json() as Promise<T>;
 }
 
 function postJson<T>(path: string, body: unknown): Promise<T> {
@@ -236,7 +233,7 @@ async function changeServerJob(id: string, action: "pause" | "resume" | "front")
   try {
     res = await serverFetch(`/api/job/${id}/${action}`, { method: "POST" });
   } catch {
-    throw new Error(i18n.t("errors.serverUnreachable", { serverUrl: serverAddress() }));
+    throw unreachableError();
   }
   await applyAnswer(id, res);
 }
@@ -306,7 +303,7 @@ async function applyAnswer(id: string, res: Response): Promise<void> {
     return;
   }
   patchJob(id, {
-    phase: STAGE_TO_PHASE[job.stage],
+    phase: job.stage === "starting" ? "queued" : job.stage,
     progress: job.progress,
     downloadedMB: job.downloadedMB,
     totalMB: job.totalMB,
@@ -355,7 +352,7 @@ export const downloader: Downloader = {
   async enqueue(request: DownloadRequest) {
     requestFinishedNotifications();
     if (!(await isServerReachable())) {
-      throw new Error(i18n.t("errors.serverUnreachable", { serverUrl: serverAddress() }));
+      throw unreachableError();
     }
 
     const options = await loadDownloadOptions();
@@ -543,7 +540,7 @@ export const downloader: Downloader = {
     try {
       res = await fetch(fileUrl, { method: "HEAD" });
     } catch {
-      throw new Error(i18n.t("errors.serverUnreachable", { serverUrl: serverAddress() }));
+      throw unreachableError();
     }
     if (res.status === 404) {
       patchJob(job.id, { phase: "error", errorKey: "errors.fileExpired" });
@@ -554,15 +551,13 @@ export const downloader: Downloader = {
   },
 
   async saveSubtitles({ url, title }, language) {
-    const res = await serverFetch(`/api/subtitles?url=${encodeURIComponent(url)}&language=${encodeURIComponent(language)}`);
-    if (!res.ok) throw new Error(await parseError(res));
+    const res = await fetchOk(`/api/subtitles?url=${encodeURIComponent(url)}&language=${encodeURIComponent(language)}`);
     saveBlob(`${sanitizeFilename(displayTitle(title) ?? "subtitles")}.${language}.srt`, await res.blob());
   },
 
   async saveThumbnail({ url, title }) {
     // Through the server: the picture's own host sends no CORS headers, so the page can't save it.
-    const res = await serverFetch(`/api/thumbnail?url=${encodeURIComponent(url)}`);
-    if (!res.ok) throw new Error(await parseError(res));
+    const res = await fetchOk(`/api/thumbnail?url=${encodeURIComponent(url)}`);
     const blob = await res.blob();
     saveBlob(`${sanitizeFilename(displayTitle(title) ?? "thumbnail")}.${imageExtension(blob.type)}`, blob);
   },

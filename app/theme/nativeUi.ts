@@ -3,11 +3,9 @@ import { createElement } from "react";
 import { Icon, type IconName } from "../components/Icon";
 import type { ThemeColors } from "./colors";
 
-type IoniconName = IconName;
-
 // The names a control of the library takes for its icon.
 declare module "@neyu703/react-lib/native" {
-  interface IconNames extends Record<IoniconName, true> {}
+  interface IconNames extends Record<IconName, true> {}
 }
 
 /** The icons the library's own controls ask for. */

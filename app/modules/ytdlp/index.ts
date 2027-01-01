@@ -6,11 +6,6 @@ import { NativeModule, requireNativeModule } from "expo-modules-core";
 import type { JobPhase, PlaylistEntry, PlaylistInfo, SetupPhase } from "../../shared-types";
 import type { AudioTags, StorageStatus, VideoInfo } from "../../downloader/types";
 
-export type { JobPhase, SetupPhase };
-/** Native mirrors of the shared playlist types — same shape, kept under the "Native"-prefixed naming convention used throughout this file. */
-export type NativePlaylistEntry = PlaylistEntry;
-export type NativePlaylistInfo = PlaylistInfo;
-
 export interface NativeSetupState {
   phase: SetupPhase;
   /** A translation key (see app/i18n), not display text. */
@@ -129,8 +124,8 @@ declare class NativeYtdlp extends NativeModule<YtdlpEvents> {
   /** `requestId` names the lookup for cancelLookup(), which makes it fail. */
   getVideoInfo(url: string, requestId: string): Promise<NativeVideoInfo>;
   cancelLookup(requestId: string): Promise<void>;
-  getPlaylistInfo(url: string, start: number): Promise<NativePlaylistInfo>;
-  search(site: string, query: string): Promise<NativePlaylistEntry[]>;
+  getPlaylistInfo(url: string, start: number): Promise<PlaylistInfo>;
+  search(site: string, query: string): Promise<PlaylistEntry[]>;
   /** Returns the address of the copy in Downloads or in the chosen folder. */
   saveSubtitles(url: string, language: string, baseName: string): Promise<string>;
   cancel(id: string): Promise<void>;

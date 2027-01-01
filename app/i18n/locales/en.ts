@@ -115,7 +115,6 @@ export const en: typeof de = {
     importCookies: "Import cookies",
     saveThumbnail: "Save thumbnail",
     thumbnailSaved: "Thumbnail saved",
-    thumbnailFailed: "The thumbnail could not be saved.",
     actionAccessibilityLabel: "{{action}}: {{title}}",
     unknownTitle: "Unknown title",
     detailsCollapse: "Collapse details",

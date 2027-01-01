@@ -1,5 +1,6 @@
 import { ShaderBackground, type SceneId } from "@neyu703/react-lib/backgrounds";
-import { useEffect, useState, type ComponentType } from "react";
+import { useNow } from "@neyu703/react-lib/native";
+import { useState, type ComponentType } from "react";
 import { createParamsPanel } from "../createParamsPanel";
 import { scenePreview } from "../scenePreview";
 import type { BackgroundDefinition } from "../types";
@@ -73,12 +74,8 @@ const ShaderSceneParamsPanel = createParamsPanel<ShaderSceneParams>([
 ]);
 
 function DailyBackground({ params }: { params: ShaderSceneParams }) {
-  const [id, setId] = useState<SceneId>(() => sceneOfDay(new Date()));
-  useEffect(() => {
-    const timer = setInterval(() => setId(sceneOfDay(new Date())), DAY_CHECK_MS);
-    return () => clearInterval(timer);
-  }, []);
-  return <ShaderBackground scene={id} speed={params.speed} />;
+  const now = useNow(DAY_CHECK_MS);
+  return <ShaderBackground scene={sceneOfDay(new Date(now))} speed={params.speed} />;
 }
 
 /** Shows today's scene. */

@@ -1,14 +1,14 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { AppState, Linking, Platform } from "react-native";
 import * as Clipboard from "expo-clipboard";
+import { useStableActions } from "./useStableActions";
 
 /** What the home screen widget opens the app with; mirrored by LinkWidget.kt. */
 const PASTE_ADDRESS = "reaper://paste";
 
 /** Android only: hands over what is in the clipboard when the app was opened with the widget. */
 export function useWidgetLink(onPaste: (text: string) => void): void {
-  const onPasteRef = useRef(onPaste);
-  onPasteRef.current = onPaste;
+  const actions = useStableActions({ onPaste });
 
   useEffect(() => {
     if (Platform.OS === "web") return;
@@ -22,7 +22,7 @@ export function useWidgetLink(onPaste: (text: string) => void): void {
         return;
       }
       isWaiting = false;
-      onPasteRef.current(text);
+      actions.onPaste(text);
     }
 
     const openedWith = (address: string | null) => {
@@ -37,5 +37,5 @@ export function useWidgetLink(onPaste: (text: string) => void): void {
       links.remove();
       focus.remove();
     };
-  }, []);
+  }, [actions]);
 }

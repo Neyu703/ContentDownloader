@@ -116,7 +116,6 @@ export const de = {
     importCookies: "Cookies importieren",
     saveThumbnail: "Vorschaubild speichern",
     thumbnailSaved: "Vorschaubild gespeichert",
-    thumbnailFailed: "Vorschaubild konnte nicht gespeichert werden.",
     actionAccessibilityLabel: "{{action}}: {{title}}",
     unknownTitle: "Unbekannter Titel",
     detailsCollapse: "Details einklappen",

@@ -9,7 +9,7 @@ export function ThumbnailSaveButton({ video }: { video: ThumbnailSource }) {
   return (
     <SaveExtraButton
       icon="image-outline"
-      labels={{ save: translate("jobCard.saveThumbnail"), saved: translate("jobCard.thumbnailSaved"), failed: translate("jobCard.thumbnailFailed") }}
+      labels={{ save: translate("jobCard.saveThumbnail"), saved: translate("jobCard.thumbnailSaved"), failed: translate("errors.thumbnailFailed") }}
       title={video.title ?? video.url}
       onSave={() => downloader.saveThumbnail(video)}
     />
