@@ -9,6 +9,22 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.30.0",
+    date: "2027-01-01",
+    notes: {
+      de: [
+        "Breite Fenster und große Tablets: Downloads stehen in zwei Spalten.",
+        "Windows: Reaper meldet, wenn ein neues Setup da ist.",
+        "Web: Lange Adressen in Fehlermeldungen laufen nicht mehr über den Rand.",
+      ],
+      en: [
+        "Wide windows and large tablets: downloads stand in two columns.",
+        "Windows: Reaper says when a new setup is out.",
+        "Web: long addresses in error messages no longer run over the edge.",
+      ],
+    },
+  },
+  {
     version: "1.29.0",
     date: "2027-01-01",
     notes: {
