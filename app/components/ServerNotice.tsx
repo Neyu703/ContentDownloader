@@ -34,7 +34,7 @@ export function ServerNotice({ checkServer }: { checkServer: () => Promise<boole
         <View style={styles.foldedAbove}>
           <View style={styles.serverNotice}>
             <Notice tone="error">{translate("serverNotice.title")}</Notice>
-            <Text style={styles.serverNoticeText}>{translate("serverNotice.body")}</Text>
+            <Text style={styles.bodyText}>{translate("serverNotice.body")}</Text>
             <View style={styles.serverNoticeActions}>
               <Button onClick={() => void check()} loading={isChecking}>
                 {translate(isChecking ? "serverNotice.checking" : "serverNotice.checkAgain")}

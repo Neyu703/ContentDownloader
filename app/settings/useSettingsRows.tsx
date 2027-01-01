@@ -9,7 +9,7 @@ import { useBackground } from "../backgrounds/BackgroundContext";
 import { backgroundRegistry } from "../backgrounds/registry";
 import { BackupImportSheet } from "../components/BackupImportSheet";
 import { downloader } from "../downloader";
-import { saveDownloadOptions, useDownloadOptions } from "../downloader/downloadOptions";
+import { saveDownloadOptions, useDownloadOptions, type DownloadOptions } from "../downloader/downloadOptions";
 import { usePresets } from "../downloader/presets";
 import { useAppInstall } from "../hooks/useAppInstall";
 import { useBackup } from "../hooks/useBackup";
@@ -123,6 +123,8 @@ export function useSettingsRows({
     onChange,
   });
 
+  const changeOptions = (change: Partial<DownloadOptions>) => void saveDownloadOptions({ ...downloadOptions, ...change });
+
   const chosenBackground = backgroundRegistry.find((entry) => entry.id === backgroundId);
   const { downloadsFolderName, isPickingFolder, parallelCount } = downloads;
 
@@ -140,11 +142,11 @@ export function useSettingsRows({
     supportedSites: sheetRow("settings.supportedSites", "globe", TILE.blue, "sites"),
     version: { kind: "action", label: translate("settings.version"), value: Constants.expoConfig?.version ?? "" },
     playsEverywhere: switchRow("settings.playsEverywhere", "tv", TILE.indigo, downloadOptions.playsEverywhere, (playsEverywhere) =>
-      void saveDownloadOptions({ ...downloadOptions, playsEverywhere })
+      changeOptions({ playsEverywhere })
     ),
     segments: pageRow("segments", "cut", TILE.pink, translate(downloadOptions.isSkippingSegments ? "segments.on" : "segments.off")),
     evenLoudness: switchRow("settings.evenLoudness", "volume-medium", TILE.pink, downloadOptions.isLoudnessEven, (isLoudnessEven) =>
-      void saveDownloadOptions({ ...downloadOptions, isLoudnessEven })
+      changeOptions({ isLoudnessEven })
     ),
     fileName: pageRow("fileName", "pricetag", TILE.violet, downloadOptions.nameParts.map((part) => translate(`fileName.part.${part}`)).join(", ")),
     statistics: sheetRow("statistics.title", "stats-chart", TILE.green, "statistics"),
@@ -175,7 +177,7 @@ export function useSettingsRows({
   }
   if (Platform.OS === "android") {
     rows.vibration = switchRow("settings.vibration", "phone-portrait", TILE.grey, downloadOptions.isVibrating, (isVibrating) =>
-      void saveDownloadOptions({ ...downloadOptions, isVibrating })
+      changeOptions({ isVibrating })
     );
   }
   if (Platform.OS === "web") rows.bookmarklet = sheetRow("bookmarklet.title", "bookmark", TILE.violet, "bookmarklet");

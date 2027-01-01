@@ -101,60 +101,33 @@ export function JobCard({
   const etaLabel = job.etaSeconds != null && job.etaSeconds > 0 ? formatSecondsShort(job.etaSeconds) : null;
   const extLabel = (job.ext ?? "").toUpperCase();
   const statusText = job.lastLineKey ? translate(job.lastLineKey, job.lastLineParams) : job.lastLine;
-  // One entry per debug field — single source of truth for both "is there anything to show at
-  // all" (hasDebugInfo below) and the actual rendered lines, instead of maintaining the same
-  // per-field visibility conditions in two separate places.
-  const debugLines: { id: string; visible: boolean; text: string; numberOfLines?: number }[] = [
-    {
-      id: "progress",
-      visible: job.progress != null && debugFields.progress,
-      text: translate("jobCard.progressLabel", { percent: job.progress?.toFixed(1) ?? "" }),
-    },
-    {
-      id: "downloaded",
-      visible: job.totalMB != null && debugFields.downloaded,
-      text: translate("jobCard.downloadedLabel", {
-        downloaded: job.downloadedMB != null ? formatMB(job.downloadedMB) : translate("jobCard.downloadedUnknown"),
-        total: job.totalMB != null ? formatMB(job.totalMB) : "",
-      }),
-    },
-    {
-      id: "estimatedSize",
-      visible: estimatedFinalMB != null && debugFields.estimatedSize,
-      text: translate("jobCard.estimatedSizeLabel", { size: estimatedFinalMB != null ? formatMB(estimatedFinalMB) : "" }),
-    },
-    {
-      id: "speed",
-      visible: job.speedMBs != null && debugFields.speed,
-      text: translate("jobCard.speedLabel", { speed: job.speedMBs?.toFixed(2) ?? "" }),
-    },
-    {
-      id: "eta",
-      visible: etaLabel != null && debugFields.eta,
-      text: translate("jobCard.etaLabel", { eta: etaLabel ?? "" }),
-    },
-    {
-      id: "runningSince",
-      visible: debugFields.runningSince,
-      text: translate("jobCard.runningSinceLabel", { elapsed: formatElapsed(now - job.createdAt) }),
-    },
-    { id: "rawStatus", visible: statusText !== "" && debugFields.rawStatus, text: statusText, numberOfLines: 1 },
-  ];
-  // "Running since" alone still isn't informative enough to justify showing the toggle (same
-  // reasoning as before display preferences existed) — excluded here even when enabled, but its
-  // own line above is still gated by the preference once the box is showing for another reason.
-  const hasDebugInfo = debugLines.some((line) => line.id !== "runningSince" && line.visible);
+  // One entry per debug field that is switched on and has something to say, so that the toggle and the box agree.
+  const debugLines = [
+    debugFields.progress && job.progress != null && { id: "progress", text: translate("jobCard.progressLabel", { percent: job.progress.toFixed(1) }) },
+    debugFields.downloaded &&
+      job.totalMB != null && {
+        id: "downloaded",
+        text: translate("jobCard.downloadedLabel", {
+          downloaded: job.downloadedMB != null ? formatMB(job.downloadedMB) : translate("jobCard.downloadedUnknown"),
+          total: formatMB(job.totalMB),
+        }),
+      },
+    debugFields.estimatedSize &&
+      estimatedFinalMB != null && { id: "estimatedSize", text: translate("jobCard.estimatedSizeLabel", { size: formatMB(estimatedFinalMB) }) },
+    debugFields.speed && job.speedMBs != null && { id: "speed", text: translate("jobCard.speedLabel", { speed: job.speedMBs.toFixed(2) }) },
+    debugFields.eta && etaLabel != null && { id: "eta", text: translate("jobCard.etaLabel", { eta: etaLabel }) },
+    debugFields.runningSince && { id: "runningSince", text: translate("jobCard.runningSinceLabel", { elapsed: formatElapsed(now - job.createdAt) }) },
+    debugFields.rawStatus && statusText !== "" && { id: "rawStatus", text: statusText, numberOfLines: 1 },
+  ].filter((line) => line !== false);
+  // "Running since" alone is not informative enough to justify showing the toggle.
+  const hasDebugInfo = debugLines.some((line) => line.id !== "runningSince");
   // Speed and ETA under the bar, whichever the user still has visible.
-  const coreSpeedValue = debugFields.speed && job.speedMBs != null ? job.speedMBs.toFixed(2) : null;
-  const coreEtaValue = debugFields.eta ? etaLabel : null;
-  const coreLineText =
-    coreSpeedValue != null && coreEtaValue != null
-      ? translate("jobCard.coreLineBoth", { speed: coreSpeedValue, eta: coreEtaValue })
-      : coreSpeedValue != null
-        ? translate("jobCard.coreLineSpeedOnly", { speed: coreSpeedValue })
-        : coreEtaValue != null
-          ? translate("jobCard.coreLineEtaOnly", { eta: coreEtaValue })
-          : null;
+  const coreLineText = [
+    debugFields.speed && job.speedMBs != null && translate("jobCard.coreLineSpeedOnly", { speed: job.speedMBs.toFixed(2) }),
+    debugFields.eta && etaLabel != null && translate("jobCard.coreLineEtaOnly", { eta: etaLabel }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   // Several cards have the same buttons, so each one also says which download it belongs to.
   const actionLabel = (action: string): string =>
     translate("jobCard.actionAccessibilityLabel", { action, title: displayTitle(job.title) ?? job.url });
@@ -272,13 +245,11 @@ export function JobCard({
             {job.hasStartedOver && <Text style={styles.statusFigures}>{translate("jobCard.startedOver")}</Text>}
             <Fold isOpen={hasDebugInfo && isDetailsExpanded}>
               <View testID="job-debug-box" style={styles.debugBox}>
-                {debugLines
-                  .filter((line) => line.visible)
-                  .map((line) => (
-                    <Text key={line.id} style={styles.debugLine} numberOfLines={line.numberOfLines}>
-                      {line.text}
-                    </Text>
-                  ))}
+                {debugLines.map((line) => (
+                  <Text key={line.id} style={styles.debugLine} numberOfLines={"numberOfLines" in line ? line.numberOfLines : undefined}>
+                    {line.text}
+                  </Text>
+                ))}
               </View>
             </Fold>
           </View>

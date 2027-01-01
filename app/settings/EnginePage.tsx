@@ -4,6 +4,7 @@ import { ListGroup, ListRow, Notice } from "@neyu703/react-lib/native";
 import { downloader } from "../downloader";
 import type { EngineStatus } from "../downloader/types";
 import { errorText } from "../lib/errorText";
+import { TILE } from "./SettingsRow";
 
 /** Which yt-dlp does the work, and getting a newer one without a restart. */
 export function EnginePage({ canUpdate }: { canUpdate: boolean }) {
@@ -50,7 +51,7 @@ export function EnginePage({ canUpdate }: { canUpdate: boolean }) {
             label={translate("engine.update")}
             value={isUpdating ? translate("engine.updating") : undefined}
             icon="refresh"
-            iconColor="#1d7f45"
+            iconColor={TILE.green}
             disabled={isUpdating}
             onClick={() => void update()}
           />

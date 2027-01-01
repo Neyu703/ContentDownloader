@@ -140,7 +140,6 @@ export const de = {
     sharingEllipsis: "…",
     downloadExt: "{{ext}} herunterladen",
     downloadingEllipsis: "Lädt herunter…",
-    coreLineBoth: "{{speed}} MB/s · noch {{eta}}",
     coreLineSpeedOnly: "{{speed}} MB/s",
     coreLineEtaOnly: "noch {{eta}}",
     progressLabel: "Fortschritt: {{percent}}%",

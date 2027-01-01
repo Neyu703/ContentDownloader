@@ -128,11 +128,6 @@ export function makeFormStyles(colors: ThemeColors, scale = 1) {
     serverNotice: {
       gap: 8,
     },
-    serverNoticeText: {
-      color: colors.textSecondary,
-      fontSize: 14,
-      lineHeight: 20,
-    },
     serverNoticeActions: {
       flexDirection: "row",
       flexWrap: "wrap",

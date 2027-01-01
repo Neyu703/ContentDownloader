@@ -1,3 +1,5 @@
+import { colorPresets } from "../colorPresets";
+
 // Curated subset of AeroShardsProps (see AeroShards.tsx) — every other prop stays at the
 // component's own default. Values/labels mirror reactbits.dev's own option set exactly.
 export interface AeroShardsParams {
@@ -22,23 +24,9 @@ export const AERO_SHARDS_DEFAULT_PARAMS: AeroShardsParams = {
   speed: 1,
 };
 
-export const SHARD_COLOR_PRESETS: { value: string; labelKey: string }[] = [
-  { value: "#896ABD", labelKey: "background.presetPurple" },
-  { value: "#3B82F6", labelKey: "background.presetBlue" },
-  { value: "#22C55E", labelKey: "background.presetGreen" },
-  { value: "#EF4444", labelKey: "background.presetRed" },
-  { value: "#F97316", labelKey: "background.presetOrange" },
-  { value: "#F5F5F5", labelKey: "background.presetWhite" },
-];
+export const SHARD_COLOR_PRESETS = colorPresets(["#896ABD", "#3B82F6", "#22C55E", "#EF4444", "#F97316", "#F5F5F5"]);
 
-export const ACCENT_COLOR_PRESETS: { value: string; labelKey: string }[] = [
-  { value: "#A855F7", labelKey: "background.presetPurple" },
-  { value: "#60A5FA", labelKey: "background.presetBlue" },
-  { value: "#4ADE80", labelKey: "background.presetGreen" },
-  { value: "#F87171", labelKey: "background.presetRed" },
-  { value: "#FB923C", labelKey: "background.presetOrange" },
-  { value: "#FFFFFF", labelKey: "background.presetWhite" },
-];
+export const ACCENT_COLOR_PRESETS = colorPresets(["#A855F7", "#60A5FA", "#4ADE80", "#F87171", "#FB923C", "#FFFFFF"]);
 
 export const PLACEMENT_OPTIONS: { value: AeroShardsParams["placement"]; labelKey: string }[] = [
   { value: "full", labelKey: "background.placementFull" },

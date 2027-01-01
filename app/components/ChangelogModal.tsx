@@ -22,7 +22,7 @@ export function ChangelogModal({ visible, onClose }: { visible: boolean; onClose
                 {item.version} — {item.date}
               </Text>
               {item.notes[language].map((line, index) => (
-                <Text key={index} style={styles.changelogLine}>
+                <Text key={index} style={styles.bodyText}>
                   • {line}
                 </Text>
               ))}

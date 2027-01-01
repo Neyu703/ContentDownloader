@@ -139,7 +139,6 @@ export const en: typeof de = {
     sharingEllipsis: "…",
     downloadExt: "Download {{ext}}",
     downloadingEllipsis: "Downloading…",
-    coreLineBoth: "{{speed}} MB/s · {{eta}} left",
     coreLineSpeedOnly: "{{speed}} MB/s",
     coreLineEtaOnly: "{{eta}} left",
     progressLabel: "Progress: {{percent}}%",

@@ -66,6 +66,12 @@ export function makeLayoutStyles(colors: ThemeColors, isBackgroundActive: boolea
       color: colors.textSecondary,
       marginBottom: 4,
     },
+    // Running text in sheets and notices.
+    bodyText: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      lineHeight: 20,
+    },
     // For a second (or later) label and field below another.
     fieldSpacing: {
       marginTop: 16,
