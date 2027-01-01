@@ -37,6 +37,8 @@ const canScroll = (isItsTurn: boolean) => isItsTurn || Platform.OS === "web";
 
 /** From this width on the form and the downloads stand side by side. */
 const WIDE_LAYOUT_BREAKPOINT = 840;
+/** From here on two downloads fit next to each other beside the form. */
+const TWO_COLUMNS_BREAKPOINT = 1240;
 
 export function HomeScreen() {
   const styles = useStyles();
@@ -47,7 +49,10 @@ export function HomeScreen() {
   const form = useDownloadForm({ setError, onStarted: list.removeDismissed });
   const { sharingId, shareJob } = useJobShare(setError);
   // Decided by the width alone: if it depended on the downloads too, the form would jump with the first one.
-  const isWide = useWindowDimensions().width >= WIDE_LAYOUT_BREAKPOINT;
+  const { width, fontScale } = useWindowDimensions();
+  const isWide = width >= WIDE_LAYOUT_BREAKPOINT;
+  // Large text needs the whole width for one download.
+  const hasTwoColumns = width / fontScale >= TWO_COLUMNS_BREAKPOINT;
   const scroll = useHomeScroll(isWide);
   const topInset = useTopInset();
 
@@ -157,12 +162,19 @@ export function HomeScreen() {
         </ScrollView>
         <ScrollView
           {...scroll.downloads}
-          style={isWide ? styles.homeWideDownloads : styles.homeSection}
-          contentContainerStyle={isWide ? contentStyle : styles.homeSectionContent}
+          style={isWide ? [styles.homeWideDownloads, hasTwoColumns && styles.homeTwoColumns] : styles.homeSection}
+          contentContainerStyle={isWide ? [contentStyle, hasTwoColumns && styles.homeTwoColumns] : styles.homeSectionContent}
           scrollEnabled={canScroll(isWide)}
           keyboardShouldPersistTaps="handled"
         >
-          <JobList list={list} sharingId={sharingId} actions={jobActions} onRetryAll={form.retryAll} onSaveZip={(jobs, title) => changeJob(downloader.saveAsZip!(jobs, title))} />
+          <JobList
+            list={list}
+            sharingId={sharingId}
+            actions={jobActions}
+            onRetryAll={form.retryAll}
+            onSaveZip={(jobs, title) => changeJob(downloader.saveAsZip!(jobs, title))}
+            columns={hasTwoColumns ? 2 : 1}
+          />
         </ScrollView>
       </ScrollView>
       {isDraggingLink && (

@@ -1,5 +1,5 @@
 import { Animated, AppState, Dimensions, PanResponder, Platform, StyleSheet, type PanResponderCallbacks } from "react-native";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Clipboard from "expo-clipboard";
 import { useShareIntent } from "expo-share-intent";
@@ -56,8 +56,8 @@ jest.mock("../../downloader", () => ({
   },
 }));
 
-function setWindowWidth(width: number, height = 800) {
-  jest.spyOn(Dimensions, "get").mockReturnValue({ width, height, scale: 1, fontScale: 1 });
+function setWindowWidth(width: number, height = 800, fontScale = 1) {
+  jest.spyOn(Dimensions, "get").mockReturnValue({ width, height, scale: 1, fontScale });
 }
 
 function makeDownloader(overrides: Record<string, unknown> = {}) {
@@ -1832,6 +1832,20 @@ describe("layout", () => {
     setWindowWidth(400);
     await render(<HomeScreen />);
     expect(pageContent()).toBeNull();
+  });
+
+  it.each([
+    [1239, 1, 1],
+    [1240, 1, 2],
+    [1440, 2, 1],
+  ])("at a width of %s and a text size of %s shows the downloads in %s columns", async (width, fontScale, count) => {
+    setWindowWidth(width, 800, fontScale);
+    await render(<HomeScreen />);
+    await mockDownloader.push([makeJob({ id: "a", title: "First" }), makeJob({ id: "b", title: "Second" })]);
+    const columns = screen.getByTestId("job-list").children as unknown as Parameters<typeof within>[0][];
+    expect(columns).toHaveLength(count);
+    expect(within(columns[0]).getByText("First")).toBeTruthy();
+    expect(within(columns[count - 1]).getByText("Second")).toBeTruthy();
   });
 
   it("gives the link field a line per link on the web, up to five", async () => {

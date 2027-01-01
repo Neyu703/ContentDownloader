@@ -197,7 +197,7 @@ Die drei Zielgeräte dieser App:
 
 Ideen, die gezielt diese drei Formfaktoren bedienen, statt generisch "responsive" zu machen:
 
-- [ ] **[7-1] Mehrspaltige Job-Liste auf großen Screens** — `jobList` ist aktuell eine einzelne
+- [x] **[7-1] Mehrspaltige Job-Liste auf großen Screens** — `jobList` ist aktuell eine einzelne
   `ScrollView`-Spalte; auf Tablet/Desktop könnten mehrere Jobs (z.B. bei Batch-Downloads,
   siehe Abschnitt 1) nebeneinander statt nur untereinander dargestellt werden.
   **Aufwand: klein** (Flex-Wrap auf der Job-Liste ab Breakpoint).

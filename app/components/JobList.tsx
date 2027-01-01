@@ -5,6 +5,7 @@ import { Button, EmptyState, Fold, UndoBar } from "@neyu703/react-lib/native";
 import { downloader } from "../downloader";
 import type { JobState } from "../downloader/types";
 import type { JobListState } from "../hooks/useJobList";
+import { useColumns } from "../hooks/useColumns";
 import { useIsFirstStart } from "../hooks/useIsFirstStart";
 import { useNow } from "../hooks/useNow";
 import { isActivePhase, isFinishedPhase } from "../lib/format";
@@ -30,6 +31,7 @@ export function JobList({
   actions,
   onRetryAll,
   onSaveZip,
+  columns,
 }: {
   list: JobListState;
   sharingId: string | null;
@@ -38,6 +40,7 @@ export function JobList({
   onRetryAll: (failedJobs: JobState[]) => void;
   /** Web only, see `saveAsZip`. */
   onSaveZip: (finished: JobState[], title: string) => void;
+  columns: number;
 }) {
   const styles = useStyles();
   const { t: translate } = useTranslation();
@@ -50,7 +53,10 @@ export function JobList({
   const failedJobs = visibleJobs.filter((job) => job.phase === "error");
   const nextInLineId = visibleJobs.find((job) => job.phase === "queued")?.id;
   const now = useNow(visibleJobs.some((job) => isActivePhase(job.phase)));
-  const firstVisible = visibleJobs[0];
+  const stacks = useColumns(
+    groupJobs(list.jobs).map((entry) => ({ ...entry, isVisible: entry.jobs.some((job) => !list.dismissedIds.has(job.id)) })),
+    columns
+  );
 
   function toggleGroup(id: string) {
     setOpenGroups((open) => {
@@ -83,14 +89,14 @@ export function JobList({
   );
 
   // Cleared jobs stay in the list folded up, so that clearing and undoing both move smoothly.
-  const rows = groupJobs(list.jobs).map(({ id, jobs }) => {
-    if (!jobs[0].groupId) return renderJob(jobs[0], jobs[0] === firstVisible);
+  const renderEntry = ({ id, jobs }: { id: string; jobs: JobState[] }, isFirst: boolean) => {
+    if (!jobs[0].groupId) return renderJob(jobs[0], isFirst);
     const shown = jobs.filter((job) => !list.dismissedIds.has(job.id));
     return (
       <JobGroupRow
         key={id}
         jobs={shown.length > 0 ? shown : jobs}
-        isFirst={jobs.includes(firstVisible)}
+        isFirst={isFirst}
         isDismissed={shown.length === 0}
         startsOpen={list.wasThereAtStart(jobs[0].id)}
         isOpen={openGroups.has(id)}
@@ -105,7 +111,7 @@ export function JobList({
         {jobs.map((job) => renderJob(job, false))}
       </JobGroupRow>
     );
-  });
+  };
 
   return (
     <View style={styles.panel}>
@@ -133,7 +139,13 @@ export function JobList({
           )}
         </View>
       </Fold>
-      <View testID="job-list">{rows}</View>
+      <View testID="job-list" style={styles.jobColumns}>
+        {stacks.map((entries, column) => (
+          <View key={column} style={styles.jobColumn}>
+            {entries.map((entry) => renderEntry(entry, entry === entries.find(({ isVisible }) => isVisible)))}
+          </View>
+        ))}
+      </View>
       <Fold isOpen={visibleJobs.length === 0} startsOpen>
         <EmptyState icon="cloud-download-outline" title={translate("home.empty")}>
           {isFirstStart ? <FirstSteps /> : translate("home.emptyHint")}

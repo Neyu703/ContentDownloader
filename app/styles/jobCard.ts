@@ -129,6 +129,8 @@ export function makeJobCardStyles(colors: ThemeColors, scale = 1) {
     },
     statusText: {
       flex: 1,
+      // A browser would not break a long word, such as an address, otherwise.
+      minWidth: 0,
       color: colors.textPrimary,
       fontSize: 14 * scale,
     },
@@ -166,6 +168,14 @@ export function makeJobCardStyles(colors: ThemeColors, scale = 1) {
       color: colors.textMuted,
       fontSize: 12 * scale,
       fontFamily: Platform.OS === "web" ? "monospace" : undefined,
+    },
+    jobColumns: {
+      flexDirection: "row",
+      columnGap: 32,
+    },
+    jobColumn: {
+      flex: 1,
+      minWidth: 0,
     },
     jobGroupToggle: {
       flex: 1,

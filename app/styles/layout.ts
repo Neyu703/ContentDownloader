@@ -58,6 +58,9 @@ export function makeLayoutStyles(colors: ThemeColors, isBackgroundActive: boolea
       flexBasis: 0,
       maxWidth: 680,
     },
+    homeTwoColumns: {
+      maxWidth: 1100,
+    },
     label: {
       fontSize: 13,
       color: colors.textSecondary,
