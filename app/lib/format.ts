@@ -97,6 +97,12 @@ export function playlistConfirmLabel(translate: TFunction, format: MediaFormat, 
 }
 
 /** Opaque client-side grouping key — never sent anywhere, just used to cluster job cards in the UI. */
+/** The list with or without the item; one that is added goes to the end. */
+export function withToggled<T>(list: readonly T[], item: T, isOn: boolean): T[] {
+  const others = list.filter((other) => other !== item);
+  return isOn ? [...others, item] : others;
+}
+
 export function generateGroupId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }

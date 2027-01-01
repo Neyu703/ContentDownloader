@@ -4,6 +4,7 @@ import { ListGroup, SwitchRow } from "@neyu703/react-lib/native";
 import { downloader } from "../downloader";
 import { NAME_PARTS, saveDownloadOptions, useDownloadOptions, type NamePart } from "../downloader/downloadOptions";
 import { composeFileName } from "../lib/fileName";
+import { withToggled } from "../lib/format";
 import { useStyles } from "../styles/useStyles";
 
 export function FileNamePage() {
@@ -20,8 +21,7 @@ export function FileNamePage() {
   });
 
   function toggle(part: NamePart, isOn: boolean) {
-    const others = nameParts.filter((name) => name !== part);
-    void saveDownloadOptions({ ...options, nameParts: isOn ? [...others, part] : others });
+    void saveDownloadOptions({ ...options, nameParts: withToggled(nameParts, part, isOn) });
   }
 
   return (

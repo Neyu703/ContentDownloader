@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Button, Field, Fold, Notice, Sheet } from "@neyu703/react-lib/native";
+import { Button, Fold, Notice, Sheet } from "@neyu703/react-lib/native";
 import { downloader } from "../downloader";
 import type { AudioTags, JobState } from "../downloader/types";
 import { errorText } from "../lib/errorText";
 import { splitTitle } from "../lib/tracks";
-import { useStyles } from "../styles/useStyles";
+import { LabelledInput } from "./LabelledInput";
 
 const FIELDS = [
   ["title", "tags.songTitle"],
@@ -16,7 +15,6 @@ const FIELDS = [
 
 /** Corrects what a music player shows and sorts by, in the finished file of an audio download. */
 export function TagSheet({ job, isOpen, isSaved, onClose }: { job: JobState; isOpen: boolean; isSaved: boolean; onClose: () => void }) {
-  const styles = useStyles();
   const { t: translate } = useTranslation();
   // null until the file was read.
   const [tags, setTags] = useState<AudioTags | null>(null);
@@ -46,21 +44,13 @@ export function TagSheet({ job, isOpen, isSaved, onClose }: { job: JobState; isO
   return (
     <Sheet open={isOpen} onClose={onClose} title={translate("tags.title")}>
       {FIELDS.map(([name, labelKey]) => (
-        <View key={name} style={styles.labelledField}>
-          <Text style={styles.fieldLabel}>{translate(labelKey)}</Text>
-          <Field>
-            {(input) => (
-              <TextInput
-                {...input}
-                value={tags?.[name] ?? ""}
-                onChangeText={(text) => setTags((current) => current && { ...current, [name]: text })}
-                editable={tags !== null}
-                accessibilityLabel={translate(labelKey)}
-                autoCorrect={false}
-              />
-            )}
-          </Field>
-        </View>
+        <LabelledInput
+          key={name}
+          label={translate(labelKey)}
+          value={tags?.[name] ?? ""}
+          onChangeText={(text) => setTags((current) => current && { ...current, [name]: text })}
+          editable={tags !== null}
+        />
       ))}
       <Fold isOpen={Boolean(suggestion)}>
         {tags && suggestion && (

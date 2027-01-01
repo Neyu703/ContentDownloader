@@ -18,17 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Enable pnpm via Corepack
-        run: |
-          corepack enable
-          corepack prepare pnpm@10 --activate
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-pnpm
 
       - name: Type check app and server
         run: |
@@ -53,17 +43,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Enable pnpm via Corepack
-        run: |
-          corepack enable
-          corepack prepare pnpm@10 --activate
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-pnpm
 
       - run: chmod +x app/android/gradlew
 
