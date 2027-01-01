@@ -99,9 +99,14 @@ function qrCodeOf(text: string): ReturnType<typeof qrcode> {
   return code;
 }
 
+/** Where the server listens right now, the likeliest first. */
+function currentUrls(): string[] {
+  return homeNetworkAddresses().filter((address) => servers.has(address)).map((address) => `http://${address}:${setup?.port}`);
+}
+
 export async function getWifiStatus(): Promise<WifiStatus> {
   await syncServers();
-  const urls = homeNetworkAddresses().filter((address) => servers.has(address)).map((address) => `http://${address}:${setup?.port}`);
+  const urls = currentUrls();
   return {
     isOn: isWifiAccessOn(),
     hasWebApp: fs.existsSync(path.join(process.cwd(), "public", "index.html")),
@@ -113,12 +118,13 @@ export async function getWifiStatus(): Promise<WifiStatus> {
 }
 
 function printAccess(): void {
-  void getWifiStatus().then(({ urls, code }) => {
+  void syncServers().then(() => {
+    const urls = currentUrls();
     if (urls.length === 0) {
       log.warn("network.missing", "WLAN-Zugriff an, aber dieser Computer ist in keinem Heimnetz.");
       return;
     }
-    console.log(`WLAN-Zugriff: ${urls.join(" oder ")}, Code ${code}`);
+    console.log(`WLAN-Zugriff: ${urls.join(" oder ")}, Code ${pairingCode()}`);
     console.log(qrCodeOf(pairingUrl(urls[0])).createASCII(1, 2));
   });
 }
