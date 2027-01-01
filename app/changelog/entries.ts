@@ -9,6 +9,18 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.31.0",
+    date: "2027-01-01",
+    notes: {
+      de: [
+        "Logins für mehrere Seiten: Neben YouTube lassen sich auch Instagram, TikTok, X und andere hinterlegen. Jeder Login lässt sich einzeln entfernen.",
+      ],
+      en: [
+        "Logins for several sites: besides YouTube you can store Instagram, TikTok, X and others. Each login can be removed on its own.",
+      ],
+    },
+  },
+  {
     version: "1.30.0",
     date: "2027-01-01",
     notes: {
