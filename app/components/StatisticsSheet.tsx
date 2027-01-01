@@ -40,6 +40,8 @@ export function StatisticsSheet({ isOpen, onClose }: { isOpen: boolean; onClose:
         <>
           <StatGrid>
             <StatTile label={translate("statistics.total")} value={number(totalOf(statistics))} />
+          </StatGrid>
+          <StatGrid>
             <StatTile label={translate("history.formats.audio")} value={number(countOf(statistics, "audio"))} />
             <StatTile label={translate("history.formats.video")} value={number(countOf(statistics, "video"))} />
           </StatGrid>
