@@ -1,3 +1,5 @@
+import { Button, Field, Fold, IconButton, Notice, Segmented, Select } from "@neyu703/react-lib/native";
+import { useId } from "react";
 import { Image, Platform, Text, TextInput, View, type NativeSyntheticEvent, type TextInputKeyPressEventData } from "react-native";
 import { useTranslation } from "react-i18next";
 import { downloader } from "../downloader";
@@ -7,14 +9,8 @@ import { useDisplayPreferences } from "../display/DisplayPreferencesContext";
 import type { DownloadFormState } from "../hooks/useDownloadForm";
 import { formatDuration, formatMB, hasPositiveDuration } from "../lib/format";
 import { displayTitle } from "../lib/title";
-import { Reveal } from "../motion/Reveal";
-import { Segmented } from "../settings/Segmented";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
-import { Button, IconButton } from "./Button";
-import { Dropdown } from "./Dropdown";
-import { Field } from "./Field";
-import { Notice } from "./Notice";
 import { ServerNotice } from "./ServerNotice";
 import { ThumbnailSaveButton } from "./ThumbnailSaveButton";
 
@@ -38,8 +34,10 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
   const formScale = SIZE_SCALE_FACTORS[preferences.formSize];
   const { urlValidation, preview, plan, knownEntry } = form;
   const planLine = plan && [plan.resolution && `${plan.resolution}p`, plan.sizeMB && `≈ ${formatMB(plan.sizeMB)}`].filter(Boolean).join(" · ");
+  const formatId = useId();
+  const qualityId = useId();
   const translated = <T extends string>(options: MediaOption<T>[]) =>
-    options.map(({ value, labelKey }) => ({ value, label: translate(labelKey) }));
+    options.map(({ value, labelKey }) => [value, translate(labelKey)] as const);
 
   function handleUrlKeyPress(event: NativeSyntheticEvent<TextInputKeyPressEventData>) {
     if (!isSubmitKeyPress(event)) return;
@@ -69,49 +67,45 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
               accessibilityLabel={translate("home.urlAccessibilityLabel")}
             />
             {form.url === "" ? (
-              <IconButton icon="clipboard-outline" label={translate("home.pasteAccessibilityLabel")} onPress={form.pasteUrl} isTinted />
+              <IconButton icon="clipboard-outline" label={translate("home.pasteAccessibilityLabel")} onClick={form.pasteUrl} tinted />
             ) : (
-              <IconButton icon="close-circle" label={translate("home.clearUrl")} onPress={form.clearUrl} />
+              <IconButton icon="close-circle" label={translate("home.clearUrl")} onClick={form.clearUrl} />
             )}
           </>
         )}
       </Field>
 
-      <Reveal isOpen={urlValidation !== null}>
+      <Fold isOpen={urlValidation !== null}>
         {urlValidation && (
           <View style={styles.foldedBelow}>
-            <Notice
-              kind={urlValidation.platformId ? "success" : "error"}
-              text={
-                urlValidation.platformId
-                  ? translate(urlValidation.isPlaylist
-                      ? "home.urlPlaylistDetected"
-                      : urlValidation.isVideoInPlaylist
-                        ? "home.urlVideoInPlaylist"
-                        : "home.urlRecognizedPlatform", {
-                      platform: translate(`platforms.${urlValidation.platformId}`),
-                    })
-                  : translate("home.urlNotSupported")
-              }
-            />
+            <Notice tone={urlValidation.platformId ? "ok" : "error"}>
+              {urlValidation.platformId
+                ? translate(urlValidation.isPlaylist
+                    ? "home.urlPlaylistDetected"
+                    : urlValidation.isVideoInPlaylist
+                      ? "home.urlVideoInPlaylist"
+                      : "home.urlRecognizedPlatform", {
+                    platform: translate(`platforms.${urlValidation.platformId}`),
+                  })
+                : translate("home.urlNotSupported")}
+            </Notice>
           </View>
         )}
-      </Reveal>
-      <Reveal isOpen={knownEntry !== null}>
+      </Fold>
+      <Fold isOpen={knownEntry !== null}>
         {knownEntry && (
           <View style={styles.foldedBelow}>
-            <Notice
-              kind="info"
-              text={translate("home.knownLink", {
+            <Notice tone="info">
+              {translate("home.knownLink", {
                 date: new Date(knownEntry.completedAt).toLocaleDateString(i18n.language),
                 format: (knownEntry.ext ?? (knownEntry.format === "audio" ? "mp3" : "mp4")).toUpperCase(),
               })}
-            />
+            </Notice>
           </View>
         )}
-      </Reveal>
+      </Fold>
       {/* The placeholder has the size of the result, so only the first opening moves anything. */}
-      <Reveal isOpen={preview !== null || (form.isPreviewLoading && !form.isUrlInvalid)}>
+      <Fold isOpen={preview !== null || (form.isPreviewLoading && !form.isUrlInvalid)}>
         <View style={[styles.previewCard, styles.foldedBelow]}>
           {preview?.info.thumbnail ? (
             <Image testID="preview-thumbnail" source={{ uri: preview.info.thumbnail }} style={styles.previewThumbnail} />
@@ -136,37 +130,39 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
             )}
           </View>
         </View>
-      </Reveal>
-      <Reveal isOpen={Boolean(plan?.isConverted || plan?.isReduced)}>
+      </Fold>
+      <Fold isOpen={Boolean(plan?.isConverted || plan?.isReduced)}>
         {plan && (
           <View style={styles.foldedBelow}>
-            <Notice kind="info" text={plan.isConverted ? translate("home.willConvert") : translate("home.isReduced", { resolution: plan.resolution })} />
+            <Notice tone="info">{plan.isConverted ? translate("home.willConvert") : translate("home.isReduced", { resolution: plan.resolution })}</Notice>
           </View>
         )}
-      </Reveal>
-      <Reveal isOpen={form.hasPreviewError}>
+      </Fold>
+      <Fold isOpen={form.hasPreviewError}>
         <View style={styles.foldedBelow}>
-          <Notice kind="info" text={translate(form.isOffline ? "home.previewOffline" : "home.previewFailed")} />
+          <Notice tone="info">{translate(form.isOffline ? "home.previewOffline" : "home.previewFailed")}</Notice>
         </View>
-      </Reveal>
-      <Reveal isOpen={Boolean(preview?.info.thumbnail)}>
+      </Fold>
+      <Fold isOpen={Boolean(preview?.info.thumbnail)}>
         {preview?.info.thumbnail && (
           <ThumbnailSaveButton
             key={preview.url}
             video={{ url: preview.url, thumbnail: preview.info.thumbnail, title: preview.info.title }}
           />
         )}
-      </Reveal>
+      </Fold>
 
       <View style={styles.formControls}>
         <Segmented
+          id={formatId}
           label={translate("home.formatLabel")}
           options={translated(FORMAT_OPTIONS)}
           value={form.format}
-          onChange={form.changeFormat}
+          onPick={form.changeFormat}
           scale={formScale}
         />
-        <Dropdown
+        <Select
+          id={qualityId}
           label={translate("home.qualityLabel")}
           options={translated(QUALITY_OPTIONS[form.format])}
           value={form.qualities[form.format]}
@@ -174,24 +170,26 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
           scale={formScale}
         />
         <Button
+          variant="primary"
           icon="download-outline"
-          label={translate(
+          onClick={() => form.start()}
+          disabled={form.isDownloadDisabled}
+          loading={form.isBusy}
+          scale={formScale}
+          style={{ minHeight: 50 * formScale }}
+        >
+          {translate(
             form.playlist.isPlaylistLoading
               ? "home.downloadButtonPlaylistLoading"
               : form.isSubmitting
                 ? "home.downloadButtonSubmitting"
                 : "home.downloadButton"
           )}
-          onPress={() => form.start()}
-          disabled={form.isDownloadDisabled}
-          isBusy={form.isBusy}
-          scale={formScale}
-          style={{ minHeight: 50 * formScale }}
-        />
+        </Button>
       </View>
-      <Reveal isOpen={error !== null}>
-        <View style={styles.foldedBelow}>{error && <Notice kind="error" text={error} />}</View>
-      </Reveal>
+      <Fold isOpen={error !== null}>
+        <View style={styles.foldedBelow}>{error && <Notice tone="error">{error}</Notice>}</View>
+      </Fold>
     </View>
   );
 }
