@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { Image, Platform, Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Button, Notice } from "@neyu703/react-lib/native";
+import { Button, Notice, withFeedback } from "@neyu703/react-lib/native";
 import { APP_ICON_MOTIFS, findAppIcon, findMotif, type AppIcon, type AppIconId, type AppIconMotif } from "../appIcons/registry";
-import { withFeedback } from "../styles/interactive";
 import { useStyles } from "../styles/useStyles";
 
 /** First the motif, then one of its variations. Nothing is switched before the button, as Android closes the app for it. */
@@ -112,7 +111,7 @@ function IconTile({ name, picture, isChosen, onPress }: { name: string; picture:
   const styles = useStyles();
   return (
     <Pressable
-      style={withFeedback(styles, styles.appIconTile)}
+      style={withFeedback(styles.appIconTile)}
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityLabel={name}

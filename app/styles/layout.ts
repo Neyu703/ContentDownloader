@@ -1,4 +1,4 @@
-import { Platform, type ViewStyle } from "react-native";
+import { Platform } from "react-native";
 import type { ThemeColors } from "../theme/colors";
 
 // web-only: react-native-web's Text renders as a real DOM node, so its label is mouse-selectable
@@ -70,23 +70,6 @@ export function makeLayoutStyles(colors: ThemeColors, isBackgroundActive: boolea
     fieldSpacing: {
       marginTop: 16,
     },
-    // Generic hover/press feedback for Pressables whose surrounding color varies (paste icon,
-    // links, secondary/download buttons, dropdown rows, playlist controls, modal actions) — opacity
-    // dimming reads consistently regardless of the underlying background. See withFeedback() in
-    // interactive.ts. Order matters when both apply: pressed must come after hovered in the style
-    // array so it overrides hovered's opacity instead of the two competing.
-    interactiveHovered: {
-      opacity: 0.85,
-    },
-    interactivePressed: {
-      opacity: 0.8,
-      transform: [{ scale: 0.97 }],
-    },
-    // web-only: hover and press blend in instead of switching.
-    interactiveBase: Platform.select({
-      web: { transitionProperty: "opacity, transform, background-color", transitionDuration: "120ms" },
-      default: {},
-    }) as ViewStyle,
     // Shared checkbox-row indicator — used by PlaylistEntryRow.
     checkbox: {
       width: 24,

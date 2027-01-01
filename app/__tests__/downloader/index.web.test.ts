@@ -350,7 +350,7 @@ describe("pollJob (driven via enqueue + fake timers)", () => {
     jest.mocked(fetch).mockResolvedValueOnce(jsonResponse({ stage: "done", message: "…", progress: 50 }));
     await jest.advanceTimersByTimeAsync(600);
 
-    // STAGE_TO_PHASE still maps "done" -> "done", but going through the generic branch (missing
+    // The stage "done" is its own phase, but going through the generic branch (missing
     // resultId/title/ext) means `result` never gets set, unlike the dedicated done-handling branch.
     const [jobsArg] = listener.mock.calls.at(-1)!;
     expect(jobsArg[0].result).toBeNull();

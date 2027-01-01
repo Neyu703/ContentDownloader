@@ -1,12 +1,12 @@
 import { Image, Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { withFeedback } from "@neyu703/react-lib/native";
 import type { PlaylistEntry } from "../downloader/types";
 import { formatDuration, hasPositiveDuration } from "../lib/format";
 import { useLineLimit } from "../hooks/useLineLimit";
 import { useStyles } from "../styles/useStyles";
 import { displayTitle } from "../lib/title";
 import { Pop } from "../motion/Pop";
-import { withFeedback } from "../styles/interactive";
 import { useTheme } from "../theme/ThemeContext";
 import { Icon } from "./Icon";
 
@@ -34,7 +34,7 @@ export function PlaylistEntryRow({
   ].filter(Boolean);
   return (
     <Pressable
-      style={withFeedback(styles, styles.playlistEntryRow)}
+      style={withFeedback(styles.playlistEntryRow)}
       onPress={onToggle}
       disabled={disabled}
       accessibilityRole="checkbox"

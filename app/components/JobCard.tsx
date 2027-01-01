@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { Animated, Image, Pressable, Text, TextInput, View } from "react-native";
+import { useRef, useState } from "react";
+import { Image, Pressable, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Button, Fold, IconButton, ListRow, Notice, ProgressBar, useReducedMotion } from "@neyu703/react-lib/native";
+import { Button, Fold, IconButton, ListRow, Notice, ProgressBar, withFeedback } from "@neyu703/react-lib/native";
 import type { JobPhase, JobState } from "../downloader/types";
 import { SIZE_SCALE_FACTORS } from "../display/displayPreferences";
 import { useDisplayPreferences } from "../display/DisplayPreferencesContext";
@@ -19,8 +19,7 @@ import {
 import { displayTitle } from "../lib/title";
 import { wholeOf } from "../lib/tracks";
 import { Pop } from "../motion/Pop";
-import { EASE_OUT, NATIVE_DRIVER, OPEN_MS } from "../motion/tokens";
-import { withFeedback } from "../styles/interactive";
+import { Turn } from "../motion/Turn";
 import { useLineLimit } from "../hooks/useLineLimit";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
@@ -77,7 +76,6 @@ export function JobCard({
   const lines = useLineLimit();
   const { t: translate } = useTranslation();
   const { colors } = useTheme();
-  const isReduced = useReducedMotion();
   const { preferences } = useDisplayPreferences();
   const debugFields = preferences.debugFields;
   const jobScale = SIZE_SCALE_FACTORS[preferences.jobCardSize];
@@ -90,7 +88,6 @@ export function JobCard({
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isTagsOpen, setIsTagsOpen] = useState(false);
-  const chevronTurn = useRef(new Animated.Value(0)).current;
   // Only a download that finishes while it is on screen celebrates; the first state is just shown.
   const startPhase = useRef(job.phase).current;
   const isFinished = isFinishedPhase(job.phase);
@@ -195,15 +192,6 @@ export function JobCard({
     </>
   );
 
-  useEffect(() => {
-    Animated.timing(chevronTurn, {
-      toValue: isDetailsExpanded ? 1 : 0,
-      duration: isReduced ? 0 : OPEN_MS,
-      easing: EASE_OUT,
-      useNativeDriver: NATIVE_DRIVER,
-    }).start();
-  }, [isDetailsExpanded, isReduced, chevronTurn]);
-
   return (
     <View style={styles.jobCard}>
       <View style={styles.jobHeader}>
@@ -242,7 +230,7 @@ export function JobCard({
           <View style={styles.jobProgress}>
             {hasDebugInfo ? (
               <Pressable
-                style={withFeedback(styles, styles.statusRow)}
+                style={withFeedback(styles.statusRow)}
                 onPress={() => setIsDetailsExpanded((expanded) => !expanded)}
                 accessibilityLabel={translate(isDetailsExpanded ? "jobCard.detailsCollapse" : "jobCard.detailsExpand")}
                 accessibilityRole="button"
@@ -250,11 +238,9 @@ export function JobCard({
                 hitSlop={10}
               >
                 {statusLine}
-                <Animated.View
-                  style={{ transform: [{ rotate: chevronTurn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "180deg"] }) }] }}
-                >
+                <Turn isTurned={isDetailsExpanded} angle="180deg">
                   <Icon name="chevron-down" size={16} color={colors.textMuted} />
-                </Animated.View>
+                </Turn>
               </Pressable>
             ) : (
               <View style={styles.statusRow}>{statusLine}</View>

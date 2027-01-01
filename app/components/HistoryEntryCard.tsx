@@ -1,12 +1,11 @@
 import { Image, Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Button, IconButton } from "@neyu703/react-lib/native";
+import { Button, IconButton, withFeedback } from "@neyu703/react-lib/native";
 import { SIZE_SCALE_FACTORS } from "../display/displayPreferences";
 import { useDisplayPreferences } from "../display/DisplayPreferencesContext";
 import type { HistoryEntry } from "../lib/downloadHistory";
 import { displayTitle } from "../lib/title";
 import { Pop } from "../motion/Pop";
-import { withFeedback } from "../styles/interactive";
 import { useLineLimit } from "../hooks/useLineLimit";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
@@ -85,7 +84,7 @@ export function HistoryEntryCard({
   return (
     <View style={styles.jobCard}>
       <Pressable
-        style={withFeedback(styles, styles.jobHeader)}
+        style={withFeedback(styles.jobHeader)}
         onPress={onOpenActions}
         onLongPress={onSelect}
         accessibilityRole="button"
