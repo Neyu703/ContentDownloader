@@ -34,6 +34,6 @@ it("withoutNewSites drops what yt-dlp collected from other sites", () => {
 
 it("keeps three labels for domains below a two-part ending", () => {
   const line = (domain: string) => `${domain}\tTRUE\t/\tTRUE\t0\tn\tv`;
-  const text = [".www.bbc.co.uk", ".abc.net.au", "shop.example.co.jp", ".globo.com.br", ".bbc.org.uk", ".music.youtube.com", ".bit.ly", ".co.uk"].map(line).join("\n");
-  expect(cookieSites(text)).toEqual(["abc.net.au", "bbc.co.uk", "bbc.org.uk", "bit.ly", "co.uk", "example.co.jp", "globo.com.br", "youtube.com"]);
+  const text = [".www.bbc.co.uk", ".abc.net.au", "shop.example.co.jp", ".globo.com.br", ".bbc.org.uk", ".music.youtube.com", ".bit.ly", ".co.uk", ".de"].map(line).join("\n");
+  expect(cookieSites(text)).toEqual(["abc.net.au", "bbc.co.uk", "bbc.org.uk", "bit.ly", "co.uk", "de", "example.co.jp", "globo.com.br", "youtube.com"]);
 });
