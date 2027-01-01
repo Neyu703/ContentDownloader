@@ -7,7 +7,7 @@
       android:fillColor="#ffffff"
       android:fillType="evenOdd"/>
     <path
-      android:pathData="M66 23V83M53.500 70.500L66 83L78.500 70.500"
+      android:pathData="M66 23V83M53.5 70.5L66 83L78.5 70.5"
       android:strokeColor="#ffffff"
       android:strokeWidth="6.5"
       android:strokeLineCap="round"

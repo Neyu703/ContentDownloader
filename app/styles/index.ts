@@ -13,6 +13,7 @@ import { makeHistoryStyles } from "./history";
 import { makeFirstStepsStyles } from "./firstSteps";
 import { makeBookmarkletStyles } from "./bookmarklet";
 import { makeWifiStyles } from "./wifi";
+import { makeAppIconStyles } from "./appIcon";
 
 export function makeStyles(
   colors: ThemeColors,
@@ -34,5 +35,6 @@ export function makeStyles(
     ...makeFirstStepsStyles(colors),
     ...makeBookmarkletStyles(colors),
     ...makeWifiStyles(colors),
+    ...makeAppIconStyles(colors),
   });
 }

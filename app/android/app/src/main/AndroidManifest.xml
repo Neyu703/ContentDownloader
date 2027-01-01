@@ -10,7 +10,7 @@
       <data android:scheme="https"/>
     </intent>
   </queries>
-  <application android:name=".MainApplication" android:label="@string/app_name" android:icon="@mipmap/icon_scythe" android:allowBackup="true" android:dataExtractionRules="@xml/data_extraction_rules" android:fullBackupContent="@xml/backup_rules" android:theme="@style/AppTheme" android:supportsRtl="true" android:enableOnBackInvokedCallback="false">
+  <application android:name=".MainApplication" android:label="@string/app_name" android:icon="@mipmap/icon_scythe_violet" android:allowBackup="true" android:dataExtractionRules="@xml/data_extraction_rules" android:fullBackupContent="@xml/backup_rules" android:theme="@style/AppTheme" android:supportsRtl="true" android:enableOnBackInvokedCallback="false">
     <meta-data android:name="expo.modules.updates.ENABLED" android:value="false"/>
     <meta-data android:name="expo.modules.updates.ENABLE_BSDIFF_PATCH_SUPPORT" android:value="true"/>
     <meta-data android:name="expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH" android:value="ALWAYS"/>
@@ -24,65 +24,227 @@
     </activity>
     <!-- One alias per app icon, exactly one of them enabled (AppIcon.kt). Updates keep that state, so a
          name that was ever released must stay. The standard icon has the name of the former activity:
-         home screens and Android's own records from older versions still point to it. -->
-    <activity-alias android:name=".MainActivity" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_scythe" android:enabled="true" android:exported="true">
-      <meta-data android:name="appIcon" android:value="scythe"/>
+         home screens and Android's own records from older versions still point to it. Names such as
+         .SoulIcon are of icons before v1.33 and now carry the variation that replaced them. -->
+    <activity-alias android:name=".MainActivity" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_scythe_violet" android:enabled="true" android:exported="true">
+      <meta-data android:name="appIcon" android:value="scythe_violet"/>
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
     </activity-alias>
-    <activity-alias android:name=".HoodIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_hood" android:enabled="false" android:exported="true">
-      <meta-data android:name="appIcon" android:value="hood"/>
+    <activity-alias android:name=".ScytheBloodIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_scythe_blood" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="scythe_blood"/>
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
     </activity-alias>
-    <activity-alias android:name=".SkullIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_skull" android:enabled="false" android:exported="true">
-      <meta-data android:name="appIcon" android:value="skull"/>
+    <activity-alias android:name=".MoonIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_scythe_moon" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="scythe_moon"/>
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
     </activity-alias>
-    <activity-alias android:name=".SoulIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_soul" android:enabled="false" android:exported="true">
-      <meta-data android:name="appIcon" android:value="soul"/>
+    <activity-alias android:name=".ScytheNeonIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_scythe_neon" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="scythe_neon"/>
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
     </activity-alias>
-    <activity-alias android:name=".HourglassIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_hourglass" android:enabled="false" android:exported="true">
-      <meta-data android:name="appIcon" android:value="hourglass"/>
+    <activity-alias android:name=".HoodIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_hood_eyes" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="hood_eyes"/>
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
     </activity-alias>
-    <activity-alias android:name=".RavenIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_raven" android:enabled="false" android:exported="true">
-      <meta-data android:name="appIcon" android:value="raven"/>
+    <activity-alias android:name=".ClassicIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_hood_download" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="hood_download"/>
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
     </activity-alias>
-    <activity-alias android:name=".MoonIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_moon" android:enabled="false" android:exported="true">
-      <meta-data android:name="appIcon" android:value="moon"/>
+    <activity-alias android:name=".HoodPlayIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_hood_play" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="hood_play"/>
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
     </activity-alias>
-    <activity-alias android:name=".HarvestIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_harvest" android:enabled="false" android:exported="true">
-      <meta-data android:name="appIcon" android:value="harvest"/>
+    <activity-alias android:name=".HourglassIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_hood_sound" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="hood_sound"/>
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
     </activity-alias>
-    <activity-alias android:name=".ClassicIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_classic" android:enabled="false" android:exported="true">
-      <meta-data android:name="appIcon" android:value="classic"/>
+    <activity-alias android:name=".SkullIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_skull_toxic" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="skull_toxic"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".SkullHeadphonesIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_skull_headphones" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="skull_headphones"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".SkullHeartsIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_skull_hearts" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="skull_hearts"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".SkullRageIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_skull_rage" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="skull_rage"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".SoulIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_ghost_happy" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="ghost_happy"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".GhostSleepyIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_ghost_sleepy" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="ghost_sleepy"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".GhostCheekyIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_ghost_cheeky" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="ghost_cheeky"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".GhostHeadphonesIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_ghost_headphones" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="ghost_headphones"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".ReaperCuteIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_reaper_cute" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="reaper_cute"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".ReaperGrimIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_reaper_grim" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="reaper_grim"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".ReaperHeartsIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_reaper_hearts" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="reaper_hearts"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".HarvestIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_reaper_wink" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="reaper_wink"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".CatBlackIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_cat_black" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="cat_black"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".CatSkullIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_cat_skull" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="cat_skull"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".CatHappyIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_cat_happy" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="cat_happy"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".CatGrumpyIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_cat_grumpy" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="cat_grumpy"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".RavenIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_raven_dusk" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="raven_dusk"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".RavenMoonIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_raven_moon" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="raven_moon"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".RavenWhiteIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_raven_white" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="raven_white"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".RavenHeadphonesIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_raven_headphones" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="raven_headphones"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".LetterVioletIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_letter_violet" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="letter_violet"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".LetterBloodIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_letter_blood" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="letter_blood"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".LetterLimeIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_letter_lime" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="letter_lime"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".LetterLineIcon" android:targetActivity=".ReaperActivity" android:icon="@mipmap/icon_letter_line" android:enabled="false" android:exported="true">
+      <meta-data android:name="appIcon" android:value="letter_line"/>
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>

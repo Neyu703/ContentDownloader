@@ -29,7 +29,7 @@ object AppIcon {
         val aliases = aliases(context)
         val chosen = requireNotNull(aliases.find { it.id == id }) { "Unknown app icon: $id" }
         // The new one first: without any the app would be gone from the launcher.
-        val ordered = listOf(chosen) + (aliases - chosen)
+        val ordered = listOf(chosen) + (aliases - chosen).filter { isEnabled(context, it) }
         val states = ordered.map { alias ->
             val state = if (alias == chosen) COMPONENT_ENABLED_STATE_ENABLED else COMPONENT_ENABLED_STATE_DISABLED
             ComponentName(alias.packageName, alias.name) to state

@@ -4,7 +4,7 @@ import Constants from "expo-constants";
 import { useTranslation } from "react-i18next";
 import { ListGroup, ListRow, Notice, Segmented, Sheet, SwitchRow } from "@neyu703/react-lib/native";
 import { loadAppIcon, saveAppIcon } from "../appIcons/appIcon";
-import { STANDARD_APP_ICON_ID, type AppIconId } from "../appIcons/registry";
+import { findMotif, STANDARD_APP_ICON_ID, type AppIconId } from "../appIcons/registry";
 import { useBackground } from "../backgrounds/BackgroundContext";
 import { backgroundRegistry } from "../backgrounds/registry";
 import { BackupImportSheet } from "../components/BackupImportSheet";
@@ -220,7 +220,7 @@ export function SettingsScreen() {
           iconColor={TILE.teal}
           value={translate(chosenBackground?.labelKey ?? "background.none")}
         />
-        <ListRow {...pageRow("appIcon")} icon="apps" iconColor={TILE.pink} value={translate(`appIcon.name.${appIconId}`)} />
+        <ListRow {...pageRow("appIcon")} icon="apps" iconColor={TILE.pink} value={translate(`appIcon.motif.${findMotif(appIconId).id}`)} />
         <ListRow {...pageRow("display")} icon="text" iconColor={TILE.orange} />
       </ListGroup>
 

@@ -101,12 +101,14 @@ always debug-signed, for on-device testing.
 ## App icons
 
 `app/assets/icon-source/icons.mjs` holds every icon as paths; `node app/assets/icon-source/generate.mjs`
-writes the Android vectors and PNGs from it, never edit those by hand. Each icon is an
+writes the Android vectors and PNGs from it, never edit those by hand. There are motifs with four
+variations each (`app/appIcons/registry.ts`); ids are `<motif>_<variation>`. Each icon is an
 `activity-alias` in the app manifest, switched by `AppIcon.kt`. Phones keep the enabled alias across
 updates, so never rename or remove a released alias: whoever uses it would lose the app from the
 launcher. The standard icon's alias is called `.MainActivity` because home screens of older versions
 point to that name; the real activity is `ReaperActivity`. Intents of the app itself name the
-activity, not an alias.
+activity, not an alias. Aliases without a variation in their name (`.SoulIcon`) are older than that
+and now show the variation that replaced the former icon.
 
 ## CI / Release builds
 

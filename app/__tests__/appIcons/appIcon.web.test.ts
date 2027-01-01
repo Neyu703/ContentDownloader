@@ -6,10 +6,10 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 );
 jest.mock("../../appIcons/registry", () => {
   const icons = [
-    { id: "scythe", picture: { uri: "/scythe.png" } },
-    { id: "raven", picture: { uri: "/raven.png" } },
+    { id: "scythe_violet", picture: { uri: "/scythe.png" } },
+    { id: "raven_dusk", picture: { uri: "/raven.png" } },
   ];
-  return { STANDARD_APP_ICON_ID: "scythe", findAppIcon: (id: string) => icons.find((icon) => icon.id === id) ?? icons[0] };
+  return { STANDARD_APP_ICON_ID: "scythe_violet", findAppIcon: (id: string) => icons.find((icon) => icon.id === id) ?? icons[0] };
 });
 
 /** The page's head, as far as the tab icon needs it. */
@@ -28,13 +28,13 @@ beforeEach(async () => {
 describe("app icon in the browser", () => {
   it("is saved and put on the tab", async () => {
     tabIcon = { rel: "icon", href: "/favicon.ico" };
-    await saveAppIcon("raven");
+    await saveAppIcon("raven_dusk");
     expect(tabIcon.href).toBe("/raven.png");
-    await expect(loadAppIcon()).resolves.toBe("raven");
+    await expect(loadAppIcon()).resolves.toBe("raven_dusk");
   });
 
   it("comes back after a reload, also on a page without an icon", async () => {
-    await AsyncStorage.setItem("contentdownloader.appIcon", "raven");
+    await AsyncStorage.setItem("contentdownloader.appIcon", "raven_dusk");
     await showSavedAppIcon();
     expect(tabIcon).toEqual({ rel: "icon", href: "/raven.png" });
   });

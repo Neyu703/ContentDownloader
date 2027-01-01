@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
-import { ICONS, toAdaptiveIcon, toColors, toSvg, toVector } from "./icons.mjs";
+import { ICONS, monoOwner, toAdaptiveIcon, toColors, toSvg, toVector } from "./icons.mjs";
 
 const EDGE =
   process.env.EDGE_PATH ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
@@ -100,12 +100,14 @@ const writeVectors = () => {
     mkdirSync(join(root, folder), { recursive: true });
     writeFileSync(join(root, folder, `${name}.xml`), text);
   };
-  for (const { id, background, scale, art, mono } of ICONS) {
-    write("drawable", `icon_${id}_foreground`, toVector(art, { scale }));
-    write("drawable", `icon_${id}_monochrome`, toVector(mono, { scale }));
-    write("mipmap-anydpi-v26", `icon_${id}`, toAdaptiveIcon(id));
+  for (const icon of ICONS) {
+    const { id, background, scale, shift, art, mono } = icon;
+    const monoId = monoOwner(icon);
+    write("drawable", `icon_${id}_foreground`, toVector(art, { scale, shift }));
+    if (monoId === id) write("drawable", `icon_${id}_monochrome`, toVector(mono, { scale, shift }));
+    write("mipmap-anydpi-v26", `icon_${id}`, toAdaptiveIcon(id, monoId));
     // Android 7 knows no adaptive icons and shows this one as it is.
-    write("mipmap-anydpi", `icon_${id}`, toVector(art, { background, scale, size: 48, crop: true }));
+    write("mipmap-anydpi", `icon_${id}`, toVector(art, { background, scale, shift, size: 48, crop: true }));
   }
   write("values", "icon_colors", toColors(ICONS));
   write("drawable", "splashscreen_logo", toVector(standard.art, { background: standard.background, scale: standard.scale, size: 200, crop: true }));
@@ -130,7 +132,7 @@ const targets = (pages) => {
     // Shown in the settings, in the browser also as the icon of the tab.
     ...ICONS.map((icon) => ({
       file: join(assets, "app-icons", `${icon.id}.png`),
-      markup: toSvg(icon.art, { background: icon.background, scale: icon.scale, view: VISIBLE }),
+      markup: toSvg(icon.art, { background: icon.background, scale: icon.scale, shift: icon.shift, view: VISIBLE }),
       size: 192,
       mask: "square",
     })),

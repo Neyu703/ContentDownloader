@@ -46,7 +46,7 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Web: save a playlist as one ZIP, send a page to Reaper with a bookmark, and install the web app like a program
 - Logins for YouTube, Instagram, TikTok, X and others side by side (paste, upload, or drag-and-drop a `cookies.txt`) for age-restricted or login-only posts
 - Settings: language (de/en), 18 colour themes in light and dark, sizes, and (Android) the Downloads save folder
-- Nine app icons to choose from; on Android the launcher shows the chosen one, in the browser the tab
+- Eight app icon motifs with four variations each, previewed on a light and a dark home screen; on Android the launcher shows the chosen one, in the browser the tab
 - Backgrounds: animated ones on the web, still gradients in the theme's colours and a picture of your own on every platform
 - History: search, filters, favourites that stay on top, and any entry again in another format
 - Backup of history and settings as JSON, without cookies and the server key

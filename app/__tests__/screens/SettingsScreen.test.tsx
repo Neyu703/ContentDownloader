@@ -102,7 +102,7 @@ function renderSettings() {
 beforeEach(async () => {
   await AsyncStorage.clear();
   mockDownloader = makeDownloader();
-  jest.mocked(loadAppIcon).mockResolvedValue("scythe");
+  jest.mocked(loadAppIcon).mockResolvedValue("scythe_violet");
   jest.mocked(saveAppIcon).mockReset().mockResolvedValue(undefined);
   mockDimensions.mockReturnValue({ width: 390, height: 844, scale: 1, fontScale: 1 });
 });
@@ -217,26 +217,53 @@ describe("SettingsScreen help", () => {
 describe("SettingsScreen app icon", () => {
   const isChosen = (name: string) => screen.queryByRole("radio", { name, checked: true }) !== null;
 
-  it("shows the active icon and switches to another one", async () => {
-    jest.mocked(loadAppIcon).mockResolvedValue("raven");
+  const choose = (name: string) => fireEvent.press(screen.getByRole("radio", { name }));
+
+  it("shows the active icon, previews another one and switches only on the button", async () => {
+    jest.mocked(loadAppIcon).mockResolvedValue("raven_moon");
     await renderSettings();
     await waitFor(() => expect(screen.getByText("Rabe")).toBeTruthy());
     await fireEvent.press(screen.getByText("App-Icon"));
     expect(isChosen("Rabe")).toBe(true);
-    await fireEvent.press(screen.getByRole("radio", { name: "Kapuze" }));
-    await waitFor(() => expect(isChosen("Kapuze")).toBe(true));
-    expect(saveAppIcon).toHaveBeenCalledWith("hood");
+    expect(isChosen("Vollmond")).toBe(true);
+    expect(screen.getByRole("button", { name: "Wird verwendet" })).toBeDisabled();
+
+    await choose("Kapuze");
+    await choose("Play");
+    expect(isChosen("Kapuze")).toBe(true);
+    expect(screen.getByLabelText(/hellem und dunklem Startbildschirm: Kapuze, Play/)).toBeTruthy();
+    expect(saveAppIcon).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByText("Dieses Icon verwenden"));
+    await waitFor(() => expect(screen.getByText("Wird verwendet")).toBeTruthy());
+    expect(saveAppIcon).toHaveBeenCalledWith("hood_play");
+  });
+
+  it("returns to the variation in use with its motif, and keeps the variation if the motif is tapped again", async () => {
+    jest.mocked(loadAppIcon).mockResolvedValue("raven_moon");
+    await renderSettings();
+    await waitFor(() => expect(screen.getByText("Rabe")).toBeTruthy());
+    await fireEvent.press(screen.getByText("App-Icon"));
+    await choose("Katze");
+    expect(isChosen("Schwarz")).toBe(true);
+    await choose("Rabe");
+    expect(isChosen("Vollmond")).toBe(true);
+    await choose("Weiß");
+    await choose("Rabe");
+    expect(isChosen("Weiß")).toBe(true);
   });
 
   it("keeps the active icon and says so if switching fails, until another try", async () => {
     jest.mocked(saveAppIcon).mockRejectedValueOnce(new Error("no"));
     await renderSettings();
     await fireEvent.press(screen.getByText("App-Icon"));
-    await fireEvent.press(screen.getByRole("radio", { name: "Kapuze" }));
+    await choose("Kapuze");
+    await fireEvent.press(screen.getByText("Dieses Icon verwenden"));
     await waitFor(() => expect(screen.getByText(/ließ sich nicht wechseln/)).toBeTruthy());
-    expect(isChosen("Sense")).toBe(true);
-    await fireEvent.press(screen.getByRole("radio", { name: "Sense" }));
+    expect(screen.getByText("Dieses Icon verwenden")).toBeTruthy();
+    await choose("Sense");
     expect(screen.queryByText(/ließ sich nicht wechseln/)).toBeNull();
+    expect(screen.getByText("Wird verwendet")).toBeTruthy();
     expect(saveAppIcon).toHaveBeenCalledTimes(1);
   });
 
