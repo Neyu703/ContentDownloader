@@ -18,6 +18,7 @@ import expo.modules.ytdlp.platforms.detectPlatform
 import expo.modules.ytdlp.platforms.searchOn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.SupervisorJob
@@ -372,14 +373,14 @@ object DownloadQueue {
                 .take((ParallelPreference.get(context) - runningIds.size).coerceAtLeast(0))
                 .forEach { job ->
                     runningIds.add(job.id)
-                    coroutines[job.id] = scope.launch {
-                        try {
-                            runJob(context, job)
-                        } finally {
-                            synchronized(lock) { runningIds.remove(job.id) }
-                            startNext(context)
-                        }
+                    val run = scope.launch(start = CoroutineStart.LAZY) { runJob(context, job) }
+                    // Not a finally inside: one that is cancelled before its first step never gets there, and kept its slot.
+                    run.invokeOnCompletion {
+                        synchronized(lock) { runningIds.remove(job.id) }
+                        startNext(context)
                     }
+                    coroutines[job.id] = run
+                    run.start()
                 }
         }
     }
