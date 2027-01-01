@@ -9,7 +9,7 @@ import { DownloadPausedError } from "../downloadQueue.js";
 import { DownloadLogger } from "../downloadLog.js";
 import { cachedInfo, hasCachedInfo } from "../infoCache.js";
 import { DOWNLOADS_DIR, getYtDlpVersion, isFfmpegAvailable } from "../environment.js";
-import { evenOutLoudness, readResolution, splitByChapters, type Chapter, type Track } from "../mediaFile.js";
+import { convertToGif, evenOutLoudness, readResolution, splitByChapters, type Chapter, type Track } from "../mediaFile.js";
 import { runYtDlp, runYtDlpQuery, YtDlpTimeoutError } from "../ytdlpProcess.js";
 import { parseClipProgress, parseProgressLine, type ProgressUpdate } from "../progress.js";
 import { describeFailure, isPermanentFailure } from "./failures.js";
@@ -250,7 +250,8 @@ export abstract class BasePlatform implements Platform {
       );
 
       const outputTemplate = path.join(DOWNLOADS_DIR, `${id}.%(ext)s`);
-      const ext: ConvertResult["ext"] = format === "audio" ? audioExt(quality) : "mp4";
+      const loadedExt = format === "audio" ? audioExt(quality) : "mp4";
+      const ext: ConvertResult["ext"] = options.asGif ? "gif" : loadedExt;
       const chaptersPath = path.join(DOWNLOADS_DIR, `${id}.chapters.json`);
       const downloadArgs = [
         ...this.buildFormatArgs(format, quality, options),
@@ -267,8 +268,14 @@ export abstract class BasePlatform implements Platform {
         this.url,
       ];
 
+      const loadedPath = path.join(DOWNLOADS_DIR, `${id}.${loadedExt}`);
       const filePath = path.join(DOWNLOADS_DIR, `${id}.${ext}`);
-      await this.downloadWithRetry(downloadArgs, filePath, format, options, info.title, onProgress, logger, signal);
+      await this.downloadWithRetry(downloadArgs, loadedPath, format, options, info.title, onProgress, logger, signal);
+      if (options.asGif) {
+        onProgress({ stage: "converting", messageKey: "job.makingGif", progress: null });
+        await convertToGif(loadedPath, filePath);
+        signal?.throwIfAborted();
+      }
       if (options.evenLoudness && format === "audio") await this.evenOut(filePath, quality, onProgress, logger, signal);
 
       const sizeMB = BasePlatform.fileSizeMB(filePath);

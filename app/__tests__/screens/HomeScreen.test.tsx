@@ -4,6 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Clipboard from "expo-clipboard";
 import { useShareIntent } from "expo-share-intent";
 import * as Sharing from "expo-sharing";
+import { savePresets } from "../../downloader/presets";
 import { DEFAULT_DOWNLOAD_OPTIONS, saveDownloadOptions } from "../../downloader/downloadOptions";
 import { HomeScreen } from "../../screens/HomeScreen";
 import { initI18n } from "../../i18n";
@@ -327,6 +328,29 @@ describe("preview debounce", () => {
     expect(toggle()).not.toBeChecked();
   });
 
+  it("chooses format, quality and folder with one tap", async () => {
+    await act(() => savePresets({ list: [{ id: "p", name: "Auto", format: "video", quality: "720", folder: "Auto" }], activeId: null }));
+    await render(<HomeScreen />);
+    const preset = () => screen.getByRole("button", { name: "Auto" });
+    const startAnother = async () => {
+      await fireEvent.changeText(screen.getByLabelText("Link zum Herunterladen"), "https://youtu.be/abc");
+      await fireEvent.press(screen.getByText("Herunterladen"));
+    };
+    await fireEvent.press(preset());
+    expect(preset()).toBeSelected();
+    await startAnother();
+    expect(mockDownloader.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ format: "video", quality: "720", subfolder: "Auto" }));
+
+    // Lets go of the folder, the rest stays.
+    await fireEvent.press(preset());
+    await startAnother();
+    expect(mockDownloader.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ quality: "720", subfolder: undefined }));
+
+    await fireEvent.press(preset());
+    await fireEvent.press(screen.getByText("Nur Audio"));
+    expect(preset()).not.toBeSelected();
+  });
+
   describe("parts and subtitles", () => {
     const INFO = { title: "Talk", duration: 100, thumbnail: null, uploader: null, chapterCount: 3, subtitles: ["de"], automaticCaptions: ["en-orig", "de", "fr"], language: "en" };
     const enter = async (link = "https://youtu.be/abc") => {
@@ -362,6 +386,18 @@ describe("preview debounce", () => {
       await fireEvent.press(clipSwitch());
       await start();
       expect(mockDownloader.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ clip: null, title: "Talk", durationSeconds: 100 }));
+    });
+
+    it("makes a GIF of a short part", async () => {
+      await show();
+      expect(screen.queryByText("Als GIF, ohne Ton")).toBeNull();
+      await fireEvent.press(screen.getByText("Video (MP4)"));
+      await fireEvent.press(clipSwitch());
+      await fireEvent.press(screen.getByRole("switch", { name: "Als GIF, ohne Ton" }));
+      expect(screen.getByText(/höchstens 30 Sekunden/)).toBeTruthy();
+      await fireEvent.changeText(screen.getByLabelText("Bis"), "0:10");
+      await start();
+      expect(mockDownloader.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ asGif: true, quality: "480", clip: { start: 0, end: 10 } }));
     });
 
     it("puts the chosen subtitles into the video, or saves them on their own", async () => {
@@ -1459,6 +1495,13 @@ describe("retry", () => {
 
     await act(async () => accept("job-2"));
     expect(mockDownloader.removeJob).toHaveBeenCalledWith("a");
+  });
+
+  it("goes into the folder of before, whatever preset is in use by now", async () => {
+    await render(<HomeScreen />);
+    await mockDownloader.push([makeJob({ id: "a", phase: "error", subfolder: "Auto" })]);
+    await fireEvent.press(screen.getByText("Erneut versuchen"));
+    expect(mockDownloader.enqueue).toHaveBeenCalledWith(expect.objectContaining({ subfolder: "Auto" }));
   });
 
   it("keeps the card and shows why when the server is unreachable, and can be tried again", async () => {

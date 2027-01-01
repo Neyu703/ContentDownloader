@@ -72,7 +72,7 @@ class YtdlpModule : Module() {
                 request["playsEverywhere"] as Boolean, texts("skipSegments"), texts("nameParts"), text("position"), text("subfolder"),
                 text("audioLanguage"), request["isPrivate"] as Boolean, request["splitChapters"] as Boolean,
                 (request["clip"] as Map<*, *>?)?.let { ClipRange((it["start"] as Number).toDouble(), (it["end"] as Number).toDouble()) },
-                text("subtitleLanguage"), request["evenLoudness"] as Boolean
+                text("subtitleLanguage"), request["evenLoudness"] as Boolean, request["asGif"] as Boolean
             )
             DownloadQueue.enqueue(
                 context, text("url")!!, text("format")!!, text("quality")!!, text("groupId"), text("groupTitle"), metadata, options

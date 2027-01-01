@@ -48,6 +48,7 @@ function toJobState(job: NativeJob): JobState {
     splitChapters: job.options.splitChapters,
     clip: job.options.clip,
     subtitleLanguage: job.options.subtitleLanguage,
+    asGif: job.options.asGif,
   };
 }
 
@@ -161,18 +162,20 @@ export const downloader: Downloader = {
       uploader: request.uploader ?? null,
       duration: request.durationSeconds ?? null,
       uploadDate: request.uploadDate ?? null,
-      playsEverywhere: options.playsEverywhere,
+      // A GIF plays everywhere as it is.
+      playsEverywhere: options.playsEverywhere && !request.asGif,
       // Their times belong to the whole video.
       skipSegments: request.clip ? [] : segmentsToSkip(options),
       nameParts: options.nameParts,
       position: (options.isNumberingPlaylists && request.playlistPosition) || null,
-      subfolder: (options.hasPlaylistFolders && (request.groupTitle || (request.splitChapters && request.title))) || null,
+      subfolder: (options.hasPlaylistFolders && (request.groupTitle || (request.splitChapters && request.title))) || request.subfolder || null,
       audioLanguage: request.audioLanguage ?? null,
       isPrivate: request.isPrivate || options.isPrivate,
       splitChapters: request.splitChapters ?? false,
       clip: request.clip ?? null,
       subtitleLanguage: request.subtitleLanguage ?? null,
       evenLoudness: options.isLoudnessEven,
+      asGif: request.asGif ?? false,
     });
   },
 

@@ -50,6 +50,7 @@ const MEDIA_TYPES: Record<string, string> = {
   ".opus": "audio/ogg",
   ".flac": "audio/flac",
   ".mp4": "video/mp4",
+  ".gif": "image/gif",
 };
 
 const MIME_TYPES: Record<string, string> = {
@@ -330,6 +331,9 @@ function parseLanguageTag(value: unknown): string | undefined {
   return typeof value === "string" && LANGUAGE_TAG_PATTERN.test(value) ? value : undefined;
 }
 
+/** Longer ones would take up hundreds of MB; mirrored by MAX_GIF_SECONDS in lib/clip.ts. */
+const MAX_GIF_SECONDS = 30;
+
 function parseClip(value: unknown): ClipRange | undefined {
   const { start, end } = (value ?? {}) as Partial<Record<keyof ClipRange, unknown>>;
   return typeof start === "number" && typeof end === "number" && start >= 0 && end > start ? { start, end } : undefined;
@@ -351,6 +355,7 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
     }
 
     const wantedSegments = Array.isArray(body?.skipSegments) ? body.skipSegments : [];
+    const clip = parseClip(body?.clip);
     const options = {
       playsEverywhere: body?.playsEverywhere === true,
       // They end up in yt-dlp's command, so only known ones may pass.
@@ -358,9 +363,10 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
       // Part of a command too.
       audioLanguage: parseLanguageTag(body?.audioLanguage),
       splitChapters: body?.splitChapters === true,
-      clip: parseClip(body?.clip),
+      clip,
       subtitleLanguage: parseLanguageTag(body?.subtitleLanguage),
       evenLoudness: body?.evenLoudness === true,
+      asGif: body?.asGif === true && format === "video" && clip !== undefined && clip.end - clip.start <= MAX_GIF_SECONDS,
       trackNumber: Number.isSafeInteger(body?.trackNumber) ? Number(body?.trackNumber) : undefined,
     };
 

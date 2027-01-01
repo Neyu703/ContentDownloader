@@ -43,6 +43,8 @@ export interface DownloadOptions {
   subtitleLanguage?: string;
   /** Brings an audio file to the same loudness as all others. */
   evenLoudness?: boolean;
+  /** Turns the finished video into a GIF. */
+  asGif?: boolean;
 }
 
 export const STANDARD_OPTIONS: DownloadOptions = { playsEverywhere: false, skipSegments: [] };
@@ -70,7 +72,7 @@ export interface VideoInfo {
 export interface ConvertResult {
   id: string;
   title: string;
-  ext: "mp3" | "m4a" | "opus" | "flac" | "mp4";
+  ext: "mp3" | "m4a" | "opus" | "flac" | "mp4" | "gif";
   uploader: string | null;
   uploadDate: string | null;
   /** The shorter side of the finished video. */

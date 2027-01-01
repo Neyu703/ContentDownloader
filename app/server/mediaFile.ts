@@ -169,6 +169,19 @@ export async function evenOutLoudness(filePath: string, quality: string): Promis
   return gain;
 }
 
+/** Fits into a square of this many pixels, or keeps its size if it is smaller. */
+const GIF_SIZE = 480;
+/** Enough pictures for smooth movement, in colours picked from the video itself. */
+const GIF_FILTER =
+  `fps=12,scale='min(${GIF_SIZE},iw)':'min(${GIF_SIZE},ih)':force_original_aspect_ratio=decrease:flags=lanczos,` +
+  "split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle";
+
+/** Turns a video into a GIF beside it, which takes its place. Mirrored in MediaFiles.kt. */
+export async function convertToGif(videoPath: string, gifPath: string): Promise<void> {
+  await spawnForOutput("ffmpeg", ["-v", "error", "-nostdin", "-y", "-i", videoPath, "-an", "-vf", GIF_FILTER, "-loop", "0", gifPath]);
+  fs.rmSync(videoPath, { force: true });
+}
+
 /** Makes one file per chapter beside `filePath`, each named after an id of its own. `title` becomes their album. */
 export async function splitByChapters(filePath: string, chapters: Chapter[], title: string, signal?: AbortSignal): Promise<Track[]> {
   const ext = path.extname(filePath);

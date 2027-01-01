@@ -19,6 +19,11 @@ private const val PEAK_LIMIT = -1.0
 /** Nobody hears less, in dB. */
 private const val MIN_GAIN = 0.5
 
+/** Enough pictures for smooth movement, no larger than 480 pixels; mirrors GIF_FILTER in server/mediaFile.ts. */
+private const val GIF_FILTER =
+    "fps=12,scale='min(480,iw)':'min(480,ih)':force_original_aspect_ratio=decrease:flags=lanczos," +
+        "split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle"
+
 /** How each kind of file is encoded again; an MP3 keeps the bitrate it was made with. */
 private val SOUND_ENCODERS = mapOf(
     "m4a" to listOf("-c:a", "aac", "-b:a", "192k"),
@@ -86,6 +91,11 @@ object MediaFiles {
         val encoder = SOUND_ENCODERS[file.extension] ?: listOf("-c:a", "libmp3lame", "-b:a", "${quality}k")
         rewrite(file) { copyWithTags(context, file, it, emptyMap(), soundArguments = encoder + listOf("-af", "volume=${gain}dB")) }
         return gain
+    }
+
+    /** Turns a video into a GIF, in colours picked from the video itself. */
+    fun convertToGif(context: Context, video: File, gif: File) {
+        runFfmpeg(context, listOf("-i", video.path, "-an", "-vf", GIF_FILTER, "-loop", "0", gif.path))
     }
 
     /** Replaces a file by a changed copy of it, or leaves it alone if that fails. */

@@ -5,9 +5,10 @@ import { useTranslation } from "react-i18next";
 import { downloader } from "../downloader";
 import { useDownloadOptions } from "../downloader/downloadOptions";
 import { DEFAULT_FORMAT_PREFERENCE, loadFormatPreference, saveFormatPreference, type FormatPreference } from "../downloader/formatPreference";
+import { savePresets, usePresets, type Preset } from "../downloader/presets";
 import type { JobState, MediaFormat, SearchSite, StorageStatus, VideoInfo } from "../downloader/types";
 import { inAudioLanguage, listAudioLanguages } from "../lib/audioLanguages";
-import { clipTitle } from "../lib/clip";
+import { clipTitle, GIF_SOURCE_QUALITY } from "../lib/clip";
 import { addLink, checkLink, findLinks, isPlaylistOnly, parseLinkField, removeLink, videoOfPlaylistLink } from "../lib/links";
 import { nearestQuality, offeredVideoQualities, planMedia } from "../lib/mediaPlan";
 import { isTrack, wholeOf } from "../lib/tracks";
@@ -50,6 +51,8 @@ export function useDownloadForm({
   const { preview, isPreviewLoading, hasPreviewError, isOffline, getPendingInfo } = usePreview(singleLink && isSupported(singleLink) ? singleLink : null);
   const search = useMediaSearch();
   const { playsEverywhere } = useDownloadOptions();
+  const presets = usePresets();
+  const activePreset = presets.list.find(({ id }) => id === presets.activeId);
   // Belongs to one link, the next one starts with its original again.
   const [chosenLanguage, setChosenLanguage] = useState<{ url: string; language: string } | null>(null);
   const audioLanguages = useMemo(() => listAudioLanguages(preview?.info.formats), [preview]);
@@ -59,13 +62,14 @@ export function useDownloadForm({
   /** The quality chosen for a format, or what it comes to for the previewed video. */
   const qualityOf = (id: MediaFormat) => (id === "video" ? nearestQuality(qualities.video, offeredVideo.qualities) : qualities.audio);
   const quality = qualityOf(format);
-  const { clip } = extras;
+  const { clip, isGif } = extras;
   const plan = useMemo(() => {
-    if (!preview) return null;
+    // How large a GIF gets depends on how much moves in it.
+    if (!preview || isGif) return null;
     const whole = planMedia({ ...preview.info, formats: inAudioLanguage(preview.info.formats, audioLanguage) }, format, quality, playsEverywhere);
     const share = clip ? (clip.end - clip.start) / preview.info.duration : 1;
     return { ...whole, sizeMB: whole.sizeMB && whole.sizeMB * share };
-  }, [preview, audioLanguage, format, quality, playsEverywhere, clip]);
+  }, [preview, audioLanguage, format, quality, playsEverywhere, clip, isGif]);
   const [storage, setStorage] = useState<StorageStatus | null>(null);
   const neededMB = plan?.sizeMB ? plan.sizeMB * SPACE_FACTOR : 0;
 
@@ -91,17 +95,22 @@ export function useDownloadForm({
 
   const isBusy = isSubmitting || playlist.isPlaylistLoading;
   // Greyed out until there's something valid to download, instead of a live button that silently no-ops.
-  const isDownloadDisabled = isBusy || isUrlInvalid || extras.isClipInvalid || urlLines.length === 0;
+  const isDownloadDisabled = isBusy || isUrlInvalid || extras.isClipInvalid || extras.isGifTooLong || urlLines.length === 0;
 
   // Starts the form with whatever format/quality the user picked last time, instead of always
   // resetting to the hardcoded "Audio/320" default on every launch.
   useStoredSetting(loadFormatPreference, setFormatPreference);
 
-  function changeFormatPreference(next: FormatPreference) {
+  /** `presetId` is the preset the choice comes from, if it does. */
+  function changeFormatPreference(next: FormatPreference, presetId: string | null = null) {
+    if (presets.activeId !== presetId) void savePresets({ ...presets, activeId: presetId });
     setFormatPreference(next);
     saveFormatPreference(next);
   }
 
+  /** null lets go of the one in use, and with it of its folder. */
+  const pickPreset = (preset: Preset | null) =>
+    changeFormatPreference(preset ? { format: preset.format, qualities: { ...qualities, [preset.format]: preset.quality } } : formatPreference, preset?.id);
   const changeFormat = (next: MediaFormat) => changeFormatPreference({ format: next, qualities });
   const changeQuality = (next: string) => changeFormatPreference({ format, qualities: { ...qualities, [format]: next } });
 
@@ -136,6 +145,9 @@ export function useDownloadForm({
         splitChapters: info?.splitChapters,
         clip: info?.clip,
         subtitleLanguage: info?.subtitleLanguage,
+        asGif: info?.asGif,
+        // A repeated download goes where it went before.
+        subfolder: info?.subfolder !== undefined ? info.subfolder : activePreset?.folder,
       });
       onStarted();
       return jobId;
@@ -175,6 +187,7 @@ export function useDownloadForm({
     splitChapters: extras.isSplitting,
     subtitleLanguage: extras.subtitleLanguage,
     clip,
+    asGif: isGif,
     title: clipTitle(info.title, clip),
     duration: clip ? clip.end - clip.start : info.duration,
   });
@@ -188,7 +201,7 @@ export function useDownloadForm({
     // The original is what comes unasked.
     const wantedLanguage = audioLanguage === audioLanguages[0] ? null : audioLanguage;
     const immediateInfo = preview?.url === targetUrl ? { ...preview.info, audioLanguage: wantedLanguage, ...chosenExtras(preview.info) } : null;
-    const jobId = await submit(targetUrl, targetFormat, immediateInfo ? qualityOf(targetFormat) : qualities[targetFormat], immediateInfo);
+    const jobId = await submit(targetUrl, targetFormat, immediateInfo?.asGif ? GIF_SOURCE_QUALITY : immediateInfo ? qualityOf(targetFormat) : qualities[targetFormat], immediateInfo);
     if (!jobId) {
       // Give the link back, unless the user has typed something new in the meantime.
       setUrl((current) => current || targetUrl);
@@ -316,6 +329,8 @@ export function useDownloadForm({
     offeredVideo,
     changeFormat,
     changeQuality,
+    presets,
+    pickPreset,
     playlist,
     isSubmitting,
     isBusy,

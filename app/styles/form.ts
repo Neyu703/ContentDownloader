@@ -85,6 +85,34 @@ export function makeFormStyles(colors: ThemeColors, scale = 1) {
       marginTop: 4,
       marginHorizontal: -16,
     },
+    presetRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+    },
+    preset: {
+      minHeight: 40 * scale,
+      maxWidth: "100%",
+      justifyContent: "center",
+      paddingHorizontal: 14,
+      borderRadius: 20 * scale,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceVariant,
+    },
+    presetActive: {
+      borderColor: colors.accent,
+      backgroundColor: colors.accentSelected,
+    },
+    presetText: {
+      color: colors.textPrimary,
+      fontSize: 14 * scale,
+      fontWeight: "600",
+      ...noSelect,
+    },
+    presetTextActive: {
+      color: colors.accentText,
+    },
     clipTimes: {
       flexDirection: "row",
       gap: 12,

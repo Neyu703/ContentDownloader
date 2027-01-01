@@ -53,7 +53,8 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Error report when something goes wrong: share or save the log on Android, download it from the failed job in the browser
 - See which yt-dlp is in use and update it from the settings
 - Pick the audio track of videos with several languages
-- Only a part of a video, from one time to another
+- Presets that choose format, quality and folder with one tap
+- Only a part of a video, from one time to another, if you like as a GIF
 - Subtitles inside the video or on their own as an SRT file, generated ones included
 - All audio files equally loud, if you like
 - Split a mix or album with chapters into numbered tracks; without splitting, the chapters stay in the file as marks

@@ -438,7 +438,10 @@ class DownloadQueueTest {
         }
         every { engine.execute(any(), any(), any(), null) } returns response("""{"title":"Song","duration":99}""")
         val original = MediaFiles.runFfmpeg
-        MediaFiles.runFfmpeg = { _, _ -> ffmpeg() }
+        MediaFiles.runFfmpeg = { _, arguments ->
+            if (arguments.last().endsWith(".gif")) File(arguments.last()).writeText("gif")
+            ffmpeg()
+        }
         try {
             DownloadQueue.runJob(context, job)
         } finally {
@@ -455,6 +458,20 @@ class DownloadQueueTest {
         assertEquals(JobPhase.DONE, runWith(options) { runs++; throw IllegalStateException("no filter") }.phase)
         assertEquals(JobPhase.DONE, runWith(options, "video") { runs++; "" }.phase)
         assertEquals(2, runs)
+    }
+
+    @Test
+    fun `a GIF takes the place of its video`() = runTest {
+        File(context.cacheDir, "ytdlp").deleteRecursively()
+        val options = DownloadOptions(clip = ClipRange(0.0, 5.0), asGif = true)
+        val job = runWith(options, "video")
+        assertEquals(listOf(JobPhase.DONE, "gif", "gif"), listOf(job.phase, job.ext, File(job.filePath!!).extension))
+        assertEquals(1, splitFiles().size)
+        File(job.filePath!!).delete()
+
+        assertEquals(JobPhase.ERROR, runWith(options, "video") { throw IllegalStateException("disk full") }.phase)
+        assertEquals(JobPhase.CANCELLED, runWith(options, "video") { DownloadQueue.cancel("id-1"); "" }.phase)
+        assertEquals(emptyList<String>(), splitFiles())
     }
 
     private fun answerWithSubtitles(text: String?) {

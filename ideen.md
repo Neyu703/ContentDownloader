@@ -149,7 +149,7 @@ nach Aufwand sortiert, klein → groß.
   **Aufwand: klein–mittel**.
 - [x] **[4-7] Ausschnitt/Clip-Download** — Start-/Endzeit angeben, um nur einen Ausschnitt herunterzuladen
   (`yt-dlp --download-sections`). **Aufwand: mittel**.
-- [ ] **[4-8] GIF-Export aus einem Video-Ausschnitt** — kombiniert mit der Clip-Download-Idee oben, für
+- [x] **[4-8] GIF-Export aus einem Video-Ausschnitt** — kombiniert mit der Clip-Download-Idee oben, für
   kurze Ausschnitte statt vollem Video. **Aufwand: mittel**.
 
 ## 5. Technisch/Infrastruktur (Web-Server)
@@ -270,7 +270,7 @@ bieten und was davon für Reaper übertragbar ist:
   Server-Limit (Abschnitt 5) übertragbar. **Aufwand: klein**.
 - [x] **[10-2] Untertitel ins Video einbetten (statt nur `.srt` daneben)** — 4K Video Downloader bietet beide
   Varianten an; ergänzt die "Untertitel mitladen"-Idee aus Abschnitt 4. **Aufwand: klein**.
-- [ ] **[10-3] "Smart Mode"-Presets** — 4K Video Downloader merkt sich pro genutzter Einstellung ein
+- [x] **[10-3] "Smart Mode"-Presets** — 4K Video Downloader merkt sich pro genutzter Einstellung ein
   Ein-Klick-Profil (Format+Qualität+Zielordner), statt bei jedem Download erneut zu wählen.
   Passt zum Settings-Screen aus Abschnitt 3. **Aufwand: klein–mittel**.
 - [x] **[10-4] Weitere Quellen wie SoundCloud/Bandcamp/Vimeo** — NewPipe und 4K Video Downloader unterstützen

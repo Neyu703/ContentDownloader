@@ -49,7 +49,8 @@ internal val MIME_TYPES = mapOf(
     "m4a" to "audio/mp4",
     "opus" to "audio/ogg",
     "flac" to "audio/flac",
-    "mp4" to "video/mp4"
+    "mp4" to "video/mp4",
+    "gif" to "image/gif"
 )
 
 /** What yt-dlp says when the source refuses to go on in the middle of a file; it then starts from the beginning. */
@@ -456,6 +457,7 @@ object DownloadQueue {
             advance(job, JobPhase.DOWNLOADING)
 
             downloadWithRetry(platform, job, outputDir, ext, cookiesPath)
+            if (job.options.asGif) convertToGif(context, job)
             if (job.options.evenLoudness && job.format == "audio") evenOutLoudness(context, job)
             val tracks = if (job.options.splitChapters) splitIntoTracks(context, job, outputDir) else emptyList()
             val results = tracks.ifEmpty { listOf(job) }
@@ -533,6 +535,27 @@ object DownloadQueue {
         File(context.cacheDir, OUTPUT_DIR_NAME).listFiles()
             ?.filter { job.hasStarted(it) && it.absolutePath != job.filePath }
             ?.forEach { it.delete() }
+    }
+
+    private fun convertToGif(context: Context, job: DownloadJob) {
+        advance(job, JobPhase.CONVERTING)
+        job.lastLineKey = "job.makingGif"
+        touch()
+        val video = File(job.filePath!!)
+        job.filePath = null
+        val gif = File(video.parentFile, "${video.nameWithoutExtension}.gif")
+        try {
+            MediaFiles.convertToGif(context, video, gif)
+            if (job.shouldStop) throw YoutubeDL.CanceledException()
+        } catch (error: Throwable) {
+            gif.delete()
+            throw error
+        } finally {
+            video.delete()
+        }
+        job.filePath = gif.absolutePath
+        job.ext = "gif"
+        job.lastLineKey = null
     }
 
     /** The file is good without it too, so a failure is only noted down. */

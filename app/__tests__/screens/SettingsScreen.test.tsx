@@ -527,3 +527,38 @@ it("lists the tested sites", async () => {
   await fireEvent.press(screen.getByLabelText("Schließen"));
   await waitFor(() => expect(screen.queryByText("Bandcamp")).toBeNull());
 });
+
+describe("presets", () => {
+  const stored = async () => JSON.parse((await AsyncStorage.getItem("contentdownloader.presets"))!).list;
+
+  it("makes, changes and deletes one", async () => {
+    mockDownloader = makeDownloaderWithFolderPicker();
+    await renderSettings();
+    await fireEvent.press(screen.getByText("Voreinstellungen"));
+    await fireEvent.press(screen.getByText("Neue Voreinstellung"));
+    await fireEvent.press(screen.getByText("Speichern"));
+    await fireEvent.changeText(screen.getByLabelText("Name"), " Auto ");
+    await fireEvent.changeText(screen.getByLabelText("Unterordner"), "Auto");
+    await fireEvent.press(screen.getByText("Video (MP4)"));
+    await fireEvent.press(screen.getByText("Beste verfügbare Qualität"));
+    await fireEvent.press(screen.getByText("720p"));
+    await fireEvent.press(screen.getByText("Speichern"));
+    expect(await stored()).toEqual([{ id: expect.any(String), name: "Auto", format: "video", quality: "720", folder: "Auto" }]);
+
+    await waitFor(() => expect(screen.getByText("720p · Auto")).toBeTruthy());
+    await fireEvent.press(screen.getByText("720p · Auto"));
+    expect(screen.getByText("Voreinstellung bearbeiten")).toBeTruthy();
+    for (const button of screen.getAllByLabelText("Schließen")) await fireEvent.press(button);
+    await waitFor(() => expect(screen.queryByText("Voreinstellung bearbeiten")).toBeNull());
+    await fireEvent.press(screen.getByText("720p · Auto"));
+    await fireEvent.press(screen.getByText("Löschen"));
+    expect(await stored()).toEqual([]);
+  });
+
+  it("offers no folder where files are not saved by the app", async () => {
+    await renderSettings();
+    await fireEvent.press(screen.getByText("Voreinstellungen"));
+    await fireEvent.press(screen.getByText("Neue Voreinstellung"));
+    expect(screen.queryByLabelText("Unterordner")).toBeNull();
+  });
+});

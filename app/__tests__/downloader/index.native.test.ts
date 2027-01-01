@@ -55,7 +55,7 @@ function nativeJob(overrides: Partial<NativeJob> = {}): NativeJob {
     saveError: null,
     saveErrorParams: null,
     isFromLastRun: false,
-    options: { position: null, subfolder: null, audioLanguage: null, isPrivate: false, splitChapters: false, clip: null, subtitleLanguage: null },
+    options: { position: null, subfolder: null, audioLanguage: null, isPrivate: false, splitChapters: false, clip: null, subtitleLanguage: null, asGif: false },
     createdAt: 0,
     startedAt: null,
     finishedAt: null,
@@ -153,6 +153,7 @@ describe("subscribe", () => {
       splitChapters: false,
           clip: null,
           subtitleLanguage: null,
+          asGif: false,
           subfolder: null,
         },
       ],
@@ -279,6 +280,7 @@ describe("enqueue", () => {
       clip: null,
       subtitleLanguage: null,
       evenLoudness: false,
+      asGif: false,
     });
     expect(id).toBe("native-job-id");
   });
@@ -311,6 +313,7 @@ describe("enqueue", () => {
       clip: null,
       subtitleLanguage: null,
       evenLoudness: false,
+      asGif: false,
       url: "u",
       format: "audio",
       quality: "320",
@@ -351,6 +354,18 @@ describe("playlist options", () => {
     expect(mockYtdlp.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ position: null, subfolder: null }));
     await freshDownloader({ isNumberingPlaylists: true, hasPlaylistFolders: true }).enqueue(entry);
     expect(mockYtdlp.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ position: "03", subfolder: "Mix" }));
+  });
+
+  it("saves into the folder of the request, unless the playlist has its own", async () => {
+    await freshDownloader().enqueue({ ...entry, subfolder: "Auto" });
+    expect(mockYtdlp.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ subfolder: "Auto" }));
+    await freshDownloader({ hasPlaylistFolders: true }).enqueue({ ...entry, subfolder: "Auto" });
+    expect(mockYtdlp.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ subfolder: "Mix" }));
+  });
+
+  it("does not convert for other players what becomes a GIF", async () => {
+    await freshDownloader({ playsEverywhere: true }).enqueue({ ...entry, asGif: true });
+    expect(mockYtdlp.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ asGif: true, playsEverywhere: false }));
   });
 
   it("cuts no segments out of a part", async () => {

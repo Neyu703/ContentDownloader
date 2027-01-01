@@ -3,7 +3,7 @@ jest.mock("../../server/utils.js", () => ({ spawnForOutput: jest.fn() }));
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { evenOutLoudness, loudnessGain, readResolution, readTags, splitByChapters, writeTags } from "../../server/mediaFile.js";
+import { convertToGif, evenOutLoudness, loudnessGain, readResolution, readTags, splitByChapters, writeTags } from "../../server/mediaFile.js";
 import { spawnForOutput } from "../../server/utils.js";
 
 it.each([
@@ -107,6 +107,13 @@ describe("tags and chapters", () => {
     jest.mocked(spawnForOutput).mockResolvedValueOnce(loudnessReport("-14.00", "-3.00"));
     await expect(evenOutLoudness(song, "192")).resolves.toBe(0);
     expect(calls).toEqual([]);
+  });
+
+  it("puts a GIF in the place of a video", async () => {
+    const video = file("a.mp4");
+    await convertToGif(video, path.join(folder, "a.gif"));
+    expect(calls[0].join(" ")).toMatch(/^-i \S+a\.mp4 -an -vf fps=12,.*paletteuse.* -loop 0 \S+a\.gif$/);
+    expect(fs.readdirSync(folder)).toEqual(["a.gif"]);
   });
 
   it("leaves the file alone if that fails", async () => {

@@ -271,14 +271,14 @@ describe("pollJob (driven via enqueue + fake timers)", () => {
   });
 
   it("cuts no segments out of a part, and names it after its times", async () => {
-    const downloader = freshDownloader({ isSkippingSegments: true, isLoudnessEven: true });
+    const downloader = freshDownloader({ isSkippingSegments: true, isLoudnessEven: true, playsEverywhere: true });
     jest
       .mocked(fetch)
       .mockResolvedValueOnce(jsonResponse({ service: "content-downloader-server" }))
       .mockResolvedValueOnce(jsonResponse({ jobId: "job-1" }));
-    await downloader.enqueue({ url: "u", format: "audio", quality: "320", clip: { start: 11, end: 40 } });
+    await downloader.enqueue({ url: "u", format: "audio", quality: "320", clip: { start: 11, end: 40 }, asGif: true });
     const [, sent] = jest.mocked(fetch).mock.calls.at(-1)!;
-    expect(JSON.parse(sent!.body as string)).toMatchObject({ clip: { start: 11, end: 40 }, skipSegments: [], evenLoudness: true });
+    expect(JSON.parse(sent!.body as string)).toMatchObject({ clip: { start: 11, end: 40 }, skipSegments: [], evenLoudness: true, playsEverywhere: false });
     const listener = jest.fn();
     downloader.subscribe(listener);
     jest.mocked(fetch).mockResolvedValueOnce(jsonResponse({ stage: "done", resultId: "r1", title: "My Song", ext: "mp3" }));

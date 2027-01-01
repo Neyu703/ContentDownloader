@@ -24,7 +24,7 @@ jest.mock("../../../server/cookies.js", () => ({
 }));
 
 // Covered by connection.test.ts; here the site can always be reached unless a test says otherwise.
-jest.mock("../../../server/mediaFile.js", () => ({ readResolution: jest.fn().mockResolvedValue(1080), splitByChapters: jest.fn(), evenOutLoudness: jest.fn() }));
+jest.mock("../../../server/mediaFile.js", () => ({ readResolution: jest.fn().mockResolvedValue(1080), splitByChapters: jest.fn(), convertToGif: jest.fn(), evenOutLoudness: jest.fn() }));
 jest.mock("../../../server/connection.js", () => ({ whenOnline: jest.fn((_url: string, attempt: () => unknown) => attempt()) }));
 
 import { spawn } from "node:child_process";
@@ -34,7 +34,7 @@ import { DownloadPausedError } from "../../../server/downloadQueue.js";
 import { COOKIES_FILE } from "../../../server/cookies.js";
 import * as environment from "../../../server/environment.js";
 import { clearInfoCache } from "../../../server/infoCache.js";
-import { evenOutLoudness, splitByChapters } from "../../../server/mediaFile.js";
+import { convertToGif, evenOutLoudness, splitByChapters } from "../../../server/mediaFile.js";
 import type { ProgressUpdate } from "../../../server/progress.js";
 import { STANDARD_OPTIONS, type DownloadOptions } from "../../../server/platforms/Platform.js";
 import { OtherSite } from "../../../server/platforms/OtherSite.js";
@@ -819,6 +819,13 @@ describe("options of a download", () => {
         await expect(result).resolves.toMatchObject({ id: "job-1" });
       }
       expect(jest.mocked(evenOutLoudness).mock.calls).toEqual([1, 2].map(() => [expect.stringContaining("job-1.mp3"), "320"]));
+    });
+
+    it("makes a GIF of the loaded video", async () => {
+      const { result, keys } = await runDownload("480", { ...STANDARD_OPTIONS, clip: { start: 0, end: 5 }, asGif: true });
+      await expect(result).resolves.toMatchObject({ ext: "gif" });
+      expect(convertToGif).toHaveBeenCalledWith(expect.stringContaining("job-1.mp4"), expect.stringContaining("job-1.gif"));
+      expect(keys()).toContain("job.makingGif");
     });
 
     it("loads subtitles on their own", async () => {

@@ -1,6 +1,11 @@
 import type { ClipRange } from "../downloader/types";
 import { formatDuration } from "./format";
 
+/** Longer GIFs would take up hundreds of MB; mirrored by MAX_GIF_SECONDS in server/app.ts. */
+export const MAX_GIF_SECONDS = 30;
+/** What is loaded for a GIF, which is no larger than this anyway. */
+export const GIF_SOURCE_QUALITY = "480";
+
 export function isClipRange(value: unknown): value is ClipRange {
   const { start, end } = (value ?? {}) as Partial<Record<keyof ClipRange, unknown>>;
   return typeof start === "number" && typeof end === "number" && start >= 0 && end > start;

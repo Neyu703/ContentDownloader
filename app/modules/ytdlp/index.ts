@@ -42,7 +42,7 @@ export interface NativeJob {
   /** The source could not go on where the download had stopped, so it loads everything again. */
   hasStartedOver: boolean;
   filePath: string | null;
-  ext: "mp3" | "m4a" | "opus" | "flac" | "mp4" | null;
+  ext: "mp3" | "m4a" | "opus" | "flac" | "mp4" | "gif" | null;
   /** A translation key (e.g. "errors.signInRequired"), not display text, once set. */
   error: string | null;
   errorParams: Record<string, unknown> | null;
@@ -54,7 +54,7 @@ export interface NativeJob {
   /** Had already ended when the app was started. */
   isFromLastRun: boolean;
   /** The ones of the request that matter after the download too. */
-  options: Pick<NativeRequest, "position" | "subfolder" | "audioLanguage" | "isPrivate" | "splitChapters" | "clip" | "subtitleLanguage">;
+  options: Pick<NativeRequest, "position" | "subfolder" | "audioLanguage" | "isPrivate" | "splitChapters" | "clip" | "subtitleLanguage" | "asGif">;
   createdAt: number;
   startedAt: number | null;
   finishedAt: number | null;
@@ -95,6 +95,8 @@ export interface NativeRequest {
   subtitleLanguage: string | null;
   /** Brings an audio file to the same loudness as all others. */
   evenLoudness: boolean;
+  /** Turns the finished video into a GIF. */
+  asGif: boolean;
 }
 
 /** `formats` is the JSON of a list of SourceFormat, or null if the source names none. */

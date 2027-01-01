@@ -26,7 +26,9 @@ data class DownloadOptions(
     /** Language tag of the subtitles to put into a video. */
     val subtitleLanguage: String? = null,
     /** Brings an audio file to the same loudness as all others. */
-    val evenLoudness: Boolean = false
+    val evenLoudness: Boolean = false,
+    /** Turns the finished video into a GIF. */
+    val asGif: Boolean = false
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
         "playsEverywhere" to playsEverywhere,
@@ -39,6 +41,7 @@ data class DownloadOptions(
         "splitChapters" to splitChapters,
         "clip" to clip?.let { mapOf("start" to it.start, "end" to it.end) },
         "subtitleLanguage" to subtitleLanguage,
-        "evenLoudness" to evenLoudness
+        "evenLoudness" to evenLoudness,
+        "asGif" to asGif
     )
 }

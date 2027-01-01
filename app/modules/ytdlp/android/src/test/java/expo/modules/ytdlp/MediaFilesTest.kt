@@ -87,6 +87,13 @@ class MediaFilesTest {
         )
     }
 
+    @Test
+    fun `makes a GIF of a video`() {
+        MediaFiles.convertToGif(context, file("a.mp4"), File(folder.root, "a.gif"))
+        assertEquals("changed", File(folder.root, "a.gif").readText())
+        assertTrue(calls.single().contains("-an"))
+    }
+
     private fun loudnessReport(loudness: String, peak: String) = "{\n\t\"input_i\" : \"$loudness\",\n\t\"input_tp\" : \"$peak\"\n}"
 
     @Test

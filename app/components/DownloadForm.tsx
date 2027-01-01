@@ -16,6 +16,7 @@ import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
 import { LinkStatus } from "./LinkStatus";
 import { MediaExtrasFields } from "./MediaExtrasFields";
+import { PresetRow } from "./PresetRow";
 import { SearchSheet } from "./SearchSheet";
 import { ServerNotice } from "./ServerNotice";
 import { StorageSheet } from "./StorageSheet";
@@ -183,6 +184,7 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
       </Fold>
 
       <View style={styles.formControls}>
+        {form.presets.list.length > 0 && <PresetRow presets={form.presets} onPick={form.pickPreset} />}
         <Segmented
           id={formatId}
           label={translate("home.formatLabel")}

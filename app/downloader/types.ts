@@ -4,7 +4,7 @@ export type { ClipRange, JobPhase, PlaylistEntry, PlaylistInfo, SetupPhase };
 
 export type MediaFormat = "audio" | "video";
 
-export type MediaExt = "mp3" | "m4a" | "opus" | "flac" | "mp4";
+export type MediaExt = "mp3" | "m4a" | "opus" | "flac" | "mp4" | "gif";
 
 /** One stream of the source under yt-dlp's own names. */
 export interface SourceFormat {
@@ -116,6 +116,8 @@ export interface JobState {
   clip?: ClipRange | null;
   /** Language tag of the subtitles inside the video. */
   subtitleLanguage?: string | null;
+  /** Ends up as a GIF instead of a video. */
+  asGif?: boolean;
 }
 
 export interface DownloadRequest {
@@ -144,6 +146,10 @@ export interface DownloadRequest {
   clip?: ClipRange | null;
   /** Language tag of the subtitles inside the video. */
   subtitleLanguage?: string | null;
+  /** Turns the video into a GIF; only for a part of at most MAX_GIF_SECONDS, see lib/clip.ts. */
+  asGif?: boolean;
+  /** Native only: the folder inside the chosen one to save into, unless the settings give a playlist its own. */
+  subfolder?: string | null;
 }
 
 /**

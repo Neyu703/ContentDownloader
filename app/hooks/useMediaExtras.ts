@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { MediaFormat, VideoInfo } from "../downloader/types";
-import { parseClip } from "../lib/clip";
+import { MAX_GIF_SECONDS, parseClip } from "../lib/clip";
 import { formatDuration, hasPositiveDuration } from "../lib/format";
 import { listSubtitles } from "../lib/subtitles";
 
@@ -10,7 +10,7 @@ import { listSubtitles } from "../lib/subtitles";
  */
 export function useMediaExtras(preview: { url: string; info: VideoInfo } | null, format: MediaFormat) {
   const [splitUrl, setSplitUrl] = useState<string | null>(null);
-  const [clipTimes, setClipTimes] = useState<{ url: string; from: string; to: string } | null>(null);
+  const [clipTimes, setClipTimes] = useState<{ url: string; from: string; to: string; isGif: boolean } | null>(null);
   const [chosenSubtitle, setChosenSubtitle] = useState<{ url: string; tag: string } | null>(null);
 
   const info = preview?.info;
@@ -19,6 +19,9 @@ export function useMediaExtras(preview: { url: string; info: VideoInfo } | null,
   const canClip = info?.subtitles !== undefined && hasPositiveDuration(duration);
   const times = canClip && clipTimes?.url === preview?.url ? clipTimes : null;
   const clip = useMemo(() => times && parseClip(times.from, times.to, duration), [times, duration]);
+
+  const canBeGif = format === "video" && times !== null;
+  const isGif = canBeGif && times.isGif;
 
   const foundChapters = info?.chapterCount ?? 0;
   const chapterCount = !times && foundChapters > 1 ? foundChapters : 0;
@@ -42,8 +45,11 @@ export function useMediaExtras(preview: { url: string; info: VideoInfo } | null,
     /** null for the whole video, and while the times make no sense. */
     clip,
     isClipInvalid: times !== null && clip === null,
-    changeClipping: (isOn: boolean) => setClipTimes(isOn ? { url: preview!.url, from: "0:00", to: formatDuration(duration) } : null),
-    changeClipTimes: (change: { from?: string; to?: string }) => setClipTimes((current) => current && { ...current, ...change }),
+    canBeGif,
+    isGif,
+    isGifTooLong: isGif && clip !== null && clip.end - clip.start > MAX_GIF_SECONDS,
+    changeClipping: (isOn: boolean) => setClipTimes(isOn ? { url: preview!.url, from: "0:00", to: formatDuration(duration), isGif: false } : null),
+    changeClipTimes: (change: { from?: string; to?: string; isGif?: boolean }) => setClipTimes((current) => current && { ...current, ...change }),
     subtitles,
     subtitleLanguage,
     changeSubtitleLanguage: (tag: string | null) => setChosenSubtitle(tag === null ? null : { url: preview!.url, tag }),

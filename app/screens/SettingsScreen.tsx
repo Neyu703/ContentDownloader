@@ -19,6 +19,7 @@ import { WifiAccessModal } from "../components/WifiAccessModal";
 import { useServerAccess } from "../hooks/useServerAccess";
 import { downloader } from "../downloader";
 import { saveDownloadOptions, useDownloadOptions } from "../downloader/downloadOptions";
+import { usePresets } from "../downloader/presets";
 import { PARALLEL_CHOICES } from "../downloader/types";
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import { useBackup } from "../hooks/useBackup";
@@ -32,6 +33,7 @@ import { DisplayPage } from "../settings/DisplayPage";
 import { EnginePage } from "../settings/EnginePage";
 import { FileNamePage } from "../settings/FileNamePage";
 import { LanguagePage } from "../settings/LanguagePage";
+import { PresetsPage } from "../settings/PresetsPage";
 import { SegmentsPage } from "../settings/SegmentsPage";
 import { ThemePage } from "../settings/ThemePage";
 import { useLanguageNames } from "../settings/useLanguageNames";
@@ -41,7 +43,7 @@ import { useStyles } from "../styles/useStyles";
 import { useTopInset } from "../styles/useTopInset";
 import { useTheme } from "../theme/ThemeContext";
 
-type PageId = "theme" | "background" | "appIcon" | "display" | "language" | "fileName" | "segments" | "engine";
+type PageId = "theme" | "background" | "appIcon" | "display" | "language" | "presets" | "fileName" | "segments" | "engine";
 
 /** From this width on the list and the open page stand side by side. */
 const TWO_PANE_MIN_WIDTH = 840;
@@ -55,6 +57,7 @@ const PAGE_TITLE_KEYS: Record<PageId, string> = {
   appIcon: "appIcon.title",
   display: "settings.displayButton",
   language: "settings.language",
+  presets: "presets.title",
   fileName: "fileName.title",
   segments: "segments.title",
   engine: "engine.title",
@@ -86,6 +89,7 @@ export function SettingsScreen() {
   const [isChangelogVisible, setIsChangelogVisible] = useState(false);
   const [isCookieImportVisible, setIsCookieImportVisible] = useState(false);
   const downloadOptions = useDownloadOptions();
+  const presetCount = usePresets().list.length;
   const access = useServerAccess();
   // Another device in the home network: it downloads, the computer with the server is managed there.
   const isPairedDevice = access === "paired" || access === "pairingRequired";
@@ -179,6 +183,7 @@ export function SettingsScreen() {
     appIcon: <AppIconPage value={appIconId} onChange={handleAppIconChange} />,
     display: <DisplayPage />,
     language: <LanguagePage value={languageSetting} onChange={handleLanguageChange} />,
+    presets: <PresetsPage />,
     fileName: <FileNamePage />,
     segments: <SegmentsPage />,
     engine: <EnginePage canUpdate={!isPairedDevice} />,
@@ -245,6 +250,7 @@ export function SettingsScreen() {
           />
         )}
         {downloadsFolderName && <ListRow label={translate("settings.resetFolderButton")} onClick={handleResetDownloadsFolder} />}
+        <ListRow {...pageRow("presets")} icon="options" iconColor={TILE.indigo} value={presetCount > 0 ? String(presetCount) : undefined} />
         <ListRow
           {...pageRow("fileName")}
           icon="pricetag"

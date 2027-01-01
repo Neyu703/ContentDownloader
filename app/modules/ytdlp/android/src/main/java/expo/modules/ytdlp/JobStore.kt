@@ -90,7 +90,8 @@ object JobStore {
         json.optBoolean("splitChapters"),
         json.optJSONObject("clip")?.let { ClipRange(it.getDouble("start"), it.getDouble("end")) },
         json.text("subtitleLanguage"),
-        json.optBoolean("evenLoudness")
+        json.optBoolean("evenLoudness"),
+        json.optBoolean("asGif")
     )
 
     private fun JSONArray.texts(): List<String> = (0 until length()).map(::getString)

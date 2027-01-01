@@ -384,15 +384,17 @@ describe("POST /api/convert", () => {
   });
 
   it.each([
-    [{}, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false }],
-    [{ trackNumber: 3 }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false, trackNumber: 3 }],
-    [{ audioLanguage: "es-419" }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false, audioLanguage: "es-419" }],
-    [{ audioLanguage: "de]/best" }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false }],
-    [{ trackNumber: "3 --exec rm" }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false }],
-    [{ playsEverywhere: true, skipSegments: ["intro", "--exec rm", 3] }, { playsEverywhere: true, skipSegments: ["intro"], splitChapters: false, evenLoudness: false }],
-    [{ splitChapters: true }, { playsEverywhere: false, skipSegments: [], splitChapters: true, evenLoudness: false }],
-    [{ clip: { start: 5, end: 9.5 }, subtitleLanguage: "en-orig", evenLoudness: true }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: true, clip: { start: 5, end: 9.5 }, subtitleLanguage: "en-orig" }],
-    [{ clip: { start: 9, end: 5 }, subtitleLanguage: "all,--exec" }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false }],
+    [{}, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false, asGif: false }],
+    [{ trackNumber: 3 }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false, asGif: false, trackNumber: 3 }],
+    [{ audioLanguage: "es-419" }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false, asGif: false, audioLanguage: "es-419" }],
+    [{ audioLanguage: "de]/best" }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false, asGif: false }],
+    [{ trackNumber: "3 --exec rm" }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false, asGif: false }],
+    [{ playsEverywhere: true, skipSegments: ["intro", "--exec rm", 3] }, { playsEverywhere: true, skipSegments: ["intro"], splitChapters: false, evenLoudness: false, asGif: false }],
+    [{ splitChapters: true }, { playsEverywhere: false, skipSegments: [], splitChapters: true, evenLoudness: false, asGif: false }],
+    [{ clip: { start: 5, end: 9.5 }, subtitleLanguage: "en-orig", evenLoudness: true }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: true, asGif: false, clip: { start: 5, end: 9.5 }, subtitleLanguage: "en-orig" }],
+    [{ clip: { start: 9, end: 5 }, subtitleLanguage: "all,--exec" }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false, asGif: false }],
+    [{ clip: { start: 0, end: 30 }, asGif: true }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false, clip: { start: 0, end: 30 }, asGif: true }],
+    [{ clip: { start: 0, end: 31 }, asGif: true }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false, clip: { start: 0, end: 31 }, asGif: false }],
   ])("takes over only options it knows from %j", async (sent, options) => {
     platform.download.mockResolvedValueOnce({ id: "x", title: "T", ext: "mp4", uploader: "Band", uploadDate: "20261224", resolution: 1080 });
     const { body } = await request(app).post("/api/convert").send({ url: VALID_URL, format: "video", quality: "best", ...sent });

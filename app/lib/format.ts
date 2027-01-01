@@ -69,6 +69,7 @@ const MIME_TYPES_BY_EXT: Record<MediaExt, string> = {
   opus: "audio/ogg",
   flac: "audio/flac",
   mp4: "video/mp4",
+  gif: "image/gif",
 };
 
 export function isMediaExt(value: unknown): value is MediaExt {

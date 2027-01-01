@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Field, Fold, Notice, Select, SwitchRow } from "@neyu703/react-lib/native";
 import { downloader } from "../downloader";
 import type { MediaExtras } from "../hooks/useMediaExtras";
+import { MAX_GIF_SECONDS } from "../lib/clip";
 import { formatDuration } from "../lib/format";
 import { useStyles } from "../styles/useStyles";
 import { SaveExtraButton } from "./SaveExtraButton";
@@ -81,6 +82,14 @@ export function MediaExtrasFields({ extras, video, scale }: { extras: MediaExtra
       </Fold>
       <Fold isOpen={extras.isClipInvalid}>
         <Notice tone="error">{translate("home.clipInvalid", { duration: formatDuration(extras.duration) })}</Notice>
+      </Fold>
+      <Fold isOpen={extras.canBeGif}>
+        <View style={styles.formSwitch}>
+          <SwitchRow label={translate("home.asGif")} checked={extras.isGif} onChange={(isGif) => extras.changeClipTimes({ isGif })} />
+        </View>
+      </Fold>
+      <Fold isOpen={extras.isGifTooLong}>
+        <Notice tone="error">{translate("home.gifTooLong", { seconds: MAX_GIF_SECONDS })}</Notice>
       </Fold>
       <Fold isOpen={extras.chapterCount > 0}>
         <View style={styles.formSwitch}>

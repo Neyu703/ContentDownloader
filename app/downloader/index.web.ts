@@ -359,7 +359,8 @@ export const downloader: Downloader = {
     const { jobId } = await postJson<{ jobId: string }>("/api/convert", {
       ...request,
       trackNumber: playlistPosition && Number(playlistPosition),
-      playsEverywhere: options.playsEverywhere,
+      // A GIF plays everywhere as it is.
+      playsEverywhere: options.playsEverywhere && !request.asGif,
       // Their times belong to the whole video.
       skipSegments: request.clip ? [] : segmentsToSkip(options),
       evenLoudness: options.isLoudnessEven,
@@ -393,6 +394,7 @@ export const downloader: Downloader = {
       splitChapters: request.splitChapters,
       clip: request.clip,
       subtitleLanguage: request.subtitleLanguage,
+      asGif: request.asGif,
     };
     jobs.set(jobId, job);
     storeJob(job);
