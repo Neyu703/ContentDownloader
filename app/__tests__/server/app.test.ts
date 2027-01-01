@@ -131,10 +131,30 @@ describe("/api/cookies", () => {
   });
 
   it("rejects a body over the size limit before it ever reaches saveCookies", async () => {
-    // Large enough that more of it arrives after the refusal, however it is cut into pieces.
-    const oversized = "x".repeat(4 * 1024 * 1024);
-    const res = await request(app).post("/api/cookies").send({ cookies: oversized });
-    expect(res.status).toBe(413);
+    let drained: Promise<void> | undefined;
+    const server = http.createServer(app).on("request", (req) => {
+      drained = new Promise((resolve) => req.on("end", resolve));
+    });
+    server.listen(0);
+    const { port } = server.address() as AddressInfo;
+
+    // The second piece is only sent after the refusal, so that the server always has to drain it.
+    const status = await new Promise<number | undefined>((resolve, reject) => {
+      const upload = http.request(
+        { port, path: "/api/cookies", method: "POST", headers: { connection: "keep-alive" } },
+        (response) => {
+          response.resume();
+          upload.end("x", () => resolve(response.statusCode));
+        }
+      );
+      upload.on("error", reject);
+      upload.write("x".repeat(600 * 1024));
+    });
+    await drained;
+    server.close();
+    server.closeAllConnections();
+
+    expect(status).toBe(413);
     expect(saveCookies).not.toHaveBeenCalled();
   });
 
