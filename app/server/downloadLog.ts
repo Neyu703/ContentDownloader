@@ -4,13 +4,14 @@ import path from "node:path";
 export const LOGS_DIR = path.join(process.cwd(), "logs");
 const MAX_LOG_FILES = 10;
 
-function pruneLogs(): void {
+/** `spared` are the ids of the unfinished downloads, whose logs are kept besides the latest ones. */
+function pruneLogs(spared: ReadonlySet<string>): void {
   const files = fs
     .readdirSync(LOGS_DIR)
     .map((name) => ({ name, mtime: fs.statSync(path.join(LOGS_DIR, name)).mtimeMs }))
     .sort((a, b) => b.mtime - a.mtime);
   for (const file of files.slice(MAX_LOG_FILES)) {
-    fs.unlinkSync(path.join(LOGS_DIR, file.name));
+    if (!spared.has(path.parse(file.name).name)) fs.unlinkSync(path.join(LOGS_DIR, file.name));
   }
 }
 
@@ -31,12 +32,12 @@ export class DownloadLogger {
   // writes off the event loop instead of blocking it with a synchronous syscall per line.
   private readonly stream: fs.WriteStream;
 
-  constructor(id: string) {
+  constructor(id: string, unfinishedIds: ReadonlySet<string> = new Set()) {
     fs.mkdirSync(LOGS_DIR, { recursive: true });
     this.stream = fs.createWriteStream(path.join(LOGS_DIR, `${id}.log`), { flags: "w", encoding: "utf-8" });
     // Best-effort logging: a disk error here shouldn't crash the download or the server.
     this.stream.on("error", () => {});
-    pruneLogs();
+    pruneLogs(unfinishedIds);
   }
 
   private append(text: string): void {

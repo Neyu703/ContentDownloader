@@ -66,6 +66,16 @@ it("remembers a recording over a restart, even one that ends without notice", ()
   expect(after.getRecording("a")).toEqual({ title: "T", uploader: null, uploadDate: null });
 });
 
+it("names the downloads that are not finished", () => {
+  const server = startServer();
+  server.createJob("running", REQUEST);
+  server.createJob("paused", REQUEST);
+  server.markPaused("paused");
+  server.createJob("done", REQUEST);
+  server.finishJob("done", DONE);
+  expect([...server.unfinishedJobIds()]).toEqual(["running", "paused"]);
+});
+
 it("keeps finished ones for as long as their files", () => {
   const before = startServer();
   before.createJob("a", REQUEST);

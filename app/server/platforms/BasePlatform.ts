@@ -8,7 +8,7 @@ import { deleteDownloadFiles, findPartialFile } from "../downloadFiles.js";
 import { DownloadPausedError } from "../downloadQueue.js";
 import { DownloadLogger } from "../downloadLog.js";
 import { cachedInfo, hasCachedInfo } from "../infoCache.js";
-import { getRecording, noteRecording } from "../jobStore.js";
+import { getRecording, noteRecording, unfinishedJobIds } from "../jobStore.js";
 import { DOWNLOADS_DIR, getYtDlpVersion, isFfmpegAvailable } from "../environment.js";
 import { convertToGif, evenOutLoudness, finishRecording, readResolution, splitByChapters, type Chapter, type Track } from "../mediaFile.js";
 import { record } from "../recordings.js";
@@ -236,7 +236,7 @@ export abstract class BasePlatform implements Platform {
     options: DownloadOptions = STANDARD_OPTIONS
   ): Promise<ConvertResult> {
     signal?.throwIfAborted();
-    const logger = new DownloadLogger(id);
+    const logger = new DownloadLogger(id, unfinishedJobIds());
     const startedAt = Date.now();
 
     logger.section(`DOWNLOAD job=${id} platform=${this.id}`);

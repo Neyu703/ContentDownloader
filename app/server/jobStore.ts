@@ -97,6 +97,11 @@ function forgetLater(id: string, finishedAt: number): void {
   setTimeout(() => removeJob(id), Math.max(0, finishedAt + DOWNLOAD_TTL_MS - Date.now())).unref();
 }
 
+/** The downloads that still have something to do, paused ones included: their files and logs must stay. */
+export function unfinishedJobIds(): Set<string> {
+  return new Set([...jobs].filter(([, job]) => job.finishedAt === undefined).map(([id]) => id));
+}
+
 /** How many jobs are in which stage. */
 export function countJobs(): Partial<Record<JobState["stage"], number>> {
   const counts: ReturnType<typeof countJobs> = {};

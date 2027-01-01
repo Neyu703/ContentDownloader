@@ -74,14 +74,17 @@ export function getStorage(): { usedMB: number; freeMB: number } {
   return { usedMB: usedBytes / BYTES_PER_MB, freeMB: (bavail * bsize) / BYTES_PER_MB };
 }
 
-export function sweepExpiredDownloads(): void {
+/** `spared` are the ids of the downloads that are not finished: a paused one keeps what it has for longer than that. */
+export function sweepExpiredDownloads(spared: ReadonlySet<string> = new Set()): void {
   for (const name of listDownloadFiles()) {
-    if (DOWNLOAD_FILE_PATTERN.test(name) && isExpired(name)) removeFile(name);
+    const id = name.slice(0, name.indexOf("."));
+    if (DOWNLOAD_FILE_PATTERN.test(name) && !spared.has(id) && isExpired(name)) removeFile(name);
   }
 }
 
 /** Sweeps once now (leftovers of an earlier run) and then hourly, without keeping the process alive. */
-export function startDownloadSweeps(): void {
-  sweepExpiredDownloads();
-  setInterval(sweepExpiredDownloads, SWEEP_INTERVAL_MS).unref?.();
+export function startDownloadSweeps(unfinishedIds: () => ReadonlySet<string> = () => new Set()): void {
+  const sweep = () => sweepExpiredDownloads(unfinishedIds());
+  sweep();
+  setInterval(sweep, SWEEP_INTERVAL_MS).unref?.();
 }

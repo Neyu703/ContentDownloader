@@ -4,7 +4,7 @@ import { getServerKey } from "./auth.js";
 import { startDownloadSweeps } from "./downloadFiles.js";
 import { updateYtDlp, checkEnvironment, startPeriodicYtDlpUpdates } from "./environment.js";
 import { continueDownloads } from "./jobs.js";
-import { saveJobs } from "./jobStore.js";
+import { saveJobs, unfinishedJobIds } from "./jobStore.js";
 import { log } from "./log.js";
 import { startWifiAccess } from "./wifi/access.js";
 import { stopAllProcesses } from "./ytdlpProcess.js";
@@ -20,7 +20,7 @@ http.createServer(app).listen(PORT, HOST || "127.0.0.1", () => {
   continueDownloads();
   updateYtDlp().then(checkEnvironment);
   startPeriodicYtDlpUpdates();
-  startDownloadSweeps();
+  startDownloadSweeps(unfinishedJobIds);
 });
 
 // Noted down before Node ends the process as it would anyway.

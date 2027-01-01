@@ -127,6 +127,16 @@ describe("sweepExpiredDownloads", () => {
     expect(listed()).toEqual(["notes.txt"]);
   });
 
+  it("spares the files of downloads that are not finished yet, such as paused ones", () => {
+    write(`${ID}.mp4.part`);
+    write(`${OTHER_ID}.mp4`);
+    hoursLater(7);
+
+    sweepExpiredDownloads(new Set([ID]));
+
+    expect(listed()).toEqual([`${ID}.mp4.part`]);
+  });
+
   it("goes by the change time when yt-dlp set the modification time to the upload date", () => {
     const filePath = write(`${ID}.mp3`);
     fs.utimesSync(filePath, new Date("2020-01-01"), new Date("2020-01-01"));
@@ -163,6 +173,20 @@ describe("startDownloadSweeps", () => {
 
     write(`${OTHER_ID}.mp3`);
     jest.advanceTimersByTime(HOUR_MS);
+    expect(listed()).toEqual([]);
+  });
+
+  it("asks before every sweep which downloads to spare", () => {
+    jest.useFakeTimers();
+    write(`${ID}.mp4.part`);
+    jest.spyOn(Date, "now").mockReturnValue(Date.now() + 7 * HOUR_MS);
+    let unfinished = new Set([ID]);
+
+    startDownloadSweeps(() => unfinished);
+    expect(listed()).toEqual([`${ID}.mp4.part`]);
+    unfinished = new Set();
+    jest.advanceTimersByTime(HOUR_MS);
+
     expect(listed()).toEqual([]);
   });
 });

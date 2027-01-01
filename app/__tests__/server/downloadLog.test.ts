@@ -47,6 +47,15 @@ describe("DownloadLogger", () => {
     expect(fs.unlinkSync).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps the logs of unfinished downloads besides the latest ones", () => {
+    const files = Array.from({ length: 12 }, (_, i) => `old-${i}.log`);
+    jest.mocked(fs.readdirSync).mockReturnValue(files as never);
+    jest.mocked(fs.statSync).mockImplementation((p) => ({ mtimeMs: Number(String(p).match(/old-(\d+)/)?.[1] ?? 0) }) as never);
+    new DownloadLogger("job-1", new Set(["old-0"]));
+    expect(fs.unlinkSync).toHaveBeenCalledTimes(1);
+    expect(fs.unlinkSync).toHaveBeenCalledWith(expect.stringContaining("old-1.log"));
+  });
+
   it("appends a timestamped section header and echoes it to the console", () => {
     const consoleSpy = jest.spyOn(console, "log").mockImplementation(() => {});
     const logger = new DownloadLogger("job-1");
