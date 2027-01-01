@@ -9,6 +9,26 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.28.0",
+    date: "2027-01-01",
+    notes: {
+      de: [
+        "Windows: Ein einziges Setup bringt alles mit, was die Web-Version braucht. Reaper startet per Doppelklick und auf Wunsch zusammen mit Windows.",
+        "Web: Downloads überstehen einen Neustart des Servers und laufen danach weiter.",
+        "Web: Eine fertige Playlist lässt sich als eine ZIP-Datei speichern.",
+        "Web: Ein Lesezeichen schickt die offene Seite an Reaper, und die Web-App lässt sich wie ein Programm installieren.",
+        "Web: Die Einstellungen zeigen, ob yt-dlp, ffmpeg und das YouTube-Token da sind.",
+      ],
+      en: [
+        "Windows: a single setup brings everything the web version needs. Reaper starts with a double click and, if you like, together with Windows.",
+        "Web: downloads survive a restart of the server and go on afterwards.",
+        "Web: a finished playlist can be saved as one ZIP file.",
+        "Web: a bookmark sends the open page to Reaper, and the web app can be installed like a program.",
+        "Web: the settings show whether yt-dlp, ffmpeg and the YouTube token are there.",
+      ],
+    },
+  },
+  {
     version: "1.27.0",
     date: "2027-01-01",
     notes: {
