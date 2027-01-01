@@ -49,7 +49,9 @@ function startService(key) {
 function stopService(key) {
   const svc = services[key];
   if (!svc.child) return;
-  exec(`taskkill /PID ${svc.child.pid} /T /F`, () => {});
+  // The service is pnpm with its children, so the whole tree has to go.
+  if (process.platform === "win32") exec(`taskkill /PID ${svc.child.pid} /T /F`, () => {});
+  else process.kill(-svc.child.pid, "SIGTERM");
   svc.child = null;
 }
 
