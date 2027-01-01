@@ -725,6 +725,17 @@ describe("GET /api/download/:id", () => {
     expect(res.status).toBe(400);
   });
 
+  it("404s while there are only files on the way to the finished one", async () => {
+    const id = "44444444-1111-1111-1111-111111111111";
+    for (const ext of ["mp3.part", "changed.mp3", "en.vtt", "chapters.json"]) fs.writeFileSync(path.join(DOWNLOADS_DIR, `${id}.${ext}`), "x");
+
+    const res = await request(app).get(`/api/download/${id}`);
+
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ errorKey: "errors.fileNotFound" });
+    expect((await request(app).post("/api/zip").send({ files: [{ id, name: "x" }] })).status).toBe(404);
+  });
+
   it("404s when no matching file exists", async () => {
     const res = await request(app).get("/api/download/00000000-0000-0000-0000-000000000000");
     expect(res.status).toBe(404);
@@ -840,8 +851,8 @@ describe("GET /api/download/:id", () => {
       expect((await play(range)).status).toBe(200);
     });
 
-    it("knows no type for anything else", async () => {
-      expect((await play(undefined, "xyz")).headers["content-type"]).toBe("application/octet-stream");
+    it("serves no file of another type", async () => {
+      expect((await play(undefined, "xyz")).status).toBe(404);
     });
   });
 

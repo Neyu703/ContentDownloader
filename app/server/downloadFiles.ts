@@ -33,7 +33,7 @@ export function deleteDownloadFiles(id: string): void {
 }
 
 /** The first file of a download that `accept` lets through, or null. */
-export function findDownloadFile(id: string, accept: (name: string) => boolean = () => true): string | null {
+export function findDownloadFile(id: string, accept: (name: string) => boolean): string | null {
   const name = fs.readdirSync(DOWNLOADS_DIR).find((candidate) => candidate.startsWith(`${id}.`) && accept(candidate));
   return name ? path.join(DOWNLOADS_DIR, name) : null;
 }

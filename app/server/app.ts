@@ -506,11 +506,11 @@ async function handlePostZip(req: IncomingMessage, res: ServerResponse): Promise
   });
 }
 
-/** Files are named after their download; a job that has not ended has none to hand out. */
+/** The finished file of a download, named just `<id><extension>`: what is loaded or written on the way there is none. */
 function findFinishedFile(id: string): string | null {
   // The id becomes part of a file name.
   if (!DOWNLOAD_ID_PATTERN.test(id)) return null;
-  return findDownloadFile(id, (name) => path.extname(name) in MEDIA_TYPES);
+  return findDownloadFile(id, (name) => Object.keys(MEDIA_TYPES).some((ext) => name === `${id}${ext}`));
 }
 
 /** The part of a file that a player asks for when it jumps; null for the whole file, or if the request makes no sense. */
@@ -543,7 +543,7 @@ async function handleDownload(
     return;
   }
 
-  const filePath = findDownloadFile(id);
+  const filePath = findFinishedFile(id);
   if (!filePath) {
     sendJson(res, 404, { errorKey: "errors.fileNotFound" });
     return;
@@ -557,7 +557,7 @@ async function handleDownload(
   res.setHeader("Content-Disposition", contentDispositionHeader(downloadName, isInline ? "inline" : "attachment"));
   res.setHeader("Content-Length", range ? range.end - range.start + 1 : size);
   if (isInline) {
-    res.setHeader("Content-Type", MEDIA_TYPES[ext] ?? "application/octet-stream");
+    res.setHeader("Content-Type", MEDIA_TYPES[ext]);
     res.setHeader("Accept-Ranges", "bytes");
   }
   if (range) {
