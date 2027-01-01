@@ -116,6 +116,7 @@ export function HomeScreen() {
     // Only Android lets downloads wait for Wi-Fi.
     onAllowMobileData: (job) => changeJob(downloader.allowMobileData!(job.id)),
     onRetry: form.retry,
+    onSchedule: (job, startAt) => changeJob(downloader.schedule(job.id, startAt)),
     onShare: shareJob,
     onOpen: (job) => changeJob(downloader.openFile(job)),
     onDismiss: (job) => list.dismiss([job]),

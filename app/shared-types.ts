@@ -13,12 +13,14 @@ export type SetupPhase = "idle" | "preparing" | "updating" | "ready" | "failed";
  * started the job (it may be waiting for a download slot) and never produces "merging" (it only
  * reports "converting"), but the union is shared so the UI has one set of labels to maintain.
  * "waiting" is a started download without a connection. Only Android produces "waiting_for_wifi".
+ * "scheduled" waits for its start time.
  */
 export type JobPhase =
   | "queued"
   | "fetching_info"
   | "waiting"
   | "waiting_for_wifi"
+  | "scheduled"
   | "paused"
   | "downloading"
   | "converting"

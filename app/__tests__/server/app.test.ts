@@ -1176,3 +1176,42 @@ describe("GET /api/thumbnail", () => {
     expect((await get()).status).toBe(400);
   });
 });
+
+describe("scheduled downloads over the API", () => {
+  const convert = (startAt: unknown) => request(app).post("/api/convert").send({ url: VALID_URL, format: "audio", quality: "320", startAt });
+  const schedule = (id: string, body: object) => request(app).post(`/api/job/${id}/schedule`).send(body);
+  const inAnHour = () => Date.now() + 3600_000;
+
+  it("keeps a download for later, moves it and cancels it", async () => {
+    const startAt = inAnHour();
+    const res = await convert(startAt);
+    expect(res.body).toEqual({ jobId: expect.any(String), startAt });
+    expect(platform.download).not.toHaveBeenCalled();
+
+    const moved = await schedule(res.body.jobId, { startAt: startAt + 60_000 });
+    expect(moved.body).toMatchObject({ stage: "scheduled", startAt: startAt + 60_000 });
+
+    expect((await request(app).delete(`/api/job/${res.body.jobId}`)).status).toBe(200);
+    expect((await schedule(res.body.jobId, { startAt: null })).status).toBe(404);
+  });
+
+  it("starts one at once when asked to", async () => {
+    platform.download.mockRejectedValue(new Error("test over"));
+    const { body } = await convert(inAnHour());
+    await schedule(body.jobId, { startAt: null });
+    await waitFor(() => expect(platform.download).toHaveBeenCalled());
+  });
+
+  it("treats a past time as now", async () => {
+    platform.download.mockRejectedValue(new Error("test over"));
+    const res = await convert(Date.now() - 1000);
+    expect(res.body).toEqual({ jobId: expect.any(String) });
+  });
+
+  it.each(["soon", 1.5, Date.now() + 40 * 24 * 3600_000])("refuses the time %s", async (startAt) => {
+    const res = await convert(startAt);
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ errorKey: "errors.invalidStartTime" });
+    expect((await schedule("00000000-0000-0000-0000-000000000000", { startAt })).status).toBe(400);
+  });
+});

@@ -20,6 +20,7 @@ import { LinkStatus } from "./LinkStatus";
 import { MediaExtrasFields } from "./MediaExtrasFields";
 import { PresetRow } from "./PresetRow";
 import { SearchSheet } from "./SearchSheet";
+import { StartTimeField } from "./StartTimeField";
 import { ServerNotice } from "./ServerNotice";
 import { StorageButton } from "./StorageButton";
 import { ThumbnailSaveButton } from "./ThumbnailSaveButton";
@@ -225,9 +226,18 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
             </View>
           )}
         </Fold>
+        <FormSwitch label={translate("schedule.later")} checked={form.isScheduling} onChange={form.setIsScheduling} />
+        <Fold isOpen={form.isScheduling}>
+          {form.isScheduling && (
+            <View>
+              <StartTimeField value={form.startTime} onChange={form.setStartTime} />
+              {Platform.OS !== "web" && <Notice tone="info">{translate("schedule.androidHint")}</Notice>}
+            </View>
+          )}
+        </Fold>
         <Button
           variant="primary"
-          icon="download-outline"
+          icon={form.isScheduling ? "time-outline" : "download-outline"}
           onClick={() => form.start()}
           disabled={form.isDownloadDisabled}
           loading={form.isBusy}
@@ -239,7 +249,9 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
               ? "home.downloadButtonPlaylistLoading"
               : form.isSubmitting
                 ? "home.downloadButtonSubmitting"
-                : "home.downloadButton"
+                : form.isScheduling
+                  ? "schedule.button"
+                  : "home.downloadButton"
           )}
         </Button>
       </View>

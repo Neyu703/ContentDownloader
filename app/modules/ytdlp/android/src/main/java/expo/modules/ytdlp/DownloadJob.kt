@@ -9,6 +9,8 @@ enum class JobPhase(val jsName: String) {
     MERGING("merging"),
     /** Without a connection; goes on by itself. */
     WAITING("waiting"),
+    /** Until its start time, see [ScheduleAlarm]. */
+    SCHEDULED("scheduled"),
     /** Until there is Wi-Fi, see [WifiOnlyPreference]; what is loaded stays. */
     WAITING_FOR_WIFI("waiting_for_wifi"),
     /** Until the user resumes it; what is loaded stays. */
@@ -22,7 +24,7 @@ enum class JobPhase(val jsName: String) {
 
     /** Nothing happens to it until something else does. */
     val isOnHold: Boolean
-        get() = this == WAITING_FOR_WIFI || this == PAUSED
+        get() = this == WAITING_FOR_WIFI || this == PAUSED || this == SCHEDULED
 }
 
 /** Result of a Platform's fetchMetadata(): the title and, if known, thumbnail URL, channel and length in seconds. */
@@ -138,6 +140,14 @@ class DownloadJob(
     @Volatile
     var saveErrorParams: Map<String, Any?>? = null
 
+    /** When it starts or was to start (ms epoch), if it was scheduled. */
+    @Volatile
+    var scheduledAt: Long? = null
+
+    /** It began well after that time, for example because the phone was off. */
+    @Volatile
+    var isLate: Boolean = false
+
     /** Set until the run that is to stop has ended, even if the download is resumed before that. */
     @Volatile
     var isPauseRequested: Boolean = false
@@ -193,6 +203,8 @@ class DownloadJob(
         "saveErrorParams" to saveErrorParams,
         "isFromLastRun" to isFromLastRun,
         "isMobileDataAllowed" to isMobileDataAllowed,
+        "scheduledAt" to scheduledAt?.toDouble(),
+        "isLate" to isLate,
         "createdAt" to createdAt.toDouble(),
         "startedAt" to startedAt?.toDouble(),
         "finishedAt" to finishedAt?.toDouble(),

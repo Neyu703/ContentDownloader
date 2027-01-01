@@ -1219,3 +1219,101 @@ describe("pause, resume and order", () => {
     expect(jobs()[0].phase).toBe("queued");
   });
 });
+
+describe("scheduled downloads", () => {
+  const PING = { service: "content-downloader-server" };
+  const HOUR_MS = 3600_000;
+  const waiting = (startAt: number) => ({ stage: "scheduled", messageKey: "job.scheduled", progress: null, startAt });
+
+  /** A server that answers every question about a job with `answer`. */
+  function serve(answer: () => object | null, startAt: number | null) {
+    const calls: string[] = [];
+    jest.mocked(fetch).mockImplementation(async (input) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.endsWith("/api/ping")) return jsonResponse(PING);
+      if (url.endsWith("/api/convert")) return jsonResponse({ jobId: "a", ...(startAt && { startAt }) });
+      const body = answer();
+      if (!body) throw new Error("down");
+      return jsonResponse(body);
+    });
+    return calls;
+  }
+
+  async function start(startAt: number) {
+    const downloader = freshDownloader();
+    const listener = jest.fn();
+    downloader.subscribe(listener);
+    await downloader.enqueue({ url: "u", format: "audio", quality: "320", startAt });
+    return { downloader, job: () => listener.mock.lastCall![0][0] as JobState };
+  }
+
+  it("asks about a job only once its time has come", async () => {
+    const startAt = Date.now() + HOUR_MS;
+    let answer: object = waiting(startAt);
+    const calls = serve(() => answer, startAt);
+    const { job } = await start(startAt);
+    expect(job()).toMatchObject({ phase: "scheduled", startAt });
+
+    await jest.advanceTimersByTimeAsync(HOUR_MS - 1000);
+    expect(calls.filter((url) => url.endsWith("/api/job/a"))).toHaveLength(0);
+    // The server is a little behind: asked again until it has started.
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(job().phase).toBe("scheduled");
+    answer = { stage: "downloading", messageKey: "job.downloading", progress: 5, startAt, isLate: true };
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(job()).toMatchObject({ phase: "downloading", isLate: true });
+  });
+
+  it("moves the start or begins now", async () => {
+    const startAt = Date.now() + HOUR_MS;
+    let answer: object | null = waiting(startAt + HOUR_MS);
+    const calls = serve(() => answer, startAt);
+    const { downloader, job } = await start(startAt);
+    await downloader.schedule("a", startAt + HOUR_MS);
+    expect(job().startAt).toBe(startAt + HOUR_MS);
+    expect(calls).toContainEqual(expect.stringContaining("/api/job/a/schedule"));
+    answer = { stage: "starting", messageKey: "job.starting", progress: null };
+    await downloader.schedule("a", null);
+    expect(job().phase).toBe("queued");
+    answer = null;
+    await expect(downloader.schedule("a", null)).rejects.toThrow(/nicht erreichbar/);
+  });
+
+  it("refuses with an older server and removes what it had started", async () => {
+    const calls = serve(() => ({ ok: true }), null);
+    const downloader = freshDownloader();
+    await expect(downloader.enqueue({ url: "u", format: "audio", quality: "320", startAt: Date.now() + HOUR_MS })).rejects.toThrow(
+      "Das kann dein Reaper-Server noch nicht"
+    );
+    expect(calls.at(-1)).toContain("/api/job/a");
+  });
+
+  it("takes scheduled jobs over after a reload and asks for them at once", async () => {
+    const startAt = Date.now() + HOUR_MS;
+    const stored = { id: "a", url: "u", format: "audio", quality: "320", phase: "scheduled", startAt, createdAt: 1, updatedAt: 1, progress: null };
+    const values: Record<string, string> = { "contentdownloader.job.a": JSON.stringify(stored) };
+    const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+    const localStorage = Object.assign(Object.create({
+      getItem: (key: string) => values[key] ?? null,
+      setItem: (key: string, value: string) => void (values[key] = value),
+      removeItem: (key: string) => void delete values[key],
+    }), values);
+    Object.defineProperty(globalThis, "window", { value: { localStorage, location: { origin: "http://reaper.test" } }, configurable: true });
+    try {
+      const calls = serve(() => waiting(startAt), startAt);
+      const downloader = freshDownloader();
+      const listener = jest.fn();
+      downloader.subscribe(listener);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(listener.mock.lastCall![0][0]).toMatchObject({ phase: "scheduled", startAt });
+      expect(calls.filter((url) => url.endsWith("/api/job/a"))).toHaveLength(1);
+      downloader.cancel("a");
+      await jest.advanceTimersByTimeAsync(2 * HOUR_MS);
+      expect(calls.filter((url) => url.endsWith("/api/job/a"))).toHaveLength(2);
+    } finally {
+      if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
+      else Reflect.deleteProperty(globalThis, "window");
+    }
+  });
+});

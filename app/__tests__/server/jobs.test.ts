@@ -109,3 +109,73 @@ it("writes a whole playlist once, and carries on if that fails", () => {
   expect(server.log.warn).toHaveBeenCalledWith("jobs.save", expect.any(String), { error: "disk full" });
   write.mockRestore();
 });
+
+describe("scheduled downloads", () => {
+  const later = () => Date.now() + HOUR_MS;
+
+  it("waits for the start time", () => {
+    const server = startServer();
+    const startAt = later();
+    server.startDownload("a", REQUEST, server.platform, startAt);
+    expect(server.getJob("a")).toEqual({ stage: "scheduled", messageKey: "job.scheduled", progress: null, startAt });
+    jest.advanceTimersByTime(HOUR_MS - 1);
+    expect(server.download).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    expect(server.download).toHaveBeenCalledTimes(1);
+    expect(server.getJob("a")).toEqual({ stage: "starting", messageKey: "job.starting", progress: null, startAt });
+  });
+
+  it("survives a restart, and says so if it starts late", () => {
+    const before = startServer();
+    before.startDownload("due", REQUEST, before.platform, later());
+    before.startDownload("far", REQUEST, before.platform, Date.now() + 5 * HOUR_MS);
+    saved();
+    jest.clearAllTimers();
+    jest.setSystemTime(Date.now() + 2 * HOUR_MS);
+
+    const after = startServer();
+    after.continueDownloads();
+    expect(after.getJob("far")?.stage).toBe("scheduled");
+    jest.advanceTimersByTime(0);
+    expect(after.getJob("due")).toMatchObject({ stage: "starting", isLate: true });
+    after.finishJob("due", DONE);
+    expect(after.getJob("due")).toMatchObject({ stage: "done", isLate: true });
+  });
+
+  it("can be moved, started now and dropped", () => {
+    const server = startServer();
+    server.startDownload("a", REQUEST, server.platform, later());
+    server.startDownload("b", REQUEST, server.platform, later());
+    server.startDownload("c", REQUEST, server.platform, later());
+
+    const moved = Date.now() + 2 * HOUR_MS;
+    server.reschedule("a", moved);
+    jest.advanceTimersByTime(HOUR_MS);
+    expect(server.getJob("a")).toMatchObject({ stage: "scheduled", startAt: moved });
+
+    server.reschedule("a", null);
+    expect(server.getJob("a")?.stage).not.toBe("scheduled");
+    // Nothing happens to one that has started, or to an unknown one.
+    const calls = server.download.mock.calls.length;
+    server.reschedule("a", null);
+    server.reschedule("a", Date.now() + HOUR_MS);
+    server.reschedule("unknown", null);
+    expect(server.download.mock.calls.length).toBe(calls);
+  });
+
+  it("is forgotten when it is cancelled", () => {
+    const server = startServer();
+    server.startDownload("a", REQUEST, server.platform, later());
+    server.removeJob("a");
+    server.unschedule("a");
+    jest.advanceTimersByTime(2 * HOUR_MS);
+    expect(server.download).not.toHaveBeenCalled();
+  });
+
+  it("fails for a site that has been given up", () => {
+    const server = startServer();
+    server.startDownload("a", { ...REQUEST, url: "gone" }, server.platform, later());
+    jest.advanceTimersByTime(HOUR_MS);
+    expect(server.getJob("a")).toMatchObject({ stage: "error", errorKey: "errors.invalidUrl" });
+  });
+});

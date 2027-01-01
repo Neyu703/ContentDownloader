@@ -94,6 +94,7 @@ class DownloadNotificationPresenter(private val context: Context) {
         JobPhase.CONVERTING -> context.getString(R.string.phase_converting)
         JobPhase.MERGING -> context.getString(R.string.phase_merging)
         JobPhase.WAITING -> context.getString(R.string.phase_waiting)
+        JobPhase.SCHEDULED -> context.getString(R.string.phase_scheduled)
         JobPhase.WAITING_FOR_WIFI -> context.getString(R.string.phase_waiting_for_wifi)
         JobPhase.PAUSED -> context.getString(R.string.phase_paused)
         JobPhase.DONE -> context.getString(R.string.phase_done)

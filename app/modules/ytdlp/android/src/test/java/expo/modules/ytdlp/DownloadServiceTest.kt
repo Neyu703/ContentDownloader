@@ -460,6 +460,7 @@ class DownloadServiceTest {
         assertEquals(context.getString(R.string.phase_converting), presenter.phaseLabel(JobPhase.CONVERTING))
         assertEquals(context.getString(R.string.phase_merging), presenter.phaseLabel(JobPhase.MERGING))
         assertEquals(context.getString(R.string.phase_waiting), presenter.phaseLabel(JobPhase.WAITING))
+        assertEquals(context.getString(R.string.phase_scheduled), presenter.phaseLabel(JobPhase.SCHEDULED))
         assertEquals(context.getString(R.string.phase_waiting_for_wifi), presenter.phaseLabel(JobPhase.WAITING_FOR_WIFI))
         assertEquals(context.getString(R.string.phase_paused), presenter.phaseLabel(JobPhase.PAUSED))
         assertEquals(context.getString(R.string.phase_done), presenter.phaseLabel(JobPhase.DONE))

@@ -12,6 +12,7 @@ import { clipTitle, GIF_SOURCE_QUALITY } from "../lib/clip";
 import { addLink, checkLink, findLinks, isPlaylistOnly, parseLinkField, removeLink, videoOfPlaylistLink } from "../lib/links";
 import { nearestQuality, offeredVideoQualities, planMedia } from "../lib/mediaPlan";
 import { isTrack, wholeOf } from "../lib/tracks";
+import { nextStartAt } from "../lib/startTime";
 import { detectPlatformId, siteOfLink } from "../lib/platformDetection";
 import { reusableUploader } from "../lib/redownload";
 import { useStoredSetting } from "../lib/restoredSettings";
@@ -39,6 +40,9 @@ export function useDownloadForm({
   const [formatPreference, setFormatPreference] = useState(DEFAULT_FORMAT_PREFERENCE);
   const { format, qualities } = formatPreference;
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isScheduling, setIsScheduling] = useState(false);
+  const [startTime, setStartTime] = useState("");
+  const isStartTimeMissing = isScheduling && nextStartAt(startTime) === null;
   const retryingIds = useRef(new Set<string>());
   // Playlists that wait for the picker, after a start with several links.
   const waitingPlaylists = useRef<string[]>([]);
@@ -97,7 +101,7 @@ export function useDownloadForm({
 
   const isBusy = isSubmitting || playlist.isPlaylistLoading;
   // Greyed out until there's something valid to download, instead of a live button that silently no-ops.
-  const isDownloadDisabled = isBusy || isUrlInvalid || extras.isClipInvalid || extras.isGifTooLong || urlLines.length === 0;
+  const isDownloadDisabled = isBusy || isUrlInvalid || extras.isClipInvalid || extras.isGifTooLong || isStartTimeMissing || urlLines.length === 0;
 
   // Starts the form with whatever format/quality the user picked last time, instead of always
   // resetting to the hardcoded "Audio/320" default on every launch.
@@ -127,7 +131,14 @@ export function useDownloadForm({
     if (links.length > 0) setUrl(links.join("\n"));
   }
 
-  async function submit(...[targetUrl, targetFormat, targetQuality, info]: Parameters<SubmitFn>): Promise<string | null> {
+  /** `startAt` is what the form says, unless given. Not a second function around this one: the preview would be aborted first. */
+  async function submit(
+    targetUrl: Parameters<SubmitFn>[0],
+    targetFormat: Parameters<SubmitFn>[1],
+    targetQuality: Parameters<SubmitFn>[2],
+    info: Parameters<SubmitFn>[3],
+    startAt: number | null = isScheduling ? nextStartAt(startTime) : null
+  ): Promise<string | null> {
     setIsSubmitting(true);
     try {
       const jobId = await downloader.enqueue({
@@ -149,6 +160,7 @@ export function useDownloadForm({
         subtitleLanguage: info?.subtitleLanguage,
         asGif: info?.asGif,
         isLive: info?.isLive,
+        startAt,
         // A repeated download goes where it went before.
         subfolder: info?.subfolder !== undefined ? info.subfolder : activePreset?.folder,
       });
@@ -278,7 +290,8 @@ export function useDownloadForm({
     setError(null);
     const source = wholeOf(job);
     const info = { ...source, uploader: reusableUploader(source), isLive: undefined };
-    const isAccepted = (await submit(job.url, job.format, job.quality, info)) !== null;
+    // Right away, whatever the form says about later.
+    const isAccepted = (await submit(job.url, job.format, job.quality, info, null)) !== null;
     if (isAccepted) downloader.removeJob(job.id);
     retryingIds.current.delete(job.id);
     return isAccepted;
@@ -340,6 +353,10 @@ export function useDownloadForm({
     isSubmitting,
     isBusy,
     isDownloadDisabled,
+    isScheduling,
+    setIsScheduling,
+    startTime,
+    setStartTime,
     start,
     startWithFormat,
     retry,

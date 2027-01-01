@@ -51,6 +51,8 @@ function toJobState(job: NativeJob): JobState {
     asGif: job.options.asGif,
     isLive: job.isLive,
     recordingSince: job.isLive && job.phase === "downloading" ? job.startedAt : null,
+    startAt: job.scheduledAt,
+    isLate: job.isLate,
   };
 }
 
@@ -200,6 +202,7 @@ export const downloader: Downloader = {
       evenLoudness: options.isLoudnessEven,
       asGif: request.asGif ?? false,
       isLive: request.isLive ?? false,
+      startAt: request.startAt ?? null,
     });
   },
 
@@ -237,6 +240,7 @@ export const downloader: Downloader = {
 
   pause: (id: string) => Ytdlp.pause(id),
   resume: (id: string) => Ytdlp.resume(id),
+  schedule: (id: string, startAt: number | null) => Ytdlp.schedule(id, startAt),
   moveToFront: (id: string) => Ytdlp.moveToFront(id),
   allowMobileData: (id: string) => Ytdlp.allowMobileData(id),
   getWifiOnly: () => Ytdlp.getWifiOnly(),

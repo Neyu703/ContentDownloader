@@ -1,6 +1,6 @@
 import { deleteDownloadFiles } from "./downloadFiles.js";
 import { DownloadPausedError, enqueueDownload } from "./downloadQueue.js";
-import { createJob, finishJob, getJob, type JobRequest, restoreJobs, updateJob } from "./jobStore.js";
+import { beginScheduled, createJob, finishJob, getJob, type JobRequest, restoreJobs, setStartAt, updateJob } from "./jobStore.js";
 import { log } from "./log.js";
 import type { Platform } from "./platforms/Platform.js";
 import { detectPlatform } from "./platforms/registry.js";
@@ -43,16 +43,56 @@ function enqueue(jobId: string, platform: Platform, request: JobRequest, isPause
   enqueueDownload(jobId, (signal) => run(jobId, platform, request, signal), isPaused);
 }
 
-/** Lines a download up under a new id. */
-export function startDownload(jobId: string, request: JobRequest, platform: Platform): void {
-  createJob(jobId, request);
-  enqueue(jobId, platform, request);
+/** The clock can jump, for example after standby, so it is looked at again at least this often. */
+const MAX_WAIT_MS = 30_000;
+const timers = new Map<string, NodeJS.Timeout>();
+
+/** Drops the wait for a start time. */
+export function unschedule(jobId: string): void {
+  clearTimeout(timers.get(jobId));
+  timers.delete(jobId);
+}
+
+function startScheduled(jobId: string): void {
+  unschedule(jobId);
+  const request = beginScheduled(jobId);
+  if (!request) return;
+  const platform = detectPlatform(request.url);
+  if (!platform) fail(jobId, "errors.invalidUrl");
+  else enqueue(jobId, platform, request);
+}
+
+function waitFor(jobId: string, startAt: number): void {
+  unschedule(jobId);
+  const timer = setTimeout(
+    () => (Date.now() >= startAt ? startScheduled(jobId) : waitFor(jobId, startAt)),
+    Math.min(Math.max(0, startAt - Date.now()), MAX_WAIT_MS)
+  );
+  timers.set(jobId, timer.unref());
+}
+
+/** Moves the start of a waiting download, or starts it now with null. Does nothing to one that has started. */
+export function reschedule(jobId: string, startAt: number | null): void {
+  if (startAt === null || startAt <= Date.now()) startScheduled(jobId);
+  else if (setStartAt(jobId, startAt)) waitFor(jobId, startAt);
+}
+
+/** Lines a download up under a new id, right away or at `startAt`. */
+export function startDownload(jobId: string, request: JobRequest, platform: Platform, startAt?: number): void {
+  createJob(jobId, request, startAt);
+  if (startAt === undefined) enqueue(jobId, platform, request);
+  else waitFor(jobId, startAt);
 }
 
 /** Goes on with what a stop of the server has interrupted; yt-dlp picks up what it had already loaded. */
 export function continueDownloads(): void {
   const unfinished = restoreJobs();
-  for (const { id, request, isPaused } of unfinished) {
+  for (const { id, request, isPaused, startAt } of unfinished) {
+    // One whose time has passed while the server was off starts right away.
+    if (startAt !== undefined) {
+      waitFor(id, startAt);
+      continue;
+    }
     const platform = detectPlatform(request.url);
     // A newer Reaper may have given a site up.
     if (!platform) fail(id, "errors.invalidUrl");

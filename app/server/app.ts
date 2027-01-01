@@ -16,7 +16,7 @@ import {
 import { AUDIO_QUALITIES, DOWNLOADS_DIR, getEngineStatus, isPackaged, SEGMENT_KINDS, updateEngineNow, VIDEO_QUALITIES } from "./environment.js";
 import { readTags, writeTags, type AudioTags } from "./mediaFile.js";
 import { countJobs, getJob, markPaused, markResumed, removeJob } from "./jobStore.js";
-import { startDownload } from "./jobs.js";
+import { reschedule, startDownload, unschedule } from "./jobs.js";
 import { log } from "./log.js";
 import { detectPlatform } from "./platforms/registry.js";
 import { searchOn } from "./platforms/search.js";
@@ -328,6 +328,17 @@ function parseClip(value: unknown): ClipRange | undefined {
   return typeof start === "number" && typeof end === "number" && start >= 0 && end > start ? { start, end } : undefined;
 }
 
+/** Further ahead is more likely a wrong clock than a wish. */
+const MAX_SCHEDULE_MS = 31 * 24 * 60 * 60 * 1000;
+
+/** A time to start at (ms epoch): undefined for right away, null for one that makes no sense. */
+function parseStartAt(value: unknown): number | null | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value - Date.now() > MAX_SCHEDULE_MS) return null;
+  // A past one is due, for example because the clocks differ a little.
+  return value > Date.now() ? value : undefined;
+}
+
 async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise<void> {
   await withJsonBody(req, res, (body) => {
     const { format, quality } = body ?? {};
@@ -359,9 +370,16 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
       trackNumber: Number.isSafeInteger(body?.trackNumber) ? Number(body?.trackNumber) : undefined,
     };
 
+    const startAt = parseStartAt(body?.startAt);
+    if (startAt === null) {
+      sendJson(res, 400, { errorKey: "errors.invalidStartTime" });
+      return;
+    }
+
     const jobId = randomUUID();
-    startDownload(jobId, { url: String(body?.url), format, quality, options }, platform);
-    sendJson(res, 200, { jobId });
+    startDownload(jobId, { url: String(body?.url), format, quality, options }, platform, startAt);
+    // Lets the page know that the time was understood; older servers start at once.
+    sendJson(res, 200, { jobId, ...(startAt !== undefined && { startAt }) });
   });
 }
 
@@ -443,6 +461,7 @@ async function handleDeleteJob(res: ServerResponse, jobId: string): Promise<void
     return;
   }
   cancelDownload(jobId);
+  unschedule(jobId);
   // Its files are named after it. Tracks nobody has heard about yet go with it.
   for (const id of [jobId, ...(job.tracks ?? []).map((track) => track.id)]) deleteDownloadFiles(id);
   sendJson(res, 200, { ok: true });
@@ -490,6 +509,19 @@ const JOB_ACTIONS: Record<string, (jobId: string) => void> = {
 async function handleJobAction(res: ServerResponse, jobId: string, action: string): Promise<void> {
   JOB_ACTIONS[action](jobId);
   await handleGetJob(res, jobId);
+}
+
+/** Moves the start of a scheduled job, or starts it now with `startAt: null`; answers with the job. */
+async function handleScheduleJob(req: IncomingMessage, res: ServerResponse, jobId: string): Promise<void> {
+  await withJsonBody(req, res, async (body) => {
+    const startAt = parseStartAt(body?.startAt);
+    if (startAt === null) {
+      sendJson(res, 400, { errorKey: "errors.invalidStartTime" });
+      return;
+    }
+    reschedule(jobId, startAt ?? null);
+    await handleGetJob(res, jobId);
+  });
 }
 
 /** Takes finished downloads with the names they are to have, and answers with the id of a ZIP of them and the ids of the files in it. */
@@ -697,6 +729,8 @@ const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: Ser
     if (jobMatch && method === "GET") return await handleGetJob(res, idIn(jobMatch));
     if (jobMatch && method === "DELETE") return await handleDeleteJob(res, idIn(jobMatch));
 
+    const scheduleMatch = method === "POST" ? pathname.match(/^\/api\/job\/([^/]+)\/schedule$/) : null;
+    if (scheduleMatch) return await handleScheduleJob(req, res, idIn(scheduleMatch));
     const actionMatch = method === "POST" ? pathname.match(/^\/api\/job\/([^/]+)\/(pause|resume|front)$/) : null;
     if (actionMatch) return await handleJobAction(res, idIn(actionMatch), actionMatch[2]);
 
