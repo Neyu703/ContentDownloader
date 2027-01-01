@@ -36,6 +36,10 @@ android {
 // without a CodeSource ("no location"). JaCoco's agent skips such classes by default, which
 // otherwise makes every Robolectric-based test class report 0% coverage despite actually running.
 tasks.withType(Test).configureEach {
+  // Robolectric loads Android itself while the tests run. Maven Central often refuses that on GitHub's
+  // machines (429), so it comes from Google's mirror of it.
+  systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2/'
+  systemProperty 'robolectric.dependency.repo.id', 'google-mirror'
   jacoco {
     includeNoLocationClasses = true
     excludes = ['jdk.internal.*']
