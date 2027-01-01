@@ -67,18 +67,26 @@ class DownloadNotificationPresenter(private val context: Context) {
     }
 
     /** Stays behind when everything is paused, so that it can go on without opening the app. */
-    fun buildPaused(jobs: List<DownloadJob>): Notification {
+    fun buildPaused(jobs: List<DownloadJob>): Notification = onHold(R.plurals.notification_paused, jobs)
+        .addAction(0, context.getString(R.string.notification_resume), serviceIntent(ACTION_RESUME_ALL))
+        .addAction(0, context.getString(R.string.notification_cancel_all), serviceIntent(ACTION_CANCEL_ALL))
+        .build()
+
+    /** These go on by themselves. */
+    fun buildWaitingForWifi(jobs: List<DownloadJob>): Notification = onHold(R.plurals.notification_waiting_for_wifi, jobs)
+        .addAction(0, context.getString(R.string.notification_cancel_all), serviceIntent(ACTION_CANCEL_ALL))
+        .build()
+
+    private fun onHold(title: Int, jobs: List<DownloadJob>): NotificationCompat.Builder {
         val first = jobs.first()
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_pause)
-            .setContentTitle(context.resources.getQuantityString(R.plurals.notification_paused, jobs.size, jobs.size))
+            .setContentTitle(context.resources.getQuantityString(title, jobs.size, jobs.size))
             .setContentText(context.nameOf(first, first.title))
             .setAutoCancel(true)
             .setSilent(true)
-            .addAction(0, context.getString(R.string.notification_resume), serviceIntent(ACTION_RESUME_ALL))
-            .addAction(0, context.getString(R.string.notification_cancel_all), serviceIntent(ACTION_CANCEL_ALL))
         context.openAppIntent()?.let { builder.setContentIntent(it) }
-        return builder.build()
+        return builder
     }
 
     fun phaseLabel(phase: JobPhase): String = when (phase) {
@@ -88,6 +96,7 @@ class DownloadNotificationPresenter(private val context: Context) {
         JobPhase.CONVERTING -> context.getString(R.string.phase_converting)
         JobPhase.MERGING -> context.getString(R.string.phase_merging)
         JobPhase.WAITING -> context.getString(R.string.phase_waiting)
+        JobPhase.WAITING_FOR_WIFI -> context.getString(R.string.phase_waiting_for_wifi)
         JobPhase.PAUSED -> context.getString(R.string.phase_paused)
         JobPhase.DONE -> context.getString(R.string.phase_done)
         JobPhase.ERROR -> context.getString(R.string.phase_error)

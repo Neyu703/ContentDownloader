@@ -179,6 +179,26 @@ class YtdlpModule : Module() {
             AutoSavePreference.set(context, isOn)
         }
 
+        AsyncFunction("getWifiOnly") {
+            WifiOnlyPreference.get(context)
+        }
+
+        AsyncFunction("setWifiOnly") { isOn: Boolean ->
+            DownloadQueue.setWifiOnly(context, isOn)
+        }
+
+        AsyncFunction("allowMobileData") { id: String ->
+            DownloadQueue.allowMobileData(context, id)
+        }
+
+        AsyncFunction("getKeepDays") {
+            CleanUpPreference.get(context)
+        }
+
+        AsyncFunction("setKeepDays") { days: Int ->
+            CleanUpPreference.set(context, days)
+        }
+
         AsyncFunction("getParallelDownloads") {
             ParallelPreference.get(context)
         }

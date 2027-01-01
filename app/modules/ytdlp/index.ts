@@ -166,6 +166,12 @@ declare class NativeYtdlp extends NativeModule<YtdlpEvents> {
   /** Whether finished files are saved like saveToDownloads() without a tap. */
   getAutoSave(): Promise<boolean>;
   setAutoSave(isOn: boolean): Promise<void>;
+  getWifiOnly(): Promise<boolean>;
+  setWifiOnly(isOn: boolean): Promise<void>;
+  allowMobileData(id: string): Promise<void>;
+  /** 0 keeps everything. */
+  getKeepDays(): Promise<number>;
+  setKeepDays(days: number): Promise<void>;
   /** How many downloads run at the same time, 1 to 4. */
   getParallelDownloads(): Promise<number>;
   setParallelDownloads(count: number): Promise<void>;

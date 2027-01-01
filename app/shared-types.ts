@@ -12,12 +12,13 @@ export type SetupPhase = "idle" | "preparing" | "updating" | "ready" | "failed";
  * Every phase a download can be in, on both platforms. Web produces "queued" until the server has
  * started the job (it may be waiting for a download slot) and never produces "merging" (it only
  * reports "converting"), but the union is shared so the UI has one set of labels to maintain.
- * "waiting" is a started download without a connection.
+ * "waiting" is a started download without a connection. Only Android produces "waiting_for_wifi".
  */
 export type JobPhase =
   | "queued"
   | "fetching_info"
   | "waiting"
+  | "waiting_for_wifi"
   | "paused"
   | "downloading"
   | "converting"

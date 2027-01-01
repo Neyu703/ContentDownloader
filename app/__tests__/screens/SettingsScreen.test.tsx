@@ -32,6 +32,8 @@ let mockDownloader: {
   setAutoSave: jest.Mock;
   getParallelDownloads: jest.Mock;
   setParallelDownloads?: jest.Mock;
+  getWifiOnly?: jest.Mock;
+  setWifiOnly?: jest.Mock;
   getDownloadsFolderName?: jest.Mock;
   pickDownloadsFolder?: jest.Mock;
   resetDownloadsFolder?: jest.Mock;
@@ -118,6 +120,23 @@ describe("SettingsScreen saving without a tap", () => {
     await fireEvent.press(row);
     expect(row).not.toBeChecked();
     expect(mockDownloader.setAutoSave).toHaveBeenCalledWith(false);
+  });
+});
+
+describe("SettingsScreen Wi-Fi only", () => {
+  it("shows the stored choice and stores a new one", async () => {
+    mockDownloader = makeDownloader({ getWifiOnly: jest.fn().mockResolvedValue(true), setWifiOnly: jest.fn().mockResolvedValue(undefined) });
+    await renderSettings();
+    const row = screen.getByRole("switch", { name: /Nur im WLAN/ });
+    await waitFor(() => expect(row).toBeChecked());
+    await fireEvent.press(row);
+    expect(row).not.toBeChecked();
+    expect(mockDownloader.setWifiOnly).toHaveBeenCalledWith(false);
+  });
+
+  it("is left out where a server loads the files", async () => {
+    await renderSettings();
+    expect(screen.queryByText(/Nur im WLAN/)).toBeNull();
   });
 });
 

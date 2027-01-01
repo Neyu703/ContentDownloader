@@ -125,6 +125,7 @@ describe("JobCard — pausing and order", () => {
   const onPause = jest.fn();
   const onResume = jest.fn();
   const onMoveToFront = jest.fn();
+  const onAllowMobileData = jest.fn();
   const card = (change: Partial<JobState>, canMove = false) => (
     <Card
       job={{ ...BASE_JOB, ...change }}
@@ -133,6 +134,7 @@ describe("JobCard — pausing and order", () => {
       onPause={onPause}
       onResume={onResume}
       onMoveToFront={canMove ? onMoveToFront : undefined}
+      onAllowMobileData={onAllowMobileData}
       onRetry={noop}
       onShare={noop}
       isSharing={false}
@@ -165,12 +167,21 @@ describe("JobCard — pausing and order", () => {
     expect(onMoveToFront).toHaveBeenCalled();
   });
 
+  it("offers mobile data to a download that waits for Wi-Fi", async () => {
+    await render(card({ phase: "waiting_for_wifi", progress: null }));
+    expect(screen.getByText("Wartet auf WLAN")).toBeTruthy();
+    expect(screen.getByTestId("empty-bar")).toBeTruthy();
+    expect(screen.queryByText("1.50 MB/s · noch 30s")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Über mobile Daten laden: My Song"));
+    expect(onAllowMobileData).toHaveBeenCalled();
+  });
+
   it("leaves a download alone while it is converted", async () => {
     await render(card({ phase: "converting" }));
     expect(screen.queryByLabelText("Anhalten: My Song")).toBeNull();
   });
 
-  it.each(["queued", "waiting", "paused"] as const)("does not blame the source while it is %s", async (phase) => {
+  it.each(["queued", "waiting", "waiting_for_wifi", "paused"] as const)("does not blame the source while it is %s", async (phase) => {
     await render(card({ phase, updatedAt: Date.now() - 60_000 }));
     expect(screen.queryByText(/antwortet gerade langsam/)).toBeNull();
   });

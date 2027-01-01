@@ -739,6 +739,20 @@ describe("pause, resume and moveToFront", () => {
   });
 });
 
+it("the limit to Wi-Fi and the clean-up are kept natively", async () => {
+  const downloader = freshDownloader();
+  mockYtdlp.getWifiOnly.mockResolvedValueOnce(true);
+  mockYtdlp.getKeepDays.mockResolvedValueOnce(30);
+  await expect(downloader.getWifiOnly!()).resolves.toBe(true);
+  await expect(downloader.getKeepDays!()).resolves.toBe(30);
+  await downloader.setWifiOnly!(false);
+  await downloader.setKeepDays!(7);
+  await downloader.allowMobileData!("a");
+  expect(mockYtdlp.setWifiOnly).toHaveBeenCalledWith(false);
+  expect(mockYtdlp.setKeepDays).toHaveBeenCalledWith(7);
+  expect(mockYtdlp.allowMobileData).toHaveBeenCalledWith("a");
+});
+
 describe("files and the queue on Android", () => {
   it("saves what is not saved yet, past one that does not work", async () => {
     mockYtdlp.saveJob.mockRejectedValueOnce(new Error("errors.fileGone"));

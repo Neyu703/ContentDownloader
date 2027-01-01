@@ -111,6 +111,7 @@ export function SettingsScreen() {
   const [isBookmarkletOpen, setIsBookmarkletOpen] = useState(false);
   const [isParallelOpen, setIsParallelOpen] = useState(false);
   const [isAutoSaveOn, setIsAutoSaveOn] = useState(false);
+  const [isWifiOnly, setIsWifiOnly] = useState(false);
 
   // Side by side there is always a page next to the list.
   const page = openPage ?? (isTwoPane ? "theme" : null);
@@ -127,6 +128,7 @@ export function SettingsScreen() {
 
   useEffect(() => {
     downloader.getDownloadsFolderName?.().then(setDownloadsFolderName);
+    downloader.getWifiOnly?.().then(setIsWifiOnly);
     downloader.getParallelDownloads().then(setParallelCount, () => {});
   }, []);
 
@@ -148,6 +150,12 @@ export function SettingsScreen() {
   function handleAutoSaveChange(next: boolean) {
     setIsAutoSaveOn(next);
     downloader.setAutoSave(next);
+  }
+
+  function handleWifiOnlyChange(next: boolean) {
+    setIsWifiOnly(next);
+    // Only reachable from the row that is rendered for downloaders with that setting.
+    void downloader.setWifiOnly!(next);
   }
 
   async function handleParallelChange(count: number) {
@@ -228,6 +236,15 @@ export function SettingsScreen() {
           checked={isAutoSaveOn}
           onChange={handleAutoSaveChange}
         />
+        {downloader.setWifiOnly && (
+          <SwitchRow
+            label={translate("settings.wifiOnly")}
+            icon="wifi"
+            iconColor={TILE.blue}
+            checked={isWifiOnly}
+            onChange={handleWifiOnlyChange}
+          />
+        )}
         {downloader.pickDownloadsFolder && (
           <ListRow
             label={translate("settings.downloadsFolder")}

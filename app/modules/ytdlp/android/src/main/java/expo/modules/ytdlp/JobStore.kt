@@ -25,14 +25,16 @@ object JobStore {
 
     /**
      * The list of the last run. Downloads that were still running, and finished ones whose file Android
-     * has cleared from the cache since, come back as failed, so that they can be tried again.
+     * has cleared from the cache since, come back as failed, so that they can be tried again. With [WifiOnlyPreference]
+     * the running ones go on by themselves instead: Android may close the app while nobody is looking, see [WifiJobService].
      */
     fun load(context: Context): List<DownloadJob> {
         val stored = runCatching { JSONArray(file(context).readText()) }.getOrNull() ?: return emptyList()
-        return (0 until stored.length()).mapNotNull { index -> runCatching { restore(stored.getJSONObject(index)) }.getOrNull() }
+        val goesOn = WifiOnlyPreference.get(context)
+        return (0 until stored.length()).mapNotNull { index -> runCatching { restore(stored.getJSONObject(index), goesOn) }.getOrNull() }
     }
 
-    private fun restore(json: JSONObject): DownloadJob {
+    private fun restore(json: JSONObject, goesOn: Boolean): DownloadJob {
         val job = DownloadJob(
             id = json.getString("id"),
             url = json.getString("url"),
@@ -57,17 +59,18 @@ object JobStore {
         job.updatedAt = json.getLong("updatedAt")
         job.finishedAt = job.updatedAt
         job.isFromLastRun = true
+        job.isMobileDataAllowed = json.optBoolean("isMobileDataAllowed")
 
-        // Its own file name marks what it has loaded so far, see DownloadQueue.restore().
-        if (json.getString("phase") == JobPhase.PAUSED.jsName) {
-            job.phase = JobPhase.PAUSED
+        val phase = JobPhase.entries.first { it.jsName == json.getString("phase") }
+        // Its own file name marks what it has loaded so far, see DownloadQueue.restore(). A live stream would be recorded anew.
+        if (phase.isOnHold || goesOn && !phase.isFinished && !job.isLive) {
+            job.phase = if (phase == JobPhase.PAUSED) phase else JobPhase.WAITING_FOR_WIFI
             job.progress = if (json.isNull("progress")) null else json.getDouble("progress")
             job.finishedAt = null
             job.isFromLastRun = false
             return job
         }
 
-        val phase = JobPhase.entries.first { it.jsName == json.getString("phase") }
         val isFileThere = job.filePath?.let { File(it).exists() } ?: false
         when {
             phase == JobPhase.DONE && isFileThere -> {

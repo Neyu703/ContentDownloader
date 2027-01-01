@@ -277,6 +277,14 @@ export interface Downloader {
   /** How many downloads run at the same time; rejects with a server that always runs two. */
   getParallelDownloads(): Promise<number>;
   setParallelDownloads(count: number): Promise<void>;
+  /** Native only: whether downloads wait for a connection that is not metered. */
+  getWifiOnly?(): Promise<boolean>;
+  setWifiOnly?(isOn: boolean): Promise<void>;
+  /** Native only: loads a download that waits for Wi-Fi right away. */
+  allowMobileData?(id: string): Promise<void>;
+  /** Native only: after how many days ended downloads are removed on their own, 0 for never. A server always does so after some hours. */
+  getKeepDays?(): Promise<number>;
+  setKeepDays?(days: number): Promise<void>;
   /** What is written in a finished audio file. */
   readTags(job: JobState): Promise<AudioTags>;
   /** Replaces that in the file of the download; copies that were already saved stay as they are. */

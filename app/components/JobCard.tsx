@@ -43,6 +43,7 @@ export function JobCard({
   onPause,
   onResume,
   onMoveToFront,
+  onAllowMobileData,
   onRetry,
   onShare,
   isSharing,
@@ -58,6 +59,8 @@ export function JobCard({
   onResume: () => void;
   /** Only set for a download that waits behind another one. */
   onMoveToFront?: () => void;
+  /** Offered while it waits for Wi-Fi. */
+  onAllowMobileData?: () => void;
   onRetry: () => void;
   /** `filenameOverride` is set once the user edits the title field below, before it's finished (see `customName`). */
   onShare: (filenameOverride?: string) => void;
@@ -165,6 +168,7 @@ export function JobCard({
         ? translate("jobCard.recording", { time: formatDuration(Math.max(0, now - recordingSince) / 1000) })
         : translate(`phase.${job.phase}`);
   const isPaused = job.phase === "paused";
+  const isWaitingForWifi = job.phase === "waiting_for_wifi";
   // The one thing to do with it besides cancelling; nothing while it is being converted.
   const progressAction: { icon: IconName; label: string; onPress: () => void } | null = isPaused
     ? { icon: "play", label: translate("jobCard.resume"), onPress: onResume }
@@ -258,14 +262,14 @@ export function JobCard({
             <View style={styles.jobProgressRow}>
               <View style={styles.jobProgressBar}>
                 {/* The moving piece stands for work, so a paused or waiting one gets an empty bar. */}
-                {job.progress === null && (isPaused || job.phase === "queued") ? (
+                {job.progress === null && (isPaused || isWaitingForWifi || job.phase === "queued") ? (
                   <View testID="empty-bar" style={styles.progressTrack} />
                 ) : (
                   <ProgressBar value={job.progress ?? undefined} label={phaseLabel} scale={jobScale} />
                 )}
                 {/* Always there, so that the first figures do not push anything down. */}
                 <Text style={styles.statusFigures} numberOfLines={lines(1)}>
-                  {(!isPaused && coreLineText) || " "}
+                  {(!isPaused && !isWaitingForWifi && coreLineText) || " "}
                 </Text>
               </View>
               {progressAction && (
@@ -274,6 +278,11 @@ export function JobCard({
                 </View>
               )}
             </View>
+            <Fold isOpen={isWaitingForWifi} startsOpen={isWaitingForWifi}>
+              <Button icon="cellular-outline" aria-label={actionLabel(translate("jobCard.useMobileData"))} onClick={onAllowMobileData} scale={jobScale}>
+                {translate("jobCard.useMobileData")}
+              </Button>
+            </Fold>
             {job.hasStartedOver && <Text style={styles.statusFigures}>{translate("jobCard.startedOver")}</Text>}
             <Fold isOpen={hasDebugInfo && isDetailsExpanded}>
               <View testID="job-debug-box" style={styles.debugBox}>

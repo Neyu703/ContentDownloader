@@ -82,6 +82,7 @@ function makeDownloader(overrides: Record<string, unknown> = {}) {
     pause: jest.fn().mockResolvedValue(undefined),
     resume: jest.fn().mockResolvedValue(undefined),
     moveToFront: jest.fn().mockResolvedValue(undefined),
+    allowMobileData: jest.fn().mockResolvedValue(undefined),
     removeJob: jest.fn(),
     getPlaylistInfo: jest.fn(),
     getStorage: jest.fn().mockResolvedValue({ usedMB: 0, freeMB: 50_000 }),
@@ -1763,7 +1764,10 @@ describe("pausing and order", () => {
       makeJob({ id: "b", phase: "paused" }),
       makeJob({ id: "c", phase: "queued" }),
       makeJob({ id: "d", phase: "queued" }),
+      makeJob({ id: "e", phase: "waiting_for_wifi" }),
     ]);
+    await fireEvent.press(screen.getByLabelText(/^Über mobile Daten laden/));
+    expect(mockDownloader.allowMobileData).toHaveBeenCalledWith("e");
     await fireEvent.press(screen.getByLabelText(/^Anhalten/));
     expect(mockDownloader.pause).toHaveBeenCalledWith("a");
     await fireEvent.press(screen.getByLabelText(/^Als Nächstes laden/));

@@ -33,13 +33,16 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URI
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 private const val TAG = "YtdlpQueue"
 
 private const val OUTPUT_DIR_NAME = "ytdlp"
 private const val BYTES_PER_MB = 1024.0 * 1024.0
 
-private val PAUSABLE_PHASES = setOf(JobPhase.QUEUED, JobPhase.FETCHING_INFO, JobPhase.DOWNLOADING, JobPhase.WAITING)
+private val LOADING_PHASES = setOf(JobPhase.QUEUED, JobPhase.FETCHING_INFO, JobPhase.DOWNLOADING, JobPhase.WAITING)
+private val PAUSABLE_PHASES = LOADING_PHASES + JobPhase.WAITING_FOR_WIFI
+private val DAY_MS = TimeUnit.DAYS.toMillis(1)
 
 /** What yt-dlp calls a video that it found nothing about, usually because it does not exist. */
 private val PLACEHOLDER_TITLE = Regex("\\w+ video #\\S+")
@@ -71,7 +74,7 @@ private const val RETRY_DELAY_MS = 2000L
 private const val CONNECTION_TIMEOUT_MS = 5000
 private const val HTTPS_PORT = 443
 
-/** Whether the site behind [url] can be reached. Asking Android itself would need a permission. */
+/** Whether the site behind [url] can be reached, which Android itself does not know. */
 internal fun canReach(url: String): Boolean =
     runCatching { Socket().use { it.connect(InetSocketAddress(URI(url).host, HTTPS_PORT), CONNECTION_TIMEOUT_MS) } }.isSuccess
 
@@ -99,6 +102,9 @@ object DownloadQueue {
     /** Faked by tests. */
     internal var isOnline: (url: String) -> Boolean = ::canReach
     internal var connectionCheckDelayMs = 5000L
+
+    /** Faked by tests. */
+    internal var isOnWifi: (Context) -> Boolean = WifiConnection::isThere
 
     /** Waiting downloads start in the order of this list. */
     private val jobs = mutableListOf<DownloadJob>()
@@ -150,7 +156,7 @@ object DownloadQueue {
 
     /**
      * Brings back the downloads of the last run, once per process, and deletes files in the output folder
-     * that belong to none of them.
+     * that belong to none of them. Those that wait for Wi-Fi go on if it is there.
      */
     fun restore(context: Context) {
         val appContext = context.applicationContext
@@ -159,12 +165,27 @@ object DownloadQueue {
             storeContext = appContext
             jobs.addAll(0, JobStore.load(appContext))
             val keptPaths = jobs.mapNotNull { it.filePath }.toSet()
-            val paused = jobs.filter { it.phase == JobPhase.PAUSED }
+            val onHold = jobs.filter { it.phase.isOnHold }
             File(appContext.cacheDir, OUTPUT_DIR_NAME).listFiles()
-                ?.filter { it.isFile && it.absolutePath !in keptPaths && paused.none { job -> job.hasStarted(it) } }
+                ?.filter { it.isFile && it.absolutePath !in keptPaths && onHold.none { job -> job.hasStarted(it) } }
                 ?.forEach { it.delete() }
         }
+        cleanUp(appContext)
         touch()
+        if (waitingForWifi().isNotEmpty()) startWaiting(appContext)
+    }
+
+    /**
+     * Removes the finished downloads that are older than [CleanUpPreference] allows. What was saved stays where it is.
+     * Not done as soon as the setting changes, so that a slip of the finger costs nothing.
+     */
+    private fun cleanUp(context: Context) {
+        val days = CleanUpPreference.get(context)
+        if (days == 0) return
+        val oldest = System.currentTimeMillis() - days * DAY_MS
+        val outdated = synchronized(lock) { jobs.filter { it.phase.isFinished && (it.finishedAt ?: it.updatedAt) < oldest } }
+        outdated.forEach { removeIfFinished(it.id) }
+        if (outdated.isNotEmpty()) DebugLog.add("cleaned up ${outdated.size} downloads older than $days days")
     }
 
     private fun persist() {
@@ -174,15 +195,17 @@ object DownloadQueue {
 
     fun hasPendingWork(): Boolean {
         val busySetup = setupPhase == SetupPhase.PREPARING || setupPhase == SetupPhase.UPDATING
-        val busyJobs = synchronized(lock) { jobs.any { !it.phase.isFinished && it.phase != JobPhase.PAUSED } }
+        val busyJobs = synchronized(lock) { jobs.any { !it.phase.isFinished && !it.phase.isOnHold } }
         return busySetup || busyJobs
     }
 
     fun activeJob(): DownloadJob? = synchronized(lock) {
-        jobs.firstOrNull { it.phase != JobPhase.QUEUED && it.phase != JobPhase.PAUSED && !it.phase.isFinished }
+        jobs.firstOrNull { it.phase != JobPhase.QUEUED && !it.phase.isOnHold && !it.phase.isFinished }
     }
 
     fun pausedJobs(): List<DownloadJob> = synchronized(lock) { jobs.filter { it.phase == JobPhase.PAUSED } }
+
+    fun waitingForWifi(): List<DownloadJob> = synchronized(lock) { jobs.filter { it.phase == JobPhase.WAITING_FOR_WIFI } }
 
     fun queuedCount(): Int = synchronized(lock) { jobs.count { it.phase == JobPhase.QUEUED } }
 
@@ -260,16 +283,53 @@ object DownloadQueue {
     ): String {
         val appContext = context.applicationContext
         restore(appContext)
+        cleanUp(appContext)
         val job = DownloadJob(UUID.randomUUID().toString(), normalizeUrl(url), format, quality, groupId, groupTitle, options = options)
         // Known from a playlist or a preview.
         metadata?.let { applyMetadata(job, it) }
         synchronized(lock) { jobs.add(job) }
+        startWaiting(appContext)
+        return job.id
+    }
+
+    /** Starts what may start now, and keeps the app alive for it. */
+    internal fun startWaiting(context: Context) {
+        val appContext = context.applicationContext
+        sortByConnection(appContext)
+        if (hasPendingWork()) DownloadService.start(appContext)
+        startNext(appContext)
+    }
+
+    /** With [WifiOnlyPreference] and no Wi-Fi, downloads stop and keep what they have loaded; with it, they line up again. */
+    private fun sortByConnection(context: Context) {
+        val isWifiOnly = WifiOnlyPreference.get(context)
+        if (isWifiOnly) WifiConnection.watch(context) { startWaiting(context) }
+        val isAllowed = !isWifiOnly || isOnWifi(context)
+        val held = mutableListOf<DownloadJob>()
+        synchronized(lock) {
+            for (job in jobs) {
+                val mayLoad = isAllowed || job.isMobileDataAllowed
+                if (mayLoad && job.phase == JobPhase.WAITING_FOR_WIFI) job.phase = JobPhase.QUEUED
+                else if (!mayLoad && job.phase in LOADING_PHASES) held += job
+                else continue
+                job.updatedAt = System.currentTimeMillis()
+            }
+            held.forEach { stop(it, JobPhase.WAITING_FOR_WIFI) }
+        }
         persist()
         touch()
+        if (waitingForWifi().isNotEmpty()) WifiJobService.schedule(context)
+    }
 
-        DownloadService.start(appContext)
-        startNext(appContext)
-        return job.id
+    fun setWifiOnly(context: Context, isOn: Boolean) {
+        WifiOnlyPreference.set(context, isOn)
+        startWaiting(context)
+    }
+
+    /** Loads this one right away, over whatever connection there is. */
+    fun allowMobileData(context: Context, id: String) {
+        synchronized(lock) { jobs.firstOrNull { it.id == id } }?.isMobileDataAllowed = true
+        startWaiting(context)
     }
 
     /** Fills the free slots with the first waiting downloads. */
@@ -304,19 +364,24 @@ object DownloadQueue {
     fun pause(id: String) {
         synchronized(lock) {
             val job = jobs.firstOrNull { it.id == id } ?: return
-            if (job.isLive && job.phase == JobPhase.DOWNLOADING) {
-                advance(job, JobPhase.CONVERTING)
-                scope.launch { signalProcessesOf(id, INTERRUPT) }
-                return
-            }
             if (job.phase !in PAUSABLE_PHASES) return
-            job.isPauseRequested = job.phase != JobPhase.QUEUED || id in runningIds
-            job.phase = JobPhase.PAUSED
-            job.etaSeconds = null
+            stop(job, JobPhase.PAUSED)
         }
-        stopProcesses(id)
         persist()
         touch()
+    }
+
+    /** Called with [lock] held. */
+    private fun stop(job: DownloadJob, phase: JobPhase) {
+        if (job.isLive && job.phase == JobPhase.DOWNLOADING) {
+            advance(job, JobPhase.CONVERTING)
+            scope.launch { signalProcessesOf(job.id, INTERRUPT) }
+            return
+        }
+        job.isPauseRequested = job.id in runningIds || (job.phase != JobPhase.QUEUED && !job.phase.isOnHold)
+        job.phase = phase
+        job.etaSeconds = null
+        stopProcesses(job.id)
     }
 
     /** yt-dlp goes first, or it would answer the end of its ffmpeg with another attempt. Alone, ffmpeg would go on loading. */
@@ -336,10 +401,7 @@ object DownloadQueue {
             job.phase = JobPhase.QUEUED
             job.updatedAt = System.currentTimeMillis()
         }
-        persist()
-        touch()
-        DownloadService.start(appContext)
-        startNext(appContext)
+        startWaiting(appContext)
     }
 
     fun pauseAll() {

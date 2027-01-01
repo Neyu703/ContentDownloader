@@ -11,6 +11,11 @@
         <item quantity="one">Download angehalten</item>
         <item quantity="other">%1$d Downloads angehalten</item>
     </plurals>
+    <plurals name="notification_waiting_for_wifi">
+        <item quantity="one">Download wartet auf WLAN</item>
+        <item quantity="other">%1$d Downloads warten auf WLAN</item>
+    </plurals>
+    <string name="phase_waiting_for_wifi">Wartet auf WLAN</string>
     <string name="phase_waiting">Wartet auf eine Verbindung</string>
     <string name="phase_paused">Angehalten</string>
     <string name="notification_cancel_all">Alle abbrechen</string>

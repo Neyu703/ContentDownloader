@@ -105,6 +105,17 @@ class JobStoreTest {
     }
 
     @Test
+    fun `what waits for Wi-Fi goes on waiting, and so does what was running with that setting`() {
+        val waiting = reload(job("a") { phase = JobPhase.WAITING_FOR_WIFI; isMobileDataAllowed = true }).single()
+        assertEquals(JobPhase.WAITING_FOR_WIFI to true, waiting.phase to waiting.isMobileDataAllowed)
+
+        WifiOnlyPreference.set(context, true)
+        val jobs = reload(job("b") { phase = JobPhase.DOWNLOADING }, job("c") { phase = JobPhase.DOWNLOADING; isLive = true }, job("d") { phase = JobPhase.PAUSED })
+        WifiOnlyPreference.set(context, false)
+        assertEquals(listOf(JobPhase.WAITING_FOR_WIFI, JobPhase.ERROR, JobPhase.PAUSED), jobs.map { it.phase })
+    }
+
+    @Test
     fun `a failed download keeps its reason`() {
         val job = reload(job("a") {
             phase = JobPhase.ERROR

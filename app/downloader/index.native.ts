@@ -216,6 +216,11 @@ export const downloader: Downloader = {
   pause: (id: string) => Ytdlp.pause(id),
   resume: (id: string) => Ytdlp.resume(id),
   moveToFront: (id: string) => Ytdlp.moveToFront(id),
+  allowMobileData: (id: string) => Ytdlp.allowMobileData(id),
+  getWifiOnly: () => Ytdlp.getWifiOnly(),
+  setWifiOnly: (isOn: boolean) => Ytdlp.setWifiOnly(isOn),
+  getKeepDays: () => Ytdlp.getKeepDays(),
+  setKeepDays: (days: number) => Ytdlp.setKeepDays(days),
 
   removeJob(id: string) {
     // Same fire-and-forget reasoning as cancel() above.

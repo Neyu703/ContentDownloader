@@ -39,6 +39,8 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Android: a link you have copied is offered when you open the app
 - Pause a download and resume it later from where it stopped (if the source allows it), on Android from the notification too
 - Without a connection a download waits and goes on by itself, instead of failing
+- Android: downloads over Wi-Fi only, if you like; they wait for it and go on by themselves, and a single one can still use mobile data
+- Android: ended downloads can be deleted on their own after 7, 30 or 90 days (off by default)
 - Cancel all downloads at once (with undo) or retry all failed ones
 - Web: a finished file can be downloaded again for six hours, until you remove the job
 - Web: save a playlist as one ZIP, send a page to Reaper with a bookmark, and install the web app like a program

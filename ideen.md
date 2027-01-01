@@ -86,7 +86,7 @@ nach Aufwand sortiert, klein → groß.
   oder beim Web-Reload spurlos (kein Storage). Eine persistente Liste (AsyncStorage nativ,
   localStorage web) mit Titel, Datum, Format, Re-Download-Button wäre naheliegend, da
   `JobState` bereits fast alle nötigen Felder hat. **Aufwand: klein–mittel**.
-- [ ] **[2-6] Automatisches Aufräumen** — Downloads älter als X Tage automatisch löschen (opt-in), verhindert
+- [x] **[2-6] Automatisches Aufräumen** — Downloads älter als X Tage automatisch löschen (opt-in), verhindert
   vollaufenden Speicher auf dem Handy. **Aufwand: klein–mittel**.
 - [x] **[2-7] Erneuter Zugriff auf bereits heruntergeladene Dateien (nativ)** — Liste der in Downloads
   gespeicherten Dateien direkt in der App statt nur über den System-Dateimanager.

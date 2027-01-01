@@ -9,6 +9,8 @@ enum class JobPhase(val jsName: String) {
     MERGING("merging"),
     /** Without a connection; goes on by itself. */
     WAITING("waiting"),
+    /** Until there is Wi-Fi, see [WifiOnlyPreference]; what is loaded stays. */
+    WAITING_FOR_WIFI("waiting_for_wifi"),
     /** Until the user resumes it; what is loaded stays. */
     PAUSED("paused"),
     DONE("done"),
@@ -17,6 +19,10 @@ enum class JobPhase(val jsName: String) {
 
     val isFinished: Boolean
         get() = this == DONE || this == ERROR || this == CANCELLED
+
+    /** Nothing happens to it until something else does. */
+    val isOnHold: Boolean
+        get() = this == WAITING_FOR_WIFI || this == PAUSED
 }
 
 /** Result of a Platform's fetchMetadata(): the title and, if known, thumbnail URL, channel and length in seconds. */
@@ -132,6 +138,10 @@ class DownloadJob(
     @Volatile
     var isPauseRequested: Boolean = false
 
+    /** The user wants this one now, whatever [WifiOnlyPreference] says. */
+    @Volatile
+    var isMobileDataAllowed: Boolean = false
+
     /** Whether the current run has to end without a result. */
     val shouldStop: Boolean
         get() = phase == JobPhase.CANCELLED || isPauseRequested
@@ -178,6 +188,7 @@ class DownloadJob(
         "saveError" to saveError,
         "saveErrorParams" to saveErrorParams,
         "isFromLastRun" to isFromLastRun,
+        "isMobileDataAllowed" to isMobileDataAllowed,
         "createdAt" to createdAt.toDouble(),
         "startedAt" to startedAt?.toDouble(),
         "finishedAt" to finishedAt?.toDouble(),

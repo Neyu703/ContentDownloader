@@ -54,6 +54,7 @@ class DownloadQueueTest {
         DownloadQueue.tools = tools
         DownloadQueue.isOnline = { true }
         DownloadQueue.connectionCheckDelayMs = 1L
+        DownloadQueue.isOnWifi = { true }
         resetDownloadQueueState()
     }
 
@@ -72,6 +73,8 @@ class DownloadQueueTest {
         File(context.filesDir, "downloads.json").delete()
         AutoSavePreference.set(context, false)
         ParallelPreference.set(context, 2)
+        WifiOnlyPreference.set(context, false)
+        CleanUpPreference.set(context, 0)
         privateField("setupPhase").set(DownloadQueue, SetupPhase.IDLE)
         privateField("setupMessage").set(DownloadQueue, "")
         privateField("setupMessageParams").set(DownloadQueue, null)
@@ -324,6 +327,103 @@ class DownloadQueueTest {
         assertFalse(job.hasStartedOver)
         DownloadQueue.onOutput(job, 0f, 0L, "[download] Unable to resume")
         assertTrue(job.hasStartedOver)
+    }
+
+    // --- only over Wi-Fi ---
+
+    @Test
+    fun `downloads stop without Wi-Fi, keep what they have and go on once it is back`() {
+        val downloads = SlowDownloads()
+        var isOnWifi = true
+        DownloadQueue.isOnWifi = { isOnWifi }
+        DownloadQueue.setWifiOnly(context, true)
+        val ids = listOf("a", "b", "c").map(::enqueueKnown)
+        repeat(2) { downloads.nextStarted() }
+        val part = File(File(context.cacheDir, "ytdlp"), "${ids[0]}.webm.part").apply { writeText("x") }
+
+        isOnWifi = false
+        DownloadQueue.startWaiting(context)
+        waitUntil { (privateField("runningIds").get(DownloadQueue) as Set<*>).isEmpty() }
+        assertEquals(setOf("waiting_for_wifi"), phasesById().values.toSet())
+        assertEquals(ids, DownloadQueue.waitingForWifi().map { it.id })
+        assertFalse(DownloadQueue.hasPendingWork())
+        assertNull(DownloadQueue.activeJob())
+        assertTrue(part.exists())
+        assertTrue(downloads.started.isEmpty())
+
+        isOnWifi = true
+        DownloadQueue.startWaiting(context)
+        assertEquals(ids.take(2).toSet(), setOf(downloads.nextStarted(), downloads.nextStarted()))
+        DownloadQueue.cancelAll()
+    }
+
+    @Test
+    fun `a single download may use mobile data, the others start once the setting is off`() {
+        val downloads = SlowDownloads()
+        DownloadQueue.isOnWifi = { false }
+        DownloadQueue.setWifiOnly(context, true)
+        val ids = listOf("a", "b").map(::enqueueKnown)
+        assertEquals(setOf("waiting_for_wifi"), phasesById().values.toSet())
+
+        DownloadQueue.allowMobileData(context, "unknown")
+        DownloadQueue.allowMobileData(context, ids[1])
+        assertEquals(ids[1], downloads.nextStarted())
+        assertEquals("waiting_for_wifi", phasesById()[ids[0]])
+
+        DownloadQueue.setWifiOnly(context, false)
+        assertEquals(ids[0], downloads.nextStarted())
+        DownloadQueue.cancelAll()
+    }
+
+    @Test
+    fun `a download that waits for Wi-Fi can be paused and waits again after resuming`() {
+        DownloadQueue.isOnWifi = { false }
+        DownloadQueue.setWifiOnly(context, true)
+        val id = enqueueKnown("a")
+        DownloadQueue.pause(id)
+        assertEquals("paused", phasesById()[id])
+        DownloadQueue.resume(context, id)
+        assertEquals("waiting_for_wifi", phasesById()[id])
+        DownloadQueue.cancelAll()
+    }
+
+    @Test
+    fun `what was waiting for Wi-Fi goes on after a restart`() {
+        val downloads = SlowDownloads()
+        JobStore.save(context, listOf(DownloadJob("w", "https://youtu.be/w", "audio", "320").apply {
+            phase = JobPhase.WAITING_FOR_WIFI
+            title = "T"
+            uploader = "U"
+        }))
+        DownloadQueue.restore(context)
+        assertEquals("w", downloads.nextStarted())
+        DownloadQueue.cancelAll()
+    }
+
+    // --- cleaning up ---
+
+    @Test
+    fun `finished downloads are only removed once the user wants that and they are old enough`() {
+        val outputDir = File(context.cacheDir, "ytdlp").apply { mkdirs() }
+        val day = TimeUnit.DAYS.toMillis(1)
+        fun finished(id: String, age: Long) = DownloadJob(id, "https://youtu.be/$id", "audio", "320").apply {
+            phase = JobPhase.DONE
+            filePath = File(outputDir, "$id.mp3").apply { writeText("x") }.path
+            finishedAt = System.currentTimeMillis() - age
+        }
+        val old = finished("old", 8 * day)
+        listOf(old, finished("new", 6 * day)).forEach(::seedJob)
+        seedJob(DownloadJob("failed", "https://youtu.be/f", "audio", "320").apply { phase = JobPhase.ERROR; updatedAt = 0 })
+        seedJob(DownloadJob("paused", "https://youtu.be/p", "audio", "320").apply { phase = JobPhase.PAUSED; updatedAt = 0 })
+
+        DownloadQueue.restore(context)
+        assertEquals(4, jobIds().size)
+        CleanUpPreference.set(context, 7)
+        assertEquals(4, jobIds().size)
+        val id = enqueueKnown("a")
+        assertEquals(listOf("new", "paused", id), jobIds())
+        assertFalse(File(old.filePath!!).exists())
+        DownloadQueue.cancelAll()
     }
 
     // --- waiting for the connection ---

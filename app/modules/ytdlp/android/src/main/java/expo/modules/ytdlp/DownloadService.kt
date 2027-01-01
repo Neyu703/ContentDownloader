@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 private const val NOTIFICATION_ID = 4711
-private const val PAUSED_NOTIFICATION_ID = 4712
+internal const val PAUSED_NOTIFICATION_ID = 4712
 internal const val ACTION_CANCEL_ALL = "expo.modules.ytdlp.CANCEL_ALL"
 internal const val ACTION_PAUSE_ALL = "expo.modules.ytdlp.PAUSE_ALL"
 internal const val ACTION_RESUME_ALL = "expo.modules.ytdlp.RESUME_ALL"
@@ -127,8 +127,13 @@ class DownloadService : Service() {
 
     private fun showPaused() {
         val paused = DownloadQueue.pausedJobs()
-        val isWorthShowing = paused.isNotEmpty() && !DownloadQueue.isAppInForeground()
-        if (isWorthShowing) notificationManager().notify(PAUSED_NOTIFICATION_ID, notificationPresenter.buildPaused(paused))
+        val waiting = DownloadQueue.waitingForWifi()
+        val notification = when {
+            DownloadQueue.isAppInForeground() -> null
+            waiting.isNotEmpty() -> notificationPresenter.buildWaitingForWifi(waiting)
+            else -> paused.takeIf { it.isNotEmpty() }?.let(notificationPresenter::buildPaused)
+        }
+        if (notification != null) notificationManager().notify(PAUSED_NOTIFICATION_ID, notification)
         else notificationManager().cancel(PAUSED_NOTIFICATION_ID)
     }
 

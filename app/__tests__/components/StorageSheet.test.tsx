@@ -9,7 +9,7 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 );
 
 let pushJobs: (jobs: object[]) => void;
-const mockDownloader = {
+const mockDownloader: Record<string, jest.Mock> = {
   subscribe: jest.fn((listener: typeof pushJobs) => {
     pushJobs = listener;
     return jest.fn();
@@ -50,6 +50,16 @@ it("deletes the ended downloads after a second tap and measures again", async ()
   mockDownloader.getStorage.mockResolvedValue({ usedMB: 0, freeMB: 2060 });
   await act(async () => pushJobs([{ id: "c", phase: "downloading" }]));
   expect(await screen.findByText("2.01 GB")).toBeTruthy();
+});
+
+it("removes ended downloads on their own only once the user wants that", async () => {
+  Object.assign(mockDownloader, { getKeepDays: jest.fn().mockResolvedValue(0), setKeepDays: jest.fn().mockResolvedValue(undefined) });
+  await render(<StorageSheet isOpen onClose={jest.fn()} />);
+  expect(await screen.findByText(/bis du sie entfernst/)).toBeTruthy();
+  await fireEvent.press(screen.getByText("30 Tage"));
+  expect(mockDownloader.setKeepDays).toHaveBeenCalledWith(30);
+  expect(screen.getByText(/^Nach 30 Tagen verschwinden sie/)).toBeTruthy();
+  delete mockDownloader.getKeepDays;
 });
 
 it("says so if it can't be measured", async () => {

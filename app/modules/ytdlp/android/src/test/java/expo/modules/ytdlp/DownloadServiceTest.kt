@@ -214,6 +214,17 @@ class DownloadServiceTest {
         assertEquals(JobPhase.ERROR, job.phase)
     }
 
+    @Test
+    fun `says that downloads are waiting for Wi-Fi once nothing runs any more`() {
+        seedJob(DownloadJob("id-1", "https://youtu.be/x", "audio", "320").apply { phase = JobPhase.WAITING_FOR_WIFI })
+        DownloadQueue.isAppInForeground = { false }
+        controller.create()
+        controller.get().onStartCommand(null, 0, 1)
+        val title = context.resources.getQuantityString(R.plurals.notification_waiting_for_wifi, 1, 1)
+        assertEquals(title, pausedNotification()!!.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals(1, pausedNotification()!!.actions.size)
+    }
+
     // --- Android's time limit ---
 
     @Test
@@ -446,6 +457,7 @@ class DownloadServiceTest {
         assertEquals(context.getString(R.string.phase_converting), controller.get().phaseLabel(JobPhase.CONVERTING))
         assertEquals(context.getString(R.string.phase_merging), controller.get().phaseLabel(JobPhase.MERGING))
         assertEquals(context.getString(R.string.phase_waiting), controller.get().phaseLabel(JobPhase.WAITING))
+        assertEquals(context.getString(R.string.phase_waiting_for_wifi), controller.get().phaseLabel(JobPhase.WAITING_FOR_WIFI))
         assertEquals(context.getString(R.string.phase_paused), controller.get().phaseLabel(JobPhase.PAUSED))
         assertEquals(context.getString(R.string.phase_done), controller.get().phaseLabel(JobPhase.DONE))
         assertEquals(context.getString(R.string.phase_error), controller.get().phaseLabel(JobPhase.ERROR))
