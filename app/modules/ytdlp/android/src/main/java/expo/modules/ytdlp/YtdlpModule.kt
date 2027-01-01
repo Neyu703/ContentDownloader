@@ -11,12 +11,13 @@ import expo.modules.kotlin.activityresult.AppContextActivityResultLauncher
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.Locale
+import org.json.JSONObject
 
 private const val STATE_EVENT = "onStateChange"
 
@@ -60,13 +61,7 @@ class YtdlpModule : Module() {
             val metadata = text("title")?.let {
                 JobMetadata(it, text("thumbnail"), text("uploader"), (request["duration"] as Number?)?.toDouble(), text("uploadDate"), isLive = request["isLive"] as Boolean)
             }
-            val texts = { name: String -> (request[name] as List<*>).map { it as String } }
-            val options = DownloadOptions(
-                request["playsEverywhere"] as Boolean, texts("skipSegments"), texts("nameParts"), text("position"), text("subfolder"),
-                text("audioLanguage"), request["isPrivate"] as Boolean, request["splitChapters"] as Boolean,
-                (request["clip"] as Map<*, *>?)?.let { ClipRange((it["start"] as Number).toDouble(), (it["end"] as Number).toDouble()) },
-                text("subtitleLanguage"), request["evenLoudness"] as Boolean, request["asGif"] as Boolean
-            )
+            val options = DownloadOptions.fromJson(JSONObject(request))
             DownloadQueue.enqueue(
                 context, text("url")!!, text("format")!!, text("quality")!!, text("groupId"), text("groupTitle"), metadata, options
             )

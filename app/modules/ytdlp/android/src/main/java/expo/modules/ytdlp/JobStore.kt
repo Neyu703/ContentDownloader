@@ -44,7 +44,7 @@ object JobStore {
             groupId = json.text("groupId"),
             groupTitle = json.text("groupTitle"),
             createdAt = json.getLong("createdAt"),
-            options = json.optJSONObject("options")?.let(::restoreOptions) ?: DownloadOptions()
+            options = json.optJSONObject("options")?.let { DownloadOptions.fromJson(it) } ?: DownloadOptions()
         )
         job.title = json.text("title")
         job.thumbnail = json.text("thumbnail")
@@ -90,30 +90,11 @@ object JobStore {
         return job
     }
 
-    private fun restoreOptions(json: JSONObject) = DownloadOptions(
-        json.getBoolean("playsEverywhere"),
-        json.getJSONArray("skipSegments").texts(),
-        json.getJSONArray("nameParts").texts(),
-        json.text("position"),
-        json.text("subfolder"),
-        json.text("audioLanguage"),
-        json.optBoolean("isPrivate"),
-        json.optBoolean("splitChapters"),
-        json.optJSONObject("clip")?.let { ClipRange(it.getDouble("start"), it.getDouble("end")) },
-        json.text("subtitleLanguage"),
-        json.optBoolean("evenLoudness"),
-        json.optBoolean("asGif")
-    )
-
-    private fun JSONArray.texts(): List<String> = (0 until length()).map(::getString)
-
     private fun DownloadJob.fail(key: String?, params: Map<String, Any?>?) {
         phase = JobPhase.ERROR
         error = key
         errorParams = params
     }
-
-    private fun JSONObject.text(name: String): String? = if (isNull(name)) null else getString(name)
 
     private fun JSONObject.params(name: String): Map<String, Any?>? =
         optJSONObject(name)?.let { params -> params.keys().asSequence().associateWith { if (params.isNull(it)) null else params.get(it) } }
