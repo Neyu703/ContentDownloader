@@ -1,5 +1,5 @@
 import { Button, Field, Fold, IconButton, Notice, Segmented, Select, SwitchRow } from "@neyu703/react-lib/native";
-import { useId, useState } from "react";
+import { useId, type ReactNode } from "react";
 import { Image, Platform, Text, TextInput, View, type NativeSyntheticEvent, type TextInputKeyPressEventData } from "react-native";
 import { useTranslation } from "react-i18next";
 import { downloader } from "../downloader";
@@ -20,7 +20,7 @@ import { MediaExtrasFields } from "./MediaExtrasFields";
 import { PresetRow } from "./PresetRow";
 import { SearchSheet } from "./SearchSheet";
 import { ServerNotice } from "./ServerNotice";
-import { StorageSheet } from "./StorageSheet";
+import { StorageButton } from "./StorageButton";
 import { ThumbnailSaveButton } from "./ThumbnailSaveButton";
 
 /** The link field shows this many lines before it scrolls. */
@@ -32,6 +32,16 @@ const MAX_LINK_LINES = 5;
  */
 function isSubmitKeyPress(event: NativeSyntheticEvent<TextInputKeyPressEventData & { shiftKey?: boolean }>): boolean {
   return Platform.OS === "web" && event.nativeEvent.key === "Enter" && !event.nativeEvent.shiftKey;
+}
+
+/** A part of the form that folds in below the one before. */
+function Folded({ isOpen, children }: { isOpen: boolean; children: ReactNode }) {
+  const styles = useStyles();
+  return (
+    <Fold isOpen={isOpen}>
+      <View style={styles.foldedBelow}>{children}</View>
+    </Fold>
+  );
 }
 
 /** Link, format and quality, with a preview of what the link leads to. */
@@ -49,7 +59,6 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
   const languageId = useId();
   const downloadOptions = useDownloadOptions();
   const clipboardLink = useClipboardLink(form.url === "");
-  const [isStorageOpen, setIsStorageOpen] = useState(false);
   const languageOptions = form.audioLanguages.map((tag, index) => {
     const language = downloader.getLanguageName(shortenLanguageTag(tag, form.audioLanguages));
     return [tag, index === 0 ? translate("home.originalLanguage", { language }) : language] as const;
@@ -106,37 +115,29 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
         )}
       </Field>
 
-      <Fold isOpen={clipboardLink.isOffered}>
-        <View style={styles.foldedBelow}>
-          <Notice
-            tone="info"
-            action={{ label: translate("home.pasteAccessibilityLabel"), onClick: pasteOfferedLink }}
-            onDismiss={clipboardLink.dismiss}
-            dismissLabel={translate("home.dismissClipboardLink")}
-          >
-            {translate("home.clipboardLink")}
-          </Notice>
-        </View>
-      </Fold>
-      <Fold isOpen={linkCheck !== null}>
-        {linkCheck && (
-          <View style={styles.foldedBelow}>
-            <LinkStatus check={linkCheck} isSiteAccepted={!form.isUrlInvalid} onAcceptSite={form.acceptSite} onSearch={form.searchFor} />
-          </View>
-        )}
-      </Fold>
-      <Fold isOpen={knownEntry !== null}>
+      <Folded isOpen={clipboardLink.isOffered}>
+        <Notice
+          tone="info"
+          action={{ label: translate("home.pasteAccessibilityLabel"), onClick: pasteOfferedLink }}
+          onDismiss={clipboardLink.dismiss}
+          dismissLabel={translate("home.dismissClipboardLink")}
+        >
+          {translate("home.clipboardLink")}
+        </Notice>
+      </Folded>
+      <Folded isOpen={linkCheck !== null}>
+        {linkCheck && <LinkStatus check={linkCheck} isSiteAccepted={!form.isUrlInvalid} onAcceptSite={form.acceptSite} onSearch={form.searchFor} />}
+      </Folded>
+      <Folded isOpen={knownEntry !== null}>
         {knownEntry && (
-          <View style={styles.foldedBelow}>
-            <Notice tone="info">
-              {translate("home.knownLink", {
-                date: new Date(knownEntry.completedAt).toLocaleDateString(i18n.language),
-                format: (knownEntry.ext ?? (knownEntry.format === "audio" ? "mp3" : "mp4")).toUpperCase(),
-              })}
-            </Notice>
-          </View>
+          <Notice tone="info">
+            {translate("home.knownLink", {
+              date: new Date(knownEntry.completedAt).toLocaleDateString(i18n.language),
+              format: (knownEntry.ext ?? (knownEntry.format === "audio" ? "mp3" : "mp4")).toUpperCase(),
+            })}
+          </Notice>
         )}
-      </Fold>
+      </Folded>
       {/* The placeholder has the size of the result, so only the first opening moves anything. */}
       <Fold isOpen={preview !== null || (form.isPreviewLoading && !form.isUrlInvalid)}>
         <View style={[styles.previewCard, styles.foldedBelow]}>
@@ -164,23 +165,15 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
           </View>
         </View>
       </Fold>
-      <Fold isOpen={Boolean(preview?.info.isLive)}>
-        <View style={styles.foldedBelow}>
-          <Notice tone="info">{translate("home.isLive")}</Notice>
-        </View>
-      </Fold>
-      <Fold isOpen={Boolean(plan?.isConverted || plan?.isReduced)}>
-        {plan && (
-          <View style={styles.foldedBelow}>
-            <Notice tone="info">{plan.isConverted ? translate("home.willConvert") : translate("home.isReduced", { resolution: plan.resolution })}</Notice>
-          </View>
-        )}
-      </Fold>
-      <Fold isOpen={form.hasPreviewError}>
-        <View style={styles.foldedBelow}>
-          <Notice tone="info">{translate(form.isOffline ? "home.previewOffline" : "home.previewFailed")}</Notice>
-        </View>
-      </Fold>
+      <Folded isOpen={Boolean(preview?.info.isLive)}>
+        <Notice tone="info">{translate("home.isLive")}</Notice>
+      </Folded>
+      <Folded isOpen={Boolean(plan?.isConverted || plan?.isReduced)}>
+        {plan && <Notice tone="info">{plan.isConverted ? translate("home.willConvert") : translate("home.isReduced", { resolution: plan.resolution })}</Notice>}
+      </Folded>
+      <Folded isOpen={form.hasPreviewError}>
+        <Notice tone="info">{translate(form.isOffline ? "home.previewOffline" : "home.previewFailed")}</Notice>
+      </Folded>
       <Fold isOpen={Boolean(preview?.info.thumbnail)}>
         {preview?.info.thumbnail && (
           <ThumbnailSaveButton
@@ -226,9 +219,7 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
                 {translate("home.notEnoughSpace", { needed: formatMB(form.missingSpace.neededMB), free: formatMB(form.missingSpace.freeMB) })}
               </Notice>
               <View style={styles.jobErrorActions}>
-                <Button variant="plain" icon="pie-chart-outline" onClick={() => setIsStorageOpen(true)}>
-                  {translate("home.showStorage")}
-                </Button>
+                <StorageButton />
               </View>
             </View>
           )}
@@ -258,16 +249,13 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
           onChange={(isPrivate) => void saveDownloadOptions({ ...downloadOptions, isPrivate })}
         />
       </View>
-      <Fold isOpen={downloadOptions.isPrivate}>
-        <View style={styles.foldedBelow}>
-          <Notice tone="info">{translate("home.privateHint")}</Notice>
-        </View>
-      </Fold>
+      <Folded isOpen={downloadOptions.isPrivate}>
+        <Notice tone="info">{translate("home.privateHint")}</Notice>
+      </Folded>
       <SearchSheet media={form.search} onPick={form.pickSearchResult} />
-      <StorageSheet isOpen={isStorageOpen} onClose={() => setIsStorageOpen(false)} />
-      <Fold isOpen={error !== null}>
-        <View style={styles.foldedBelow}>{error && <Notice tone="error">{error}</Notice>}</View>
-      </Fold>
+      <Folded isOpen={error !== null}>
+        {error && <Notice tone="error">{error}</Notice>}
+      </Folded>
     </View>
   );
 }

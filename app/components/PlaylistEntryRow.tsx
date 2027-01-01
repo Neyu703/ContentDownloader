@@ -6,9 +6,7 @@ import { formatDuration, hasPositiveDuration } from "../lib/format";
 import { useLineLimit } from "../hooks/useLineLimit";
 import { useStyles } from "../styles/useStyles";
 import { displayTitle } from "../lib/title";
-import { Pop } from "../motion/Pop";
-import { useTheme } from "../theme/ThemeContext";
-import { Icon } from "./Icon";
+import { CheckMark } from "./CheckMark";
 
 export function PlaylistEntryRow({
   entry,
@@ -26,7 +24,6 @@ export function PlaylistEntryRow({
 }) {
   const styles = useStyles();
   const lines = useLineLimit();
-  const { colors } = useTheme();
   const { t: translate } = useTranslation();
   const details = [
     hasPositiveDuration(entry.duration) ? formatDuration(entry.duration) : null,
@@ -41,11 +38,7 @@ export function PlaylistEntryRow({
       accessibilityLabel={isKnown ? `${displayTitle(entry.title)}, ${translate("playlist.known")}` : displayTitle(entry.title)}
       aria-checked={checked}
     >
-      <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
-        <Pop isActive={checked} startsStill>
-          {checked && <Icon name="checkmark" size={18} color={colors.onAccent} />}
-        </Pop>
-      </View>
+      <CheckMark checked={checked} />
       {entry.thumbnail && (
         <Image testID="playlist-entry-thumbnail" source={{ uri: entry.thumbnail }} style={styles.playlistEntryThumbnail} />
       )}

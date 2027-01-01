@@ -25,7 +25,7 @@ export const HistoryRow = memo(function HistoryRow({
   isRestored,
   isSubmitting,
   isLocked,
-  selection,
+  isSelected,
   actions,
 }: {
   entry: HistoryEntry;
@@ -36,7 +36,8 @@ export const HistoryRow = memo(function HistoryRow({
   isRestored: boolean;
   isSubmitting: boolean;
   isLocked: boolean;
-  selection?: "selected" | "unselected";
+  /** Set while entries are being selected. */
+  isSelected?: boolean;
   /** Has to stay the same object between renders. */
   actions: HistoryRowActions;
 }) {
@@ -49,7 +50,7 @@ export const HistoryRow = memo(function HistoryRow({
           entry={entry}
           isSubmitting={isSubmitting}
           isLocked={isLocked}
-          selection={selection}
+          isSelected={isSelected}
           onRedownload={() => actions.onRedownload(entry)}
           onTogglePin={() => actions.onTogglePin(entry)}
           onRemove={() => actions.onRemove(entry)}
