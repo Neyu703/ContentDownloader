@@ -26,6 +26,8 @@ export interface DownloadOptions {
   isPrivate: boolean;
   /** Native only: a short vibration when a download ends while the app is open. */
   isVibrating: boolean;
+  /** Brings every audio file to the same loudness. */
+  isLoudnessEven: boolean;
 }
 
 export const DEFAULT_DOWNLOAD_OPTIONS: DownloadOptions = {
@@ -37,6 +39,7 @@ export const DEFAULT_DOWNLOAD_OPTIONS: DownloadOptions = {
   hasPlaylistFolders: false,
   isPrivate: false,
   isVibrating: true,
+  isLoudnessEven: false,
 };
 
 /** The known values of a stored list, each once, or `fallback` if it is none. */
@@ -59,6 +62,7 @@ function parseOptions(raw: string): DownloadOptions | null {
       hasPlaylistFolders: stored.hasPlaylistFolders === true,
       isPrivate: stored.isPrivate === true,
       isVibrating: stored.isVibrating !== false,
+      isLoudnessEven: stored.isLoudnessEven === true,
     };
   } catch {
     return null;

@@ -443,7 +443,9 @@ object DownloadQueue {
             // Only a preview knows the channel too, and it has already asked everything there is to know.
             val needsDate = "date" in job.options.nameParts && job.uploadDate == null
             if (job.title == null || job.uploader == null || needsDate) {
-                applyMetadata(job, whenOnline(job) { platform.fetchMetadata(job, cookiesPath) })
+                val found = whenOnline(job) { platform.fetchMetadata(job, cookiesPath) }
+                // A clip was named after its times, and has a length of its own.
+                applyMetadata(job, if (job.options.clip == null) found else found.copy(title = job.title ?: found.title, duration = job.duration))
             }
             DebugLog.add("job ${job.id}: title=\"${job.title}\"")
             if (job.shouldStop) return
@@ -454,6 +456,7 @@ object DownloadQueue {
             advance(job, JobPhase.DOWNLOADING)
 
             downloadWithRetry(platform, job, outputDir, ext, cookiesPath)
+            if (job.options.evenLoudness && job.format == "audio") evenOutLoudness(context, job)
             val tracks = if (job.options.splitChapters) splitIntoTracks(context, job, outputDir) else emptyList()
             val results = tracks.ifEmpty { listOf(job) }
             results.forEach { saveAutomatically(context, it, job) }
@@ -530,6 +533,19 @@ object DownloadQueue {
         File(context.cacheDir, OUTPUT_DIR_NAME).listFiles()
             ?.filter { job.hasStarted(it) && it.absolutePath != job.filePath }
             ?.forEach { it.delete() }
+    }
+
+    /** The file is good without it too, so a failure is only noted down. */
+    private fun evenOutLoudness(context: Context, job: DownloadJob) {
+        advance(job, JobPhase.CONVERTING)
+        job.lastLineKey = "job.eveningLoudness"
+        touch()
+        try {
+            DebugLog.add("job ${job.id}: loudness changed by ${MediaFiles.evenOutLoudness(context, File(job.filePath!!), job.quality)} dB")
+        } catch (error: Exception) {
+            DebugLog.addError("job ${job.id}: loudness left as it is", error)
+        }
+        job.lastLineKey = null
     }
 
     /**
@@ -671,8 +687,28 @@ object DownloadQueue {
             "duration" to (metadata.duration ?: 0.0),
             "uploadDate" to metadata.uploadDate,
             "formats" to metadata.formats,
-            "chapterCount" to metadata.chapterCount
+            "chapterCount" to metadata.chapterCount,
+            "subtitles" to metadata.subtitles,
+            "automaticCaptions" to metadata.automaticCaptions,
+            "language" to metadata.language
         )
+    }
+
+    /** Saves the subtitles of a video as an SRT file and returns the address of the copy. */
+    suspend fun saveSubtitles(context: Context, url: String, language: String, baseName: String): String = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
+        val platform = detectPlatform(url) ?: throw IllegalArgumentException("errors.invalidUrl")
+        prepare(appContext)
+        val id = "subtitles-${UUID.randomUUID()}"
+        try {
+            val request = platform.subtitlesRequest(language, File(appContext.cacheDir, "$id.%(ext)s").path, CookiesStore.path(appContext))
+            engine.executeQuery(request, id, System.currentTimeMillis() + QUERY_TIMEOUT_MS)
+            val file = File(appContext.cacheDir, "$id.$language.srt")
+            check(file.exists()) { "errors.subtitlesFailed" }
+            MediaStoreSaver.saveToDownloads(appContext, file.path, "$baseName.$language.srt", "application/x-subrip")
+        } finally {
+            appContext.cacheDir.listFiles { file -> file.name.startsWith(id) }?.forEach { it.delete() }
+        }
     }
 
     fun cancelLookup(requestId: String) {

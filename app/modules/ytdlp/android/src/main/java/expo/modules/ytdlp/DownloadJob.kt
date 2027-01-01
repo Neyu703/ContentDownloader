@@ -29,7 +29,13 @@ data class JobMetadata(
     val uploadDate: String? = null,
     /** JSON of what the source offers, handed on to the app as it is. */
     val formats: String? = null,
-    val chapterCount: Int = 0
+    val chapterCount: Int = 0,
+    /** Language tags of the subtitles someone has written. */
+    val subtitles: List<String> = emptyList(),
+    /** The same for generated ones, translations included. */
+    val automaticCaptions: List<String> = emptyList(),
+    /** What is spoken, as far as the source says so. */
+    val language: String? = null
 )
 
 /** One-time preparation of the bundled binaries. Mirrored by `SetupPhase` in app/downloader/types.ts. */

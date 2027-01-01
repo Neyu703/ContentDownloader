@@ -270,6 +270,22 @@ describe("pollJob (driven via enqueue + fake timers)", () => {
     expect(decodeURIComponent(listener.mock.calls.at(-1)![0][0].result)).toContain("?name=Band - My Song - 2026-12-24 - 720p");
   });
 
+  it("cuts no segments out of a part, and names it after its times", async () => {
+    const downloader = freshDownloader({ isSkippingSegments: true, isLoudnessEven: true });
+    jest
+      .mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse({ service: "content-downloader-server" }))
+      .mockResolvedValueOnce(jsonResponse({ jobId: "job-1" }));
+    await downloader.enqueue({ url: "u", format: "audio", quality: "320", clip: { start: 11, end: 40 } });
+    const [, sent] = jest.mocked(fetch).mock.calls.at(-1)!;
+    expect(JSON.parse(sent!.body as string)).toMatchObject({ clip: { start: 11, end: 40 }, skipSegments: [], evenLoudness: true });
+    const listener = jest.fn();
+    downloader.subscribe(listener);
+    jest.mocked(fetch).mockResolvedValueOnce(jsonResponse({ stage: "done", resultId: "r1", title: "My Song", ext: "mp3" }));
+    await jest.advanceTimersByTimeAsync(600);
+    expect(listener.mock.calls.at(-1)![0][0].title).toBe("My Song (0:11–0:40)");
+  });
+
   it("numbers the entries of a playlist in the file name and the tags", async () => {
     const downloader = freshDownloader({ isNumberingPlaylists: true });
     jest
@@ -1074,6 +1090,21 @@ describe("saveThumbnail", () => {
     await freshDownloader().saveThumbnail({ ...video, title: "Song" });
     expect(link.download).toBe("Song.webp");
     Reflect.deleteProperty(global, "document");
+  });
+
+  it("saves subtitles under the title, or throws the server's error", async () => {
+    const link = { href: "", download: "", click: jest.fn() };
+    Object.assign(global, { document: { createElement: () => link } });
+    URL.createObjectURL = jest.fn(() => "blob:x");
+    URL.revokeObjectURL = jest.fn();
+    jest.mocked(fetch).mockResolvedValue({ ok: true, blob: async () => ({}) } as Response);
+    await freshDownloader().saveSubtitles({ url: "u", title: "Song" }, "de");
+    expect(link.download).toBe("Song.de.srt");
+    await freshDownloader().saveSubtitles({ url: "u", title: null }, "en-orig");
+    expect(link.download).toBe("subtitles.en-orig.srt");
+    Reflect.deleteProperty(global, "document");
+    jest.mocked(fetch).mockResolvedValue(jsonResponse({ errorKey: "errors.subtitlesFailed" }, false));
+    await expect(freshDownloader().saveSubtitles({ url: "u", title: null }, "de")).rejects.toThrow("Untertitel");
   });
 
   it("throws the server's error", async () => {

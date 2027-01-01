@@ -25,7 +25,7 @@ import { readReport } from "./report.js";
 import { isHttpOrHttps } from "./utils.js";
 import { getWifiStatus, isWifiAccessAvailable, setWifiAccess } from "./wifi/access.js";
 import { isPaired, pairDevice, removeDevice } from "./wifi/devices.js";
-import { isPlaylistCapable, type MediaFormat, type Platform } from "./platforms/Platform.js";
+import { isPlaylistCapable, type ClipRange, type MediaFormat, type Platform } from "./platforms/Platform.js";
 
 fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
 
@@ -263,6 +263,25 @@ async function handleThumbnail(res: ServerResponse, query: URLSearchParams): Pro
   }
 }
 
+/** The subtitles of a video as an SRT file. */
+async function handleSubtitles(res: ServerResponse, query: URLSearchParams): Promise<void> {
+  const platform = requirePlatform(query.get("url"), res);
+  if (!platform) return;
+
+  const language = parseLanguageTag(query.get("language"));
+  try {
+    const subtitles = language ? await platform.fetchSubtitles(language) : null;
+    if (subtitles === null) {
+      sendJson(res, 502, { errorKey: "errors.subtitlesFailed" });
+      return;
+    }
+    res.writeHead(200, { "Content-Type": "application/x-subrip; charset=utf-8" });
+    res.end(subtitles);
+  } catch (err) {
+    respondWithPlatformError(res, platform, err);
+  }
+}
+
 /** Null unless `url` answers with a picture. */
 async function fetchPicture(url: string | null): Promise<{ type: string; data: Buffer } | null> {
   if (!url || !isHttpOrHttps(new URL(url))) return null;
@@ -307,6 +326,15 @@ async function handleSearch(res: ServerResponse, query: URLSearchParams): Promis
   }
 }
 
+function parseLanguageTag(value: unknown): string | undefined {
+  return typeof value === "string" && LANGUAGE_TAG_PATTERN.test(value) ? value : undefined;
+}
+
+function parseClip(value: unknown): ClipRange | undefined {
+  const { start, end } = (value ?? {}) as Partial<Record<keyof ClipRange, unknown>>;
+  return typeof start === "number" && typeof end === "number" && start >= 0 && end > start ? { start, end } : undefined;
+}
+
 async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise<void> {
   await withJsonBody(req, res, (body) => {
     const { format, quality } = body ?? {};
@@ -328,8 +356,11 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
       // They end up in yt-dlp's command, so only known ones may pass.
       skipSegments: SEGMENT_KINDS.filter((kind) => wantedSegments.includes(kind)),
       // Part of a command too.
-      audioLanguage: typeof body?.audioLanguage === "string" && LANGUAGE_TAG_PATTERN.test(body.audioLanguage) ? body.audioLanguage : undefined,
+      audioLanguage: parseLanguageTag(body?.audioLanguage),
       splitChapters: body?.splitChapters === true,
+      clip: parseClip(body?.clip),
+      subtitleLanguage: parseLanguageTag(body?.subtitleLanguage),
+      evenLoudness: body?.evenLoudness === true,
       trackNumber: Number.isSafeInteger(body?.trackNumber) ? Number(body?.trackNumber) : undefined,
     };
 
@@ -628,6 +659,7 @@ const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: Ser
     if (method === "POST" && pathname === "/api/wifi") return await handlePostWifi(req, res);
     if (method === "GET" && pathname === "/api/info") return await handleInfo(res, searchParams);
     if (method === "GET" && pathname === "/api/thumbnail") return await handleThumbnail(res, searchParams);
+    if (method === "GET" && pathname === "/api/subtitles") return await handleSubtitles(res, searchParams);
     if (method === "GET" && pathname === "/api/search") return await handleSearch(res, searchParams);
     if (method === "GET" && pathname === "/api/playlist-info") return await handlePlaylistInfo(res, searchParams);
     if (method === "POST" && pathname === "/api/convert") return await handleConvert(req, res);

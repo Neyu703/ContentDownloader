@@ -46,6 +46,8 @@ function toJobState(job: NativeJob): JobState {
     audioLanguage: job.options.audioLanguage,
     isPrivate: job.options.isPrivate,
     splitChapters: job.options.splitChapters,
+    clip: job.options.clip,
+    subtitleLanguage: job.options.subtitleLanguage,
   };
 }
 
@@ -160,13 +162,17 @@ export const downloader: Downloader = {
       duration: request.durationSeconds ?? null,
       uploadDate: request.uploadDate ?? null,
       playsEverywhere: options.playsEverywhere,
-      skipSegments: segmentsToSkip(options),
+      // Their times belong to the whole video.
+      skipSegments: request.clip ? [] : segmentsToSkip(options),
       nameParts: options.nameParts,
       position: (options.isNumberingPlaylists && request.playlistPosition) || null,
       subfolder: (options.hasPlaylistFolders && (request.groupTitle || (request.splitChapters && request.title))) || null,
       audioLanguage: request.audioLanguage ?? null,
       isPrivate: request.isPrivate || options.isPrivate,
       splitChapters: request.splitChapters ?? false,
+      clip: request.clip ?? null,
+      subtitleLanguage: request.subtitleLanguage ?? null,
+      evenLoudness: options.isLoudnessEven,
     });
   },
 
@@ -265,6 +271,11 @@ export const downloader: Downloader = {
   readTags: (job: JobState) => Ytdlp.readTags(job.result!),
 
   writeTags: (job: JobState, { title, artist, album }) => Ytdlp.writeTags(job.result!, title, artist, album),
+
+  async saveSubtitles({ url, title }, language) {
+    await ensureInitialized();
+    await withTranslatedErrors(["errors.subtitlesFailed", "errors.lookupTimedOut"], Ytdlp.saveSubtitles(url, language, sanitizeFilename(displayTitle(title) ?? "subtitles")));
+  },
 
   async saveThumbnail({ thumbnail, title }) {
     await Ytdlp.saveThumbnail(thumbnail, sanitizeFilename(displayTitle(title) ?? "thumbnail"));

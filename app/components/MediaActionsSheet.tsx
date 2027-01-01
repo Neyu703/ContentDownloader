@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ListRow, Notice, Sheet } from "@neyu703/react-lib/native";
 import { downloader } from "../downloader";
 import { FORMAT_OPTIONS, QUALITY_OPTIONS } from "../downloader/mediaOptions";
-import type { MediaFormat } from "../downloader/types";
+import type { ClipRange, MediaFormat } from "../downloader/types";
 import { normalizeUrl } from "../lib/platformDetection";
 import { displayTitle } from "../lib/title";
 import { useStyles } from "../styles/useStyles";
@@ -19,6 +19,7 @@ export interface MediaItem {
   uploader?: string | null;
   thumbnail?: string | null;
   isPrivate?: boolean;
+  clip?: ClipRange | null;
 }
 
 /** Browsers on a desktop often cannot share. */
@@ -67,8 +68,8 @@ export function MediaActionsSheet({
     setError(null);
     setIsStarting(true);
     try {
-      const { url, title, uploader, thumbnail, isPrivate } = media;
-      await downloader.enqueue({ url, format, quality, title, uploader, thumbnail, isPrivate });
+      const { url, title, uploader, thumbnail, isPrivate, clip } = media;
+      await downloader.enqueue({ url, format, quality, title, uploader, thumbnail, isPrivate, clip });
       onClose();
       onStarted?.();
     } catch (err) {

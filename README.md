@@ -53,6 +53,9 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Error report when something goes wrong: share or save the log on Android, download it from the failed job in the browser
 - See which yt-dlp is in use and update it from the settings
 - Pick the audio track of videos with several languages
+- Only a part of a video, from one time to another
+- Subtitles inside the video or on their own as an SRT file, generated ones included
+- All audio files equally loud, if you like
 - Split a mix or album with chapters into numbered tracks; without splitting, the chapters stay in the file as marks
 - Correct title, artist and album of a finished audio file, with a suggestion for titles like "Artist - Song"
 - See how much space the downloads take, and a warning before one no longer fits

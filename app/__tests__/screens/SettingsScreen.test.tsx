@@ -508,6 +508,8 @@ describe("files", () => {
     await renderSettings();
     await fireEvent.press(screen.getByRole("switch", { name: "Überall abspielbar" }));
     expect(JSON.parse((await AsyncStorage.getItem("contentdownloader.downloadOptions"))!)).toMatchObject({ playsEverywhere: true });
+    await fireEvent.press(screen.getByRole("switch", { name: "Gleiche Lautstärke" }));
+    expect(JSON.parse((await AsyncStorage.getItem("contentdownloader.downloadOptions"))!)).toMatchObject({ isLoudnessEven: true });
     await fireEvent.press(screen.getByText("Werbung im Video entfernen"));
     await fireEvent.press(screen.getByRole("switch", { name: "Werbung im Video entfernen" }));
     await fireEvent.press(screen.getByRole("button", { name: "Zurück zu Einstellungen" }));

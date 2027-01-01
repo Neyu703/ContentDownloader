@@ -46,6 +46,7 @@ export function startHistoryRecording(): () => void {
           thumbnail: job.thumbnail ?? null,
           result: job.result,
           ext: job.ext,
+          clip: job.clip ?? undefined,
           createdAt: job.createdAt,
           completedAt: job.updatedAt,
         }))

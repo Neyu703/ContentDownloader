@@ -7,6 +7,7 @@ import { displayTitle } from "../lib/title";
 import { composeFileName } from "../lib/fileName";
 import { autoSaveSetting } from "./autoSavePreference";
 import { loadDownloadOptions, segmentsToSkip } from "./downloadOptions";
+import { clipTitle } from "../lib/clip";
 import { notifyEnded, requestFinishedNotifications } from "./finishedNotification";
 import { forgetJob, loadJob, loadJobs, storeJob } from "./jobStore.web";
 import type { AudioTags, Downloader, DownloadRequest, EngineStatus, JobPhase, JobState, PlaylistEntry, PlaylistInfo, PreviewPatch, ServerAccess, SetupState, StorageStatus, VideoInfo, WifiStatus } from "./types";
@@ -289,7 +290,7 @@ async function applyAnswer(id: string, res: Response): Promise<void> {
     if (job.tracks) {
       for (const track of replaceByTracks(known, job.title, job.tracks)) finish(track.id, track.id, track.title!, track.playlistPosition);
     } else {
-      finish(id, job.resultId, job.title);
+      finish(id, job.resultId, clipTitle(job.title, known.clip));
     }
     return;
   }
@@ -359,7 +360,9 @@ export const downloader: Downloader = {
       ...request,
       trackNumber: playlistPosition && Number(playlistPosition),
       playsEverywhere: options.playsEverywhere,
-      skipSegments: segmentsToSkip(options),
+      // Their times belong to the whole video.
+      skipSegments: request.clip ? [] : segmentsToSkip(options),
+      evenLoudness: options.isLoudnessEven,
     });
     const now = Date.now();
     const lastPosition = Math.max(0, ...Array.from(jobs.values(), positionOf));
@@ -388,6 +391,8 @@ export const downloader: Downloader = {
       audioLanguage: request.audioLanguage ?? null,
       isPrivate: request.isPrivate || options.isPrivate,
       splitChapters: request.splitChapters,
+      clip: request.clip,
+      subtitleLanguage: request.subtitleLanguage,
     };
     jobs.set(jobId, job);
     storeJob(job);
@@ -530,6 +535,12 @@ export const downloader: Downloader = {
     }
     if (!res.ok) throw new Error(i18n.t("errors.unknown"));
     return true;
+  },
+
+  async saveSubtitles({ url, title }, language) {
+    const res = await serverFetch(`/api/subtitles?url=${encodeURIComponent(url)}&language=${encodeURIComponent(language)}`);
+    if (!res.ok) throw new Error(await parseError(res));
+    saveBlob(`${sanitizeFilename(displayTitle(title) ?? "subtitles")}.${language}.srt`, await res.blob());
   },
 
   async saveThumbnail({ url, title }) {

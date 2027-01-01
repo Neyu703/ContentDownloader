@@ -31,6 +31,7 @@ it("maps every video of the history to its latest entry", async () => {
   await appendHistoryEntries([
     { ...entry, id: "old", completedAt: 1 },
     { ...entry, id: "new", url: "https://youtube.com/watch?v=a", completedAt: 2 },
+    { ...entry, id: "part", clip: { start: 0, end: 5 }, completedAt: 3 },
   ]);
   const known = await loadKnownMedia();
   expect([...known.keys()]).toEqual(["youtube:a"]);

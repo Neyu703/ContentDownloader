@@ -3,6 +3,7 @@ package expo.modules.ytdlp.platforms
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import com.yausername.youtubedl_android.YoutubeDLResponse
 import expo.modules.ytdlp.DownloadJob
+import expo.modules.ytdlp.ClipRange
 import expo.modules.ytdlp.DownloadOptions
 import expo.modules.ytdlp.DownloadQueue
 import expo.modules.ytdlp.JobMetadata
@@ -113,7 +114,7 @@ class BasePlatformTest {
             response("""{"title":"A Title","upload_date":"20261224"}""" + "\n$formats")
 
         assertEquals(JobMetadata("A Title", null, uploadDate = "20261224", formats = formats), tiktok().fetchMetadata(job))
-        assertEquals(2, request.captured.buildCommand().count { it == "--print" })
+        assertEquals(4, request.captured.buildCommand().count { it == "--print" })
         verify(exactly = 1) { engine.execute(any(), any(), any(), null) }
     }
 
@@ -276,5 +277,26 @@ class BasePlatformTest {
         val place = command.indexOf("--print-to-file")
         assertEquals(listOf("after_move:%(chapters)j", "/out/50%%/id-1.chapters.json"), command.subList(place + 1, place + 3))
         assertTrue("--embed-chapters" in command)
+    }
+
+    @Test
+    fun `loads only a part, without the chapters of the whole`() {
+        val job = DownloadJob("id-1", "https://youtu.be/x", "video", "best", options = DownloadOptions(clip = ClipRange(10.5, 40.0)))
+        val options = YouTube(job.url).requestOptions(job, "/out/id-1.%(ext)s", null)
+        assertTrue("--download-sections" to "*10.5-40.0" in options)
+        assertTrue("--no-embed-chapters" to null in options)
+    }
+
+    @Test
+    fun `puts subtitles into videos only, and asks for them alone as SRT`() {
+        fun optionsFor(format: String): List<Pair<String, String?>> {
+            val job = DownloadJob("id-1", "https://youtu.be/x", format, "best", options = DownloadOptions(subtitleLanguage = "de"))
+            return YouTube(job.url).requestOptions(job, "/out/id-1.%(ext)s", null)
+        }
+        assertTrue(listOf("--sub-langs" to "de", "--embed-subs" to null, "--ignore-errors" to null).all { it in optionsFor("video") })
+        assertFalse("--embed-subs" to null in optionsFor("audio"))
+
+        val command = tiktok().subtitlesRequest("de", "/out/a.%(ext)s").buildCommand()
+        assertTrue(command.containsAll(listOf("--skip-download", "--write-auto-subs", "--convert-subs", "srt", "/out/a.%(ext)s")))
     }
 }

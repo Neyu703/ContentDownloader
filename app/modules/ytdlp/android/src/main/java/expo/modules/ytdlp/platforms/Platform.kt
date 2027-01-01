@@ -18,6 +18,8 @@ interface Platform {
      * request and DownloadQueue's reproducible command log draw from them.
      */
     fun requestOptions(job: DownloadJob, outputTemplate: String, cookiesPath: String? = null): List<Pair<String, String?>>
+    /** The call that writes the subtitles in this language beside [outputTemplate], as an SRT file. */
+    fun subtitlesRequest(language: String, outputTemplate: String, cookiesPath: String? = null): YoutubeDLRequest
     /** Whether a failed download attempt is worth retrying, or is a known-permanent failure. */
     fun isRetryableError(error: Throwable): Boolean
     fun describeError(error: Throwable, hasCookies: Boolean): Pair<String, Map<String, Any?>?>

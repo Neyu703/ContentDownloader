@@ -327,6 +327,72 @@ describe("preview debounce", () => {
     expect(toggle()).not.toBeChecked();
   });
 
+  describe("parts and subtitles", () => {
+    const INFO = { title: "Talk", duration: 100, thumbnail: null, uploader: null, chapterCount: 3, subtitles: ["de"], automaticCaptions: ["en-orig", "de", "fr"], language: "en" };
+    const enter = async (link = "https://youtu.be/abc") => {
+      await fireEvent.changeText(screen.getByLabelText("Link zum Herunterladen"), link);
+      await act(() => jest.advanceTimersByTimeAsync(600));
+    };
+    const start = () => fireEvent.press(screen.getByText("Herunterladen"));
+    const clipSwitch = () => screen.getByRole("switch", { name: "Nur einen Ausschnitt laden" });
+    const show = async (info: object = INFO) => {
+      const saveSubtitles = jest.fn().mockResolvedValue(undefined);
+      mockDownloader = makeDownloader({ getVideoInfo: jest.fn().mockResolvedValue(info), updateJobPreview: jest.fn(), saveSubtitles });
+      await render(<HomeScreen />);
+      await enter();
+      return saveSubtitles;
+    };
+
+    it("loads only the part between two times, and starts anew with the next link", async () => {
+      await show();
+      expect(screen.getByText("In 3 Titel aufteilen")).toBeTruthy();
+      await fireEvent.press(clipSwitch());
+      expect(screen.getByLabelText("Bis").props.value).toBe("1:40");
+      await fireEvent.changeText(screen.getByLabelText("Von"), "0:30");
+      await fireEvent.changeText(screen.getByLabelText("Bis"), "0:20");
+      expect(screen.getByText(/spätestens bei 1:40/)).toBeTruthy();
+      await fireEvent.changeText(screen.getByLabelText("Bis"), "0:45,5");
+      await start();
+      expect(mockDownloader.enqueue).toHaveBeenLastCalledWith(
+        expect.objectContaining({ clip: { start: 30, end: 45.5 }, title: "Talk (0:30–0:46)", durationSeconds: 15.5, splitChapters: false })
+      );
+      await enter("https://youtu.be/def");
+      expect(clipSwitch()).not.toBeChecked();
+      await fireEvent.press(clipSwitch());
+      await fireEvent.press(clipSwitch());
+      await start();
+      expect(mockDownloader.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ clip: null, title: "Talk", durationSeconds: 100 }));
+    });
+
+    it("puts the chosen subtitles into the video, or saves them on their own", async () => {
+      const saveSubtitles = await show();
+      await fireEvent.press(screen.getByText("Video (MP4)"));
+      await fireEvent.press(screen.getByText("Keine"));
+      await fireEvent.press(screen.getByText("Sprache en (automatisch)"));
+      await fireEvent.press(screen.getByText("Als SRT-Datei speichern"));
+      expect(saveSubtitles).toHaveBeenCalledWith(expect.objectContaining({ url: "https://youtu.be/abc", title: "Talk" }), "en-orig");
+      await start();
+      expect(mockDownloader.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ subtitleLanguage: "en-orig" }));
+    });
+
+    it("leaves them out again", async () => {
+      await show();
+      await fireEvent.press(screen.getByText("Video (MP4)"));
+      await fireEvent.press(screen.getByText("Keine"));
+      await fireEvent.press(screen.getByText("Sprache de"));
+      await fireEvent.press(screen.getByText("Sprache de"));
+      await fireEvent.press(screen.getByText("Keine"));
+      await start();
+      expect(mockDownloader.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ subtitleLanguage: null }));
+    });
+
+    it("offers neither with a server that knows neither", async () => {
+      await show({ ...INFO, subtitles: undefined, automaticCaptions: undefined });
+      expect(screen.queryByText("Keine")).toBeNull();
+      expect(screen.queryByRole("switch", { name: "Nur einen Ausschnitt laden" })).toBeNull();
+    });
+  });
+
   it("warns beforehand when a download will not fit, and shows the storage", async () => {
     const getVideoInfo = jest.fn().mockResolvedValue({ title: "A Video", duration: 3600, thumbnail: null, uploader: null });
     const getStorage = jest.fn().mockResolvedValue({ usedMB: 7, freeMB: 100 });

@@ -67,6 +67,7 @@ describe("loadHistory", () => {
     ["thumbnail", { thumbnail: 42 }],
     ["result", { result: 42 }],
     ["ext", { ext: "wav" }],
+    ["clip", { clip: { start: 5 } }],
     ["createdAt", { createdAt: "not a number" }],
     ["completedAt", { completedAt: "not a number" }],
   ])("rejects an entry with an invalid %s field", async (_field, overrides) => {

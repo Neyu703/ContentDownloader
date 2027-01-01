@@ -17,9 +17,9 @@ it.each([null, "not json", "null", "3", "{}"])("falls back to the defaults for %
 it("keeps what it knows, each once", async () => {
   await AsyncStorage.setItem(
     KEY,
-    JSON.stringify({ playsEverywhere: true, isSkippingSegments: true, segmentKinds: ["intro", "ads"], nameParts: ["date", "title", "date", 3], isNumberingPlaylists: true, hasPlaylistFolders: "yes", isPrivate: true })
+    JSON.stringify({ playsEverywhere: true, isSkippingSegments: true, segmentKinds: ["intro", "ads"], nameParts: ["date", "title", "date", 3], isNumberingPlaylists: true, hasPlaylistFolders: "yes", isPrivate: true, isLoudnessEven: true })
   );
-  expect(await loadDownloadOptions()).toEqual({ playsEverywhere: true, isSkippingSegments: true, segmentKinds: ["intro"], nameParts: ["date", "title"], isNumberingPlaylists: true, hasPlaylistFolders: false, isPrivate: true, isVibrating: true });
+  expect(await loadDownloadOptions()).toEqual({ playsEverywhere: true, isSkippingSegments: true, segmentKinds: ["intro"], nameParts: ["date", "title"], isNumberingPlaylists: true, hasPlaylistFolders: false, isPrivate: true, isVibrating: true, isLoudnessEven: true });
 });
 
 it("skips nothing while that is off", () => {

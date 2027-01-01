@@ -139,6 +139,7 @@ export function HistoryScreen() {
           title: entry.title,
           uploader: entry.uploader,
           thumbnail: entry.thumbnail,
+          clip: entry.clip,
         });
         setSelectedIds((ids) => ids && new Set([...ids].filter((id) => id !== entry.id)));
       }

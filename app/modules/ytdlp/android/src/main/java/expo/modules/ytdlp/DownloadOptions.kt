@@ -1,5 +1,8 @@
 package expo.modules.ytdlp
 
+/** A part of a video, in seconds from its start. */
+data class ClipRange(val start: Double, val end: Double)
+
 /** What applies to a download next to its format and quality; mirrors app/downloader/downloadOptions.ts. */
 data class DownloadOptions(
     /** H.264 and AAC, converted only if the source has neither. */
@@ -17,7 +20,13 @@ data class DownloadOptions(
     /** Keeps the name out of notifications. */
     val isPrivate: Boolean = false,
     /** Makes one file per chapter. */
-    val splitChapters: Boolean = false
+    val splitChapters: Boolean = false,
+    /** Only this part. */
+    val clip: ClipRange? = null,
+    /** Language tag of the subtitles to put into a video. */
+    val subtitleLanguage: String? = null,
+    /** Brings an audio file to the same loudness as all others. */
+    val evenLoudness: Boolean = false
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
         "playsEverywhere" to playsEverywhere,
@@ -27,6 +36,9 @@ data class DownloadOptions(
         "subfolder" to subfolder,
         "audioLanguage" to audioLanguage,
         "isPrivate" to isPrivate,
-        "splitChapters" to splitChapters
+        "splitChapters" to splitChapters,
+        "clip" to clip?.let { mapOf("start" to it.start, "end" to it.end) },
+        "subtitleLanguage" to subtitleLanguage,
+        "evenLoudness" to evenLoudness
     )
 }

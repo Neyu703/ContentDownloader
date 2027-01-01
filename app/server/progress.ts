@@ -30,6 +30,14 @@ export function parseSizeToMB(text: string): number | null {
   return value * multiplier;
 }
 
+/** ffmpeg loads the parts of a video, and only says how far it has come in them. */
+export function parseClipProgress(line: string, length: number): ProgressUpdate | null {
+  const time = /\btime=(\d+):(\d+):([\d.]+)/.exec(line);
+  if (!time) return null;
+  const pct = Math.min(100, ((Number(time[1]) * 3600 + Number(time[2]) * 60 + Number(time[3])) / length) * 100);
+  return { stage: "downloading", messageKey: "job.downloading", messageParams: { percent: pct.toFixed(1) }, progress: pct };
+}
+
 /** Interprets one line of yt-dlp's --newline output as a progress update, or null if it's not one. */
 export function parseProgressLine(line: string, format: MediaFormat): ProgressUpdate | null {
   const downloadMatch = line.match(DOWNLOAD_PROGRESS_PATTERN);

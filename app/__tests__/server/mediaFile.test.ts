@@ -3,7 +3,7 @@ jest.mock("../../server/utils.js", () => ({ spawnForOutput: jest.fn() }));
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { readResolution, readTags, splitByChapters, writeTags } from "../../server/mediaFile.js";
+import { evenOutLoudness, loudnessGain, readResolution, readTags, splitByChapters, writeTags } from "../../server/mediaFile.js";
 import { spawnForOutput } from "../../server/utils.js";
 
 it.each([
@@ -19,6 +19,23 @@ it.each([
 it("does without ffprobe", async () => {
   jest.mocked(spawnForOutput).mockRejectedValueOnce(new Error("ENOENT"));
   await expect(readResolution("a.mp4")).resolves.toBeNull();
+});
+
+/** What ffmpeg's loudnorm filter writes at the end. */
+const loudnessReport = (loudness: string, peak: string) => `[Parsed_loudnorm_0]\n{\n\t"input_i" : "${loudness}",\n\t"input_tp" : "${peak}"\n}`;
+
+it.each([
+  ["a quiet file", "-20.00", "-9.00", 6],
+  ["a quiet file with a loud peak", "-20.00", "-3.50", 2.5],
+  ["a loud file", "-8.25", "0.50", -5.75],
+  ["next to no difference", "-14.20", "-3.00", 0],
+  ["silence", "-inf", "-inf", 0],
+])("works out the gain for %s", (_name, loudness, peak, gain) => {
+  expect(loudnessGain(loudnessReport(loudness, peak))).toBe(gain);
+});
+
+it("changes nothing without a report", () => {
+  expect(loudnessGain("")).toBe(0);
 });
 
 describe("tags and chapters", () => {
@@ -68,10 +85,28 @@ describe("tags and chapters", () => {
     await writeTags(mp3, { title: "T", artist: "A", album: "" });
     expect(calls).toEqual([
       ["-i", mp3, "-map", "0", "-dn", "-ignore_unknown", "-c", "copy", "-map_chapters", "0", "-id3v2_version", "3",
-        "-metadata", "title=T", "-metadata", "artist=A", "-metadata", "album=", path.join(folder, "a.tags.mp3")],
+        "-metadata", "title=T", "-metadata", "artist=A", "-metadata", "album=", path.join(folder, "a.changed.mp3")],
     ]);
     expect(fs.readFileSync(mp3, "utf-8")).toBe("changed");
     expect(fs.readdirSync(folder)).toEqual(["a.mp3"]);
+  });
+
+  it.each([
+    ["a.mp3", ["-c:a", "libmp3lame", "-b:a", "192k"]],
+    ["a.flac", ["-c:a", "flac"]],
+  ])("evens out the loudness of %s as a whole", async (name, encoder) => {
+    const song = file(name);
+    jest.mocked(spawnForOutput).mockResolvedValueOnce(loudnessReport("-20.00", "-9.00"));
+    await expect(evenOutLoudness(song, "192")).resolves.toBe(6);
+    expect(calls[0].join(" ")).toContain([...encoder, "-af", "volume=6dB"].join(" "));
+    expect(fs.readFileSync(song, "utf-8")).toBe("changed");
+  });
+
+  it("does not encode a file again that is as loud as it should be", async () => {
+    const song = file("a.mp3");
+    jest.mocked(spawnForOutput).mockResolvedValueOnce(loudnessReport("-14.00", "-3.00"));
+    await expect(evenOutLoudness(song, "192")).resolves.toBe(0);
+    expect(calls).toEqual([]);
   });
 
   it("leaves the file alone if that fails", async () => {

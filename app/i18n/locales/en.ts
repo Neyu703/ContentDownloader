@@ -11,6 +11,15 @@ export const en: typeof de = {
     settings: "Settings",
   },
   home: {
+    automaticSubtitles: "{{language}} (automatic)",
+    subtitlesLabel: "Subtitles",
+    noSubtitles: "None",
+    saveSubtitles: "Save as an SRT file",
+    subtitlesSaved: "SRT file saved",
+    clip: "Only load a part",
+    clipFrom: "From",
+    clipTo: "To",
+    clipInvalid: "Enter both times like 1:05. The end has to come after the start, at {{duration}} at the latest.",
     private: "Keep out of the history",
     privateHint: "New downloads stay out of the history, and notifications don't show a title.",
     audioLanguageLabel: "Audio track",
@@ -294,6 +303,9 @@ export const en: typeof de = {
     loadingRest: "Loading playlist: {{loaded}} of {{total}}",
   },
   settings: {
+    sectionMusic: "Music",
+    evenLoudness: "Same loudness",
+    evenLoudnessFooter: "Makes all audio files equally loud, so that you need not adjust the volume while listening. They are converted once more for this.",
     supportedSites: "Supported sites",
     supportedSitesHint: "You can try links from other sites. Whether they work depends on whether yt-dlp knows the site.",
     parallelDownloads: "Downloads at the same time",
@@ -508,6 +520,7 @@ export const en: typeof de = {
     ready: "yt-dlp {{version}} ready",
   },
   job: {
+    eveningLoudness: "Evening out the loudness…",
     starting: "Starting…",
     waiting: "Waiting for the internet connection…",
     paused: "Paused",
@@ -623,6 +636,7 @@ export const en: typeof de = {
     playlistFinished: "Playlist finished",
   },
   errors: {
+    subtitlesFailed: "The subtitles could not be loaded.",
     thumbnailFailed: "The thumbnail could not be saved.",
     pairingRequired: "This device isn't connected. Reload the page and enter the code.",
     wrongCode: "This code is wrong. It changes after every connected device.",

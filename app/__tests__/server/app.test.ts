@@ -50,6 +50,7 @@ function fakePlatform() {
     checkAvailability: jest.fn(),
     fetchInfo: jest.fn(),
     lookUpInfo: jest.fn(),
+    fetchSubtitles: jest.fn(),
     buildFormatArgs: jest.fn(),
     download: jest.fn(),
     isRetryableError: jest.fn(),
@@ -383,13 +384,15 @@ describe("POST /api/convert", () => {
   });
 
   it.each([
-    [{}, { playsEverywhere: false, skipSegments: [], splitChapters: false }],
-    [{ trackNumber: 3 }, { playsEverywhere: false, skipSegments: [], splitChapters: false, trackNumber: 3 }],
-    [{ audioLanguage: "es-419" }, { playsEverywhere: false, skipSegments: [], splitChapters: false, audioLanguage: "es-419" }],
-    [{ audioLanguage: "de]/best" }, { playsEverywhere: false, skipSegments: [], splitChapters: false }],
-    [{ trackNumber: "3 --exec rm" }, { playsEverywhere: false, skipSegments: [], splitChapters: false }],
-    [{ playsEverywhere: true, skipSegments: ["intro", "--exec rm", 3] }, { playsEverywhere: true, skipSegments: ["intro"], splitChapters: false }],
-    [{ splitChapters: true }, { playsEverywhere: false, skipSegments: [], splitChapters: true }],
+    [{}, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false }],
+    [{ trackNumber: 3 }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false, trackNumber: 3 }],
+    [{ audioLanguage: "es-419" }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false, audioLanguage: "es-419" }],
+    [{ audioLanguage: "de]/best" }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false }],
+    [{ trackNumber: "3 --exec rm" }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false }],
+    [{ playsEverywhere: true, skipSegments: ["intro", "--exec rm", 3] }, { playsEverywhere: true, skipSegments: ["intro"], splitChapters: false, evenLoudness: false }],
+    [{ splitChapters: true }, { playsEverywhere: false, skipSegments: [], splitChapters: true, evenLoudness: false }],
+    [{ clip: { start: 5, end: 9.5 }, subtitleLanguage: "en-orig", evenLoudness: true }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: true, clip: { start: 5, end: 9.5 }, subtitleLanguage: "en-orig" }],
+    [{ clip: { start: 9, end: 5 }, subtitleLanguage: "all,--exec" }, { playsEverywhere: false, skipSegments: [], splitChapters: false, evenLoudness: false }],
   ])("takes over only options it knows from %j", async (sent, options) => {
     platform.download.mockResolvedValueOnce({ id: "x", title: "T", ext: "mp4", uploader: "Band", uploadDate: "20261224", resolution: 1080 });
     const { body } = await request(app).post("/api/convert").send({ url: VALID_URL, format: "video", quality: "best", ...sent });
@@ -982,6 +985,35 @@ afterEach(() => {
   if (fs.existsSync(DOWNLOADS_DIR)) {
     for (const f of fs.readdirSync(DOWNLOADS_DIR)) fs.rmSync(path.join(DOWNLOADS_DIR, f), { force: true });
   }
+});
+
+describe("GET /api/subtitles", () => {
+  const get = (language: string) => request(app).get(`/api/subtitles?url=${encodeURIComponent(VALID_URL)}&language=${language}`);
+  beforeEach(() => jest.mocked(detectPlatform).mockReturnValue(platform as unknown as Platform));
+
+  it("hands on the subtitles", async () => {
+    platform.fetchSubtitles.mockResolvedValueOnce("1\n00:00:01,000 --> 00:00:02,000\nHallo");
+    const res = await get("de");
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toBe("application/x-subrip; charset=utf-8");
+    expect(platform.fetchSubtitles).toHaveBeenLastCalledWith("de");
+  });
+
+  it("says when there are none, and asks for no odd language", async () => {
+    platform.fetchSubtitles.mockClear();
+    platform.fetchSubtitles.mockResolvedValueOnce(null);
+    expect((await get("de")).body).toEqual({ errorKey: "errors.subtitlesFailed" });
+    expect((await get("--exec")).status).toBe(502);
+    expect(platform.fetchSubtitles).toHaveBeenCalledTimes(1);
+  });
+
+  it("describes a failure, and refuses an unsupported link", async () => {
+    platform.fetchSubtitles.mockRejectedValueOnce(new Error("boom"));
+    platform.describeError.mockReturnValueOnce({ key: "errors.private", params: { raw: "" } });
+    expect((await get("de")).body.errorKey).toBe("errors.private");
+    jest.mocked(detectPlatform).mockReturnValue(null);
+    expect((await get("de")).status).toBe(400);
+  });
 });
 
 describe("GET /api/thumbnail", () => {

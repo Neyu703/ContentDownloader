@@ -5,13 +5,15 @@ import { useTranslation } from "react-i18next";
 import { downloader } from "../downloader";
 import { useDownloadOptions } from "../downloader/downloadOptions";
 import { DEFAULT_FORMAT_PREFERENCE, loadFormatPreference, saveFormatPreference, type FormatPreference } from "../downloader/formatPreference";
-import type { JobState, MediaFormat, SearchSite, StorageStatus } from "../downloader/types";
+import type { JobState, MediaFormat, SearchSite, StorageStatus, VideoInfo } from "../downloader/types";
 import { inAudioLanguage, listAudioLanguages } from "../lib/audioLanguages";
+import { clipTitle } from "../lib/clip";
 import { addLink, checkLink, findLinks, isPlaylistOnly, parseLinkField, removeLink, videoOfPlaylistLink } from "../lib/links";
 import { nearestQuality, offeredVideoQualities, planMedia } from "../lib/mediaPlan";
 import { isTrack, wholeOf } from "../lib/tracks";
 import { detectPlatformId, siteOfLink } from "../lib/platformDetection";
 import { useStoredSetting } from "../lib/restoredSettings";
+import { useMediaExtras } from "./useMediaExtras";
 import { useMediaSearch } from "./useMediaSearch";
 import { usePlaylistPicker, type SubmitFn } from "./usePlaylistPicker";
 import { useKnownMedia } from "./useKnownMedia";
@@ -52,18 +54,18 @@ export function useDownloadForm({
   const [chosenLanguage, setChosenLanguage] = useState<{ url: string; language: string } | null>(null);
   const audioLanguages = useMemo(() => listAudioLanguages(preview?.info.formats), [preview]);
   const audioLanguage = chosenLanguage && chosenLanguage.url === preview?.url ? chosenLanguage.language : (audioLanguages[0] ?? null);
-  // Belongs to one link as well.
-  const [splitUrl, setSplitUrl] = useState<string | null>(null);
-  const chapterCount = preview?.info.chapterCount ?? 0;
-  const isSplitting = chapterCount > 1 && splitUrl === preview?.url;
+  const extras = useMediaExtras(preview, format);
   const offeredVideo = useMemo(() => offeredVideoQualities(preview?.info.formats), [preview]);
   /** The quality chosen for a format, or what it comes to for the previewed video. */
   const qualityOf = (id: MediaFormat) => (id === "video" ? nearestQuality(qualities.video, offeredVideo.qualities) : qualities.audio);
   const quality = qualityOf(format);
-  const plan = useMemo(
-    () => preview && planMedia({ ...preview.info, formats: inAudioLanguage(preview.info.formats, audioLanguage) }, format, quality, playsEverywhere),
-    [preview, audioLanguage, format, quality, playsEverywhere]
-  );
+  const { clip } = extras;
+  const plan = useMemo(() => {
+    if (!preview) return null;
+    const whole = planMedia({ ...preview.info, formats: inAudioLanguage(preview.info.formats, audioLanguage) }, format, quality, playsEverywhere);
+    const share = clip ? (clip.end - clip.start) / preview.info.duration : 1;
+    return { ...whole, sizeMB: whole.sizeMB && whole.sizeMB * share };
+  }, [preview, audioLanguage, format, quality, playsEverywhere, clip]);
   const [storage, setStorage] = useState<StorageStatus | null>(null);
   const neededMB = plan?.sizeMB ? plan.sizeMB * SPACE_FACTOR : 0;
 
@@ -89,7 +91,7 @@ export function useDownloadForm({
 
   const isBusy = isSubmitting || playlist.isPlaylistLoading;
   // Greyed out until there's something valid to download, instead of a live button that silently no-ops.
-  const isDownloadDisabled = isBusy || isUrlInvalid || urlLines.length === 0;
+  const isDownloadDisabled = isBusy || isUrlInvalid || extras.isClipInvalid || urlLines.length === 0;
 
   // Starts the form with whatever format/quality the user picked last time, instead of always
   // resetting to the hardcoded "Audio/320" default on every launch.
@@ -132,6 +134,8 @@ export function useDownloadForm({
         audioLanguage: info?.audioLanguage,
         isPrivate: info?.isPrivate,
         splitChapters: info?.splitChapters,
+        clip: info?.clip,
+        subtitleLanguage: info?.subtitleLanguage,
       });
       onStarted();
       return jobId;
@@ -167,6 +171,14 @@ export function useDownloadForm({
     if (next && !(await playlist.startPlaylistFetch(next))) await openNextPlaylist();
   }
 
+  const chosenExtras = (info: VideoInfo) => ({
+    splitChapters: extras.isSplitting,
+    subtitleLanguage: extras.subtitleLanguage,
+    clip,
+    title: clipTitle(info.title, clip),
+    duration: clip ? clip.end - clip.start : info.duration,
+  });
+
   async function startSingle(targetUrl: string, targetFormat: MediaFormat) {
     setUrl("");
 
@@ -175,7 +187,7 @@ export function useDownloadForm({
     // delays the actual download start.
     // The original is what comes unasked.
     const wantedLanguage = audioLanguage === audioLanguages[0] ? null : audioLanguage;
-    const immediateInfo = preview?.url === targetUrl ? { ...preview.info, audioLanguage: wantedLanguage, splitChapters: isSplitting } : null;
+    const immediateInfo = preview?.url === targetUrl ? { ...preview.info, audioLanguage: wantedLanguage, ...chosenExtras(preview.info) } : null;
     const jobId = await submit(targetUrl, targetFormat, immediateInfo ? qualityOf(targetFormat) : qualities[targetFormat], immediateInfo);
     if (!jobId) {
       // Give the link back, unless the user has typed something new in the meantime.
@@ -291,10 +303,7 @@ export function useDownloadForm({
     audioLanguage,
     // Only reachable from the choice that a preview offers.
     changeAudioLanguage: (language: string) => setChosenLanguage({ url: preview!.url, language }),
-    /** How many files splitting would make; 0 if there is nothing to split. */
-    chapterCount: chapterCount > 1 ? chapterCount : 0,
-    isSplitting,
-    changeSplitting: (isOn: boolean) => setSplitUrl(isOn ? preview!.url : null),
+    extras,
     /** Set if the download will probably not fit. */
     missingSpace: storage && neededMB > storage.freeMB ? { neededMB, freeMB: storage.freeMB } : null,
     isPreviewLoading,

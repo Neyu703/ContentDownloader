@@ -78,8 +78,8 @@ async function extractOpusCover(filePath: string): Promise<string | null> {
   }
 }
 
-/** Copies a media file with other tags, and only the part within `chapter` if there is one. Mirrored in MediaFiles.kt. */
-async function copyWithTags(source: string, target: string, tags: Record<string, string>, coverPath: string | null, chapter?: Chapter): Promise<void> {
+/** Copies a media file with other tags, and only the part within `chapter` if there is one. `soundArgs` encode the sound anew. Mirrored in MediaFiles.kt. */
+async function copyWithTags(source: string, target: string, tags: Record<string, string>, coverPath: string | null, chapter?: Chapter, soundArgs: string[] = []): Promise<void> {
   const ext = path.extname(source);
   const isOpus = ext === ".opus";
   await spawnForOutput("ffmpeg", [
@@ -92,6 +92,7 @@ async function copyWithTags(source: string, target: string, tags: Record<string,
     "-c", "copy",
     // A copied FLAC would still claim the length of the whole file. Encoding it again loses nothing.
     ...(chapter && ext === ".flac" ? ["-c:a", "flac"] : []),
+    ...soundArgs,
     ...(chapter ? ["-map_chapters", "-1"] : ["-map_chapters", "0"]),
     // The version every player reads.
     ...(ext === ".mp3" ? ["-id3v2_version", "3"] : []),
@@ -110,17 +111,62 @@ async function withCover<T>(filePath: string, action: (coverPath: string | null)
   }
 }
 
-/** Replaces the tags of an audio file; everything else in it stays, the cover included. */
-export async function writeTags(filePath: string, tags: AudioTags): Promise<void> {
+/** Replaces a file by a changed copy of it, or leaves it alone if that fails. */
+async function rewrite(filePath: string, change: (changedPath: string, coverPath: string | null) => Promise<void>): Promise<void> {
   const ext = path.extname(filePath);
-  const changedPath = `${filePath.slice(0, -ext.length)}.tags${ext}`;
+  const changedPath = `${filePath.slice(0, -ext.length)}.changed${ext}`;
   try {
-    await withCover(filePath, (coverPath) => copyWithTags(filePath, changedPath, { ...tags }, coverPath));
+    await withCover(filePath, (coverPath) => change(changedPath, coverPath));
     fs.renameSync(changedPath, filePath);
   } catch (err) {
     fs.rmSync(changedPath, { force: true });
     throw err;
   }
+}
+
+/** Replaces the tags of an audio file; everything else in it stays, the cover included. */
+export async function writeTags(filePath: string, tags: AudioTags): Promise<void> {
+  await rewrite(filePath, (changedPath, coverPath) => copyWithTags(filePath, changedPath, { ...tags }, coverPath));
+}
+
+/** What streaming services aim for, in LUFS. */
+const TARGET_LOUDNESS = -14;
+/** Peaks stay below this, in dB, or they would be distorted. */
+const PEAK_LIMIT = -1;
+/** Nobody hears less, in dB. */
+const MIN_GAIN = 0.5;
+
+/** How each kind of file is encoded again; an MP3 keeps the bitrate it was made with. */
+const SOUND_ENCODERS: Record<string, string[]> = {
+  ".m4a": ["-c:a", "aac", "-b:a", "192k"],
+  ".opus": ["-c:a", "libopus", "-b:a", "160k"],
+  ".flac": ["-c:a", "flac"],
+};
+
+/** The change in dB that `report`, as ffmpeg's loudnorm filter writes it, asks for; 0 for silence and for next to nothing. */
+export function loudnessGain(report: string): number {
+  const measured = (name: string) => Number(new RegExp(`"${name}"\\s*:\\s*"([^"]+)"`).exec(report)?.[1]);
+  const gain = Math.min(TARGET_LOUDNESS - measured("input_i"), PEAK_LIMIT - measured("input_tp"));
+  return Number.isFinite(gain) && Math.abs(gain) >= MIN_GAIN ? Number(gain.toFixed(2)) : 0;
+}
+
+/**
+ * Makes an audio file as loud as all others, as a whole: quiet passages stay quiet. Returns the change in dB.
+ * Mirrored in MediaFiles.kt.
+ */
+export async function evenOutLoudness(filePath: string, quality: string): Promise<number> {
+  const report = await spawnForOutput(
+    "ffmpeg",
+    ["-hide_banner", "-nostdin", "-i", filePath, "-map", "0:a:0", "-af", "loudnorm=print_format=json", "-f", "null", "-"],
+    "stderr"
+  );
+  const gain = loudnessGain(report);
+  if (gain === 0) return 0;
+  const encoder = SOUND_ENCODERS[path.extname(filePath)] ?? ["-c:a", "libmp3lame", "-b:a", `${quality}k`];
+  await rewrite(filePath, (changedPath, coverPath) =>
+    copyWithTags(filePath, changedPath, {}, coverPath, undefined, [...encoder, "-af", `volume=${gain}dB`])
+  );
+  return gain;
 }
 
 /** Makes one file per chapter beside `filePath`, each named after an id of its own. `title` becomes their album. */

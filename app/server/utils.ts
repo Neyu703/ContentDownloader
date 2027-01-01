@@ -20,9 +20,9 @@ export function delay(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
-/** Spawns `command` with `args`, resolving with stdout on exit code 0, rejecting with an Error
+/** Spawns `command` with `args`, resolving with stdout (or what `answer` names) on exit code 0, rejecting with an Error
  * (stderr, or a generic exit-code message when stderr is empty) otherwise. */
-export function spawnForOutput(command: string, args: string[]): Promise<string> {
+export function spawnForOutput(command: string, args: string[], answer: "stdout" | "stderr" = "stdout"): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { windowsHide: true });
     let stdout = "";
@@ -31,7 +31,7 @@ export function spawnForOutput(command: string, args: string[]): Promise<string>
     child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
     child.on("error", (err) => reject(err));
     child.on("close", (code) => {
-      if (code === 0) resolve(stdout);
+      if (code === 0) resolve(answer === "stdout" ? stdout : stderr);
       else reject(new Error(stderr.trim() || `${command} exited with code ${code}`));
     });
   });

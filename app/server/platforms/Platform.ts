@@ -19,6 +19,12 @@ export interface SourceFormat {
   language_preference?: number | null;
 }
 
+/** In seconds from the start. */
+export interface ClipRange {
+  start: number;
+  end: number;
+}
+
 /** Wishes that go beyond format and quality. */
 export interface DownloadOptions {
   /** H.264 and AAC, converted only if the source has neither. */
@@ -31,6 +37,12 @@ export interface DownloadOptions {
   audioLanguage?: string;
   /** Makes one file per chapter. */
   splitChapters?: boolean;
+  /** Only this part, in seconds. */
+  clip?: ClipRange;
+  /** Language tag of the subtitles to put into a video. */
+  subtitleLanguage?: string;
+  /** Brings an audio file to the same loudness as all others. */
+  evenLoudness?: boolean;
 }
 
 export const STANDARD_OPTIONS: DownloadOptions = { playsEverywhere: false, skipSegments: [] };
@@ -45,6 +57,12 @@ export interface VideoInfo {
   /** What the source offers, worst first; left out where it names nothing. Reduced by the app, see lib/mediaPlan.ts. */
   formats?: SourceFormat[];
   chapterCount?: number;
+  /** Language tags of the subtitles someone has written. */
+  subtitles?: string[];
+  /** The same for generated ones, translations included. */
+  automaticCaptions?: string[];
+  /** What is spoken, as far as the source says so. */
+  language?: string | null;
   /** yt-dlp's own video id, kept for the download log's INFO section and as a last-resort title fallback. */
   videoId: string | null;
 }
@@ -107,6 +125,8 @@ export interface Platform {
     id?: string,
     options?: DownloadOptions
   ): Promise<ConvertResult>;
+  /** The subtitles in this language as the text of an SRT file, or null if there are none. */
+  fetchSubtitles(language: string): Promise<string | null>;
   /** Whether a failed download attempt is worth retrying, or is a known-permanent failure. */
   isRetryableError(err: unknown): boolean;
   describeError(err: unknown, fallbackRaw?: string): UserFacingError;

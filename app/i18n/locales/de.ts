@@ -12,6 +12,15 @@ export const de = {
     settings: "Einstellungen",
   },
   home: {
+    automaticSubtitles: "{{language}} (automatisch)",
+    subtitlesLabel: "Untertitel",
+    noSubtitles: "Keine",
+    saveSubtitles: "Als SRT-Datei speichern",
+    subtitlesSaved: "SRT-Datei gespeichert",
+    clip: "Nur einen Ausschnitt laden",
+    clipFrom: "Von",
+    clipTo: "Bis",
+    clipInvalid: "Gib beide Zeiten wie 1:05 an. Das Ende muss nach dem Anfang liegen, spätestens bei {{duration}}.",
     private: "Nicht in den Verlauf",
     privateHint: "Neue Downloads bleiben aus dem Verlauf, und Mitteilungen nennen keinen Titel.",
     audioLanguageLabel: "Tonspur",
@@ -295,6 +304,9 @@ export const de = {
     loadingRest: "Lädt Playlist: {{loaded}} von {{total}}",
   },
   settings: {
+    sectionMusic: "Musik",
+    evenLoudness: "Gleiche Lautstärke",
+    evenLoudnessFooter: "Macht alle Audiodateien gleich laut, damit du beim Hören nicht nachregeln musst. Sie werden dafür noch einmal umgewandelt.",
     supportedSites: "Unterstützte Seiten",
     supportedSitesHint: "Links von anderen Seiten kannst du ausprobieren. Ob sie klappen, hängt davon ab, ob yt-dlp die Seite kennt.",
     parallelDownloads: "Gleichzeitige Downloads",
@@ -509,6 +521,7 @@ export const de = {
     ready: "yt-dlp {{version}} bereit",
   },
   job: {
+    eveningLoudness: "Gleiche die Lautstärke an…",
     starting: "Wird gestartet…",
     waiting: "Wartet auf die Internetverbindung…",
     paused: "Angehalten",
@@ -624,6 +637,7 @@ export const de = {
     playlistFinished: "Playlist fertig",
   },
   errors: {
+    subtitlesFailed: "Die Untertitel ließen sich nicht laden.",
     thumbnailFailed: "Vorschaubild konnte nicht gespeichert werden.",
     pairingRequired: "Dieses Gerät ist nicht verbunden. Lade die Seite neu und gib den Code ein.",
     wrongCode: "Dieser Code stimmt nicht. Er ändert sich nach jedem verbundenen Gerät.",

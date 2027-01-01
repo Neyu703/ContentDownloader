@@ -54,7 +54,7 @@ export interface NativeJob {
   /** Had already ended when the app was started. */
   isFromLastRun: boolean;
   /** The ones of the request that matter after the download too. */
-  options: Pick<NativeRequest, "position" | "subfolder" | "audioLanguage" | "isPrivate" | "splitChapters">;
+  options: Pick<NativeRequest, "position" | "subfolder" | "audioLanguage" | "isPrivate" | "splitChapters" | "clip" | "subtitleLanguage">;
   createdAt: number;
   startedAt: number | null;
   finishedAt: number | null;
@@ -89,6 +89,12 @@ export interface NativeRequest {
   isPrivate: boolean;
   /** Makes one file per chapter. */
   splitChapters: boolean;
+  /** Only this part, in seconds. */
+  clip: { start: number; end: number } | null;
+  /** Language tag of the subtitles to put into a video. */
+  subtitleLanguage: string | null;
+  /** Brings an audio file to the same loudness as all others. */
+  evenLoudness: boolean;
 }
 
 /** `formats` is the JSON of a list of SourceFormat, or null if the source names none. */
@@ -120,6 +126,8 @@ declare class NativeYtdlp extends NativeModule<YtdlpEvents> {
   cancelLookup(requestId: string): Promise<void>;
   getPlaylistInfo(url: string, start: number): Promise<NativePlaylistInfo>;
   search(site: string, query: string): Promise<NativePlaylistEntry[]>;
+  /** Returns the address of the copy in Downloads or in the chosen folder. */
+  saveSubtitles(url: string, language: string, baseName: string): Promise<string>;
   cancel(id: string): Promise<void>;
   /** Stops a download but keeps what it has loaded. No-op while it is being converted. */
   pause(id: string): Promise<void>;

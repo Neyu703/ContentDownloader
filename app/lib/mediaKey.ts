@@ -24,7 +24,7 @@ export function mediaKey(url: string): string {
   return platformId ? `${platformId}:${path}` : `${parsed.hostname.replace(/^www\./, "")}${path}${parsed.search}`;
 }
 
-/** The latest history entry of every video that was downloaded before, by mediaKey(). */
+/** The latest history entry of every video that was downloaded as a whole before, by mediaKey(). */
 export async function loadKnownMedia(): Promise<ReadonlyMap<string, HistoryEntry>> {
-  return new Map((await loadHistory()).map((entry) => [mediaKey(entry.url), entry]));
+  return new Map((await loadHistory()).filter(({ clip }) => !clip).map((entry) => [mediaKey(entry.url), entry]));
 }

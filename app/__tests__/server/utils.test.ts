@@ -74,6 +74,15 @@ describe("spawnForOutput", () => {
     await expect(promise).resolves.toBe("hi\n");
   });
 
+  it("resolves with stderr if that is the answer", async () => {
+    const child = createFakeChild();
+    jest.mocked(spawn).mockReturnValueOnce(child as never);
+    const promise = spawnForOutput("ffmpeg", [], "stderr");
+    child.stderr.emit("data", Buffer.from("report"));
+    child.emit("close", 0);
+    await expect(promise).resolves.toBe("report");
+  });
+
   it("rejects with stderr as the Error message on a non-zero exit code", async () => {
     const child = createFakeChild();
     jest.mocked(spawn).mockReturnValueOnce(child as never);

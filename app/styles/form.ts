@@ -85,6 +85,18 @@ export function makeFormStyles(colors: ThemeColors, scale = 1) {
       marginTop: 4,
       marginHorizontal: -16,
     },
+    clipTimes: {
+      flexDirection: "row",
+      gap: 12,
+    },
+    clipTime: {
+      flex: 1,
+      gap: 6,
+    },
+    clipTimeLabel: {
+      color: colors.textSecondary,
+      fontSize: 13 * scale,
+    },
     serverNotice: {
       gap: 8,
     },

@@ -1,6 +1,6 @@
-import type { JobPhase, PlaylistEntry, PlaylistInfo, SetupPhase } from "../shared-types";
+import type { ClipRange, JobPhase, PlaylistEntry, PlaylistInfo, SetupPhase } from "../shared-types";
 
-export type { JobPhase, PlaylistEntry, PlaylistInfo, SetupPhase };
+export type { ClipRange, JobPhase, PlaylistEntry, PlaylistInfo, SetupPhase };
 
 export type MediaFormat = "audio" | "video";
 
@@ -34,6 +34,12 @@ export interface VideoInfo {
   formats?: SourceFormat[];
   /** Servers before 1.22 don't say. */
   chapterCount?: number;
+  /** Language tags of the subtitles someone has written. Servers before 1.25 don't say. */
+  subtitles?: string[];
+  /** The same for generated ones, translations included. */
+  automaticCaptions?: string[];
+  /** What is spoken, as far as the source says so. */
+  language?: string | null;
 }
 
 /** What a music player sorts by; an empty text stands for a missing one. */
@@ -106,6 +112,10 @@ export interface JobState {
   isPrivate?: boolean;
   /** Is or was to become one file per chapter; together with a group it is one of them, see lib/tracks.ts. */
   splitChapters?: boolean;
+  /** Only this part of it. */
+  clip?: ClipRange | null;
+  /** Language tag of the subtitles inside the video. */
+  subtitleLanguage?: string | null;
 }
 
 export interface DownloadRequest {
@@ -130,6 +140,10 @@ export interface DownloadRequest {
   isPrivate?: boolean;
   /** Makes one file per chapter; they take the place of the download as a group of finished ones. */
   splitChapters?: boolean;
+  /** Only this part of it. */
+  clip?: ClipRange | null;
+  /** Language tag of the subtitles inside the video. */
+  subtitleLanguage?: string | null;
 }
 
 /**
@@ -272,6 +286,8 @@ export interface Downloader {
   getVideoInfo?(url: string, signal?: AbortSignal): Promise<VideoInfo>;
   /** Saves only the preview picture of a video, named after it. */
   saveThumbnail(video: ThumbnailSource): Promise<void>;
+  /** Saves the subtitles in this language as an SRT file, named after the video. */
+  saveSubtitles(video: Pick<ThumbnailSource, "url" | "title">, language: string): Promise<void>;
   /** Web only — patches title/duration/thumbnail onto a job that was already started before the preview info arrived. */
   updateJobPreview?(id: string, info: PreviewPatch): void;
   /**

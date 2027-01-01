@@ -15,6 +15,7 @@ import { displayTitle } from "../lib/title";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
 import { LinkStatus } from "./LinkStatus";
+import { MediaExtrasFields } from "./MediaExtrasFields";
 import { SearchSheet } from "./SearchSheet";
 import { ServerNotice } from "./ServerNotice";
 import { StorageSheet } from "./StorageSheet";
@@ -208,15 +209,7 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
             scale={formScale}
           />
         )}
-        <Fold isOpen={form.chapterCount > 0}>
-          <View style={styles.formSwitch}>
-            <SwitchRow
-              label={translate("home.splitChapters", { count: form.chapterCount })}
-              checked={form.isSplitting}
-              onChange={form.changeSplitting}
-            />
-          </View>
-        </Fold>
+        <MediaExtrasFields extras={form.extras} video={preview && { url: preview.url, title: preview.info.title }} scale={formScale} />
         <Fold isOpen={form.missingSpace !== null}>
           {form.missingSpace && (
             <View>

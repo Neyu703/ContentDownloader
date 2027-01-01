@@ -1,5 +1,6 @@
 import { createPersistedSetting } from "./persistedSetting";
-import type { MediaExt, MediaFormat } from "../downloader/types";
+import type { ClipRange, MediaExt, MediaFormat } from "../downloader/types";
+import { isClipRange } from "./clip";
 import { isMediaExt } from "./format";
 
 /** A finished download, trimmed down from JobState to what's worth keeping after the job itself is gone. */
@@ -18,6 +19,8 @@ export interface HistoryEntry {
   completedAt: number;
   /** Android only: the copy that was saved, which the app can open. */
   savedUri?: string;
+  /** Set if only a part was loaded. */
+  clip?: ClipRange;
   /** Favourites: listed first, and neither the cap nor "clear history" drops them. */
   pinned?: boolean;
 }
@@ -38,6 +41,7 @@ export function isHistoryEntry(value: unknown): value is HistoryEntry {
     (typeof entry.result === "string" || entry.result === null) &&
     (isMediaExt(entry.ext) || entry.ext === null) &&
     (typeof entry.savedUri === "string" || entry.savedUri === undefined) &&
+    (isClipRange(entry.clip) || entry.clip === undefined) &&
     (typeof entry.pinned === "boolean" || entry.pinned === undefined) &&
     typeof entry.createdAt === "number" &&
     typeof entry.completedAt === "number"

@@ -26,6 +26,12 @@ export type JobPhase =
   | "error"
   | "cancelled";
 
+/** A part of a video, in seconds from its start. */
+export interface ClipRange {
+  start: number;
+  end: number;
+}
+
 export interface PlaylistEntry {
   id: string;
   url: string;

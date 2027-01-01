@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -21,13 +22,14 @@ class MediaFilesTest {
     val folder = TemporaryFolder()
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val original = MediaFiles.runFfmpeg
+    private var report = ""
     private val calls = mutableListOf<List<String>>()
 
     @Before
     fun setUp() {
         MediaFiles.runFfmpeg = { _, arguments ->
             calls += arguments
-            File(arguments.last()).writeText("changed")
+            if (arguments.last() == "-") report else "".also { File(arguments.last()).writeText("changed") }
         }
     }
 
@@ -45,7 +47,7 @@ class MediaFilesTest {
         val output = File(folder.root, "output")
         program.writeText("#!/bin/sh\necho \"$*\" \"${'$'}LD_LIBRARY_PATH\" > $output\n")
         program.setExecutable(true)
-        MediaFiles.execute(context, listOf("-i", "a.mp3"))
+        assertEquals("", MediaFiles.execute(context, listOf("-i", "a.mp3")))
         val libraries = File(context.noBackupFilesDir, "youtubedl-android/packages/ffmpeg/usr/lib")
         assertEquals("-v error -nostdin -y -i a.mp3 $libraries", output.readText().trim())
 
@@ -80,9 +82,34 @@ class MediaFilesTest {
         assertEquals(listOf("a.mp3"), folder.root.list()!!.toList())
         assertEquals(
             listOf("-i", song.path, "-map", "0", "-dn", "-ignore_unknown", "-c", "copy", "-map_chapters", "0", "-id3v2_version", "3",
-                "-metadata", "title=T", "-metadata", "album=", File(folder.root, "a.tags.mp3").path),
+                "-metadata", "title=T", "-metadata", "album=", File(folder.root, "a.changed.mp3").path),
             calls.single()
         )
+    }
+
+    private fun loudnessReport(loudness: String, peak: String) = "{\n\t\"input_i\" : \"$loudness\",\n\t\"input_tp\" : \"$peak\"\n}"
+
+    @Test
+    fun `works out how much louder or quieter a file has to be`() {
+        val gains = listOf("-20.00" to "-9.00", "-20.00" to "-3.50", "-8.25" to "0.50", "-14.20" to "-3.00").map { (loudness, peak) -> MediaFiles.loudnessGain(loudnessReport(loudness, peak)) }
+        assertEquals(listOf(6.0, 2.5, -5.75, 0.0), gains)
+        // Silence, and two broken reports.
+        assertEquals(listOf(0.0, 0.0, 0.0), listOf(loudnessReport("-inf", "-inf"), loudnessReport("-20.00", "?"), "").map(MediaFiles::loudnessGain))
+    }
+
+    @Test
+    fun `evens out the loudness of a file as a whole, but only if it has to`() {
+        val song = file("a.mp3")
+        report = loudnessReport("-14.00", "-3.00")
+        assertEquals(0.0, MediaFiles.evenOutLoudness(context, song, "192"), 0.0)
+        assertEquals("original", song.readText())
+
+        report = loudnessReport("-20.00", "-9.00")
+        assertEquals(6.0, MediaFiles.evenOutLoudness(context, song, "192"), 0.0)
+        assertEquals("changed", song.readText())
+        assertTrue(calls.last().joinToString(" ").contains("-c:a libmp3lame -b:a 192k -af volume=6.0dB"))
+        MediaFiles.evenOutLoudness(context, file("a.m4a"), "m4a")
+        assertTrue(calls.last().joinToString(" ").contains("-c:a aac -b:a 192k -af volume=6.0dB"))
     }
 
     @Test

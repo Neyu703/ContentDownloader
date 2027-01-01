@@ -55,7 +55,7 @@ function nativeJob(overrides: Partial<NativeJob> = {}): NativeJob {
     saveError: null,
     saveErrorParams: null,
     isFromLastRun: false,
-    options: { position: null, subfolder: null, audioLanguage: null, isPrivate: false, splitChapters: false },
+    options: { position: null, subfolder: null, audioLanguage: null, isPrivate: false, splitChapters: false, clip: null, subtitleLanguage: null },
     createdAt: 0,
     startedAt: null,
     finishedAt: null,
@@ -151,6 +151,8 @@ describe("subscribe", () => {
       audioLanguage: null,
       isPrivate: false,
       splitChapters: false,
+          clip: null,
+          subtitleLanguage: null,
           subfolder: null,
         },
       ],
@@ -274,6 +276,9 @@ describe("enqueue", () => {
       audioLanguage: null,
       isPrivate: false,
       splitChapters: false,
+      clip: null,
+      subtitleLanguage: null,
+      evenLoudness: false,
     });
     expect(id).toBe("native-job-id");
   });
@@ -303,6 +308,9 @@ describe("enqueue", () => {
       audioLanguage: null,
       isPrivate: false,
       splitChapters: false,
+      clip: null,
+      subtitleLanguage: null,
+      evenLoudness: false,
       url: "u",
       format: "audio",
       quality: "320",
@@ -343,6 +351,11 @@ describe("playlist options", () => {
     expect(mockYtdlp.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ position: null, subfolder: null }));
     await freshDownloader({ isNumberingPlaylists: true, hasPlaylistFolders: true }).enqueue(entry);
     expect(mockYtdlp.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ position: "03", subfolder: "Mix" }));
+  });
+
+  it("cuts no segments out of a part", async () => {
+    await freshDownloader({ isSkippingSegments: true }).enqueue({ ...entry, clip: { start: 5, end: 10 } });
+    expect(mockYtdlp.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ clip: { start: 5, end: 10 }, skipSegments: [] }));
   });
 
   it("saves into the folder the download was started with", async () => {
@@ -657,6 +670,16 @@ describe("saving without a tap", () => {
       { savedTo: { folder: "Musik" } },
       { saveErrorKey: "errors.raw", saveErrorParams: { raw: "disk full" } },
     ]);
+  });
+});
+
+describe("saveSubtitles", () => {
+  it.each([
+    ["AC/DC", "ACDC"],
+    [null, "subtitles"],
+  ])("names the file after the title (%s)", async (title, filename) => {
+    await freshDownloader().saveSubtitles({ url: "u", title }, "de");
+    expect(mockYtdlp.saveSubtitles).toHaveBeenLastCalledWith("u", "de", filename);
   });
 });
 

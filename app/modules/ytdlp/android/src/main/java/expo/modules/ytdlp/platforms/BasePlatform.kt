@@ -14,9 +14,13 @@ import expo.modules.ytdlp.textOrNull
 import expo.modules.ytdlp.toJsonObjectOrNull
 import java.io.File
 
-/** Two lines of JSON from a single lightweight yt-dlp call: what the video is, and what the source offers. */
-private const val METADATA_TEMPLATE = "%(.{id,title,description,thumbnail,uploader,duration,upload_date,chapters})j"
+/** Lines from a single lightweight yt-dlp call: what the video is, and what the source offers. */
+private const val METADATA_TEMPLATE = "%(.{id,title,description,thumbnail,uploader,duration,upload_date,chapters,language})j"
 private const val FORMATS_TEMPLATE = "%(formats.:.{ext,vcodec,acodec,width,height,filesize,filesize_approx,tbr,language,language_preference})j"
+
+/** Only their languages: with all addresses they would take up more than everything else. */
+private const val SUBTITLES_MARK = "subtitles:"
+private const val CAPTIONS_MARK = "captions:"
 
 private const val H264 = "[vcodec~='^(avc|h264)']"
 private const val AAC = "[acodec~='^(mp4a|aac)']"
@@ -48,6 +52,10 @@ private val AUDIO_CODECS = setOf("m4a", "opus", "flac")
 
 /** A numeric audio quality is an MP3 bitrate, every other one names the codec itself. */
 fun audioExt(quality: String): String = if (quality in AUDIO_CODECS) quality else "mp3"
+
+/** The same subtitles for a file of their own and for the ones inside a video. Some sites only have generated ones. */
+private fun subtitleOptions(language: String): List<Pair<String, String?>> =
+    listOf("--write-subs" to null, "--write-auto-subs" to null, "--sub-langs" to language, "--sub-format" to "srt/best")
 
 /** Where yt-dlp notes down the chapters of a download that is to be split. */
 fun chaptersFile(directory: File, job: DownloadJob) = File(directory, "${job.id}.chapters.json")
@@ -84,6 +92,8 @@ abstract class BasePlatform(protected val url: String) : Platform {
             .addOption("--no-warnings")
             .addOption("--print", METADATA_TEMPLATE)
             .addOption("--print", FORMATS_TEMPLATE)
+            .addOption("--print", "$SUBTITLES_MARK%(subtitles|)l")
+            .addOption("--print", "$CAPTIONS_MARK%(automatic_captions|)l")
             .withCookies(cookiesPath)
         (siteOptions + metadataOptions).forEach { (name, value) -> if (value == null) request.addOption(name) else request.addOption(name, value) }
         val output = DownloadQueue.engine.executeQuery(request, job.id, System.currentTimeMillis() + queryTimeoutMs).out
@@ -96,6 +106,9 @@ abstract class BasePlatform(protected val url: String) : Platform {
             uploadDate = json.textOrNull("upload_date"),
             id = json.textOrNull("id")
         )
+        val languagesAfter = { mark: String ->
+            lines.lastOrNull { it.startsWith(mark) }.orEmpty().removePrefix(mark).split(", ").filter(String::isNotBlank)
+        }
         return JobMetadata(
             title = pickTitle(source),
             thumbnail = json.textOrNull("thumbnail"),
@@ -103,7 +116,10 @@ abstract class BasePlatform(protected val url: String) : Platform {
             duration = json.optDouble("duration").takeUnless(Double::isNaN),
             uploadDate = source.uploadDate,
             formats = lines.lastOrNull { it.startsWith("[{") },
-            chapterCount = json.optJSONArray("chapters")?.length() ?: 0
+            chapterCount = json.optJSONArray("chapters")?.length() ?: 0,
+            subtitles = languagesAfter(SUBTITLES_MARK),
+            automaticCaptions = languagesAfter(CAPTIONS_MARK),
+            language = json.textOrNull("language")
         )
     }
 
@@ -130,6 +146,20 @@ abstract class BasePlatform(protected val url: String) : Platform {
             options += "--print-to-file" to "after_move:%(chapters)j"
             options += chaptersFile(File(outputTemplate).parentFile!!, job).path.replace("%", "%%") to null
         }
+        job.options.clip?.let {
+            options += "--download-sections" to "*${it.start}-${it.end}"
+            // They would keep the times of the whole video.
+            options += "--no-embed-chapters" to null
+        }
+        if (job.format == "video") {
+            job.options.subtitleLanguage?.let {
+                options += subtitleOptions(it)
+                options += "--embed-subs" to null
+                options += "--compat-options" to "no-keep-subs"
+                // A video is worth having without them too, so nothing ends because they can't be loaded.
+                options += "--ignore-errors" to null
+            }
+        }
         options += "--no-playlist" to null
         options += "--no-warnings" to null
         options += siteOptions
@@ -140,6 +170,13 @@ abstract class BasePlatform(protected val url: String) : Platform {
         options += "-o" to outputTemplate
         return options
     }
+
+    override fun subtitlesRequest(language: String, outputTemplate: String, cookiesPath: String?): YoutubeDLRequest =
+        buildRequestFrom(
+            url,
+            listOf("--skip-download" to null, "--no-playlist" to null, "--no-warnings" to null, "--ignore-no-formats-error" to null) +
+                subtitleOptions(language) + siteOptions + ("--convert-subs" to "srt") + ("-o" to outputTemplate)
+        ).withCookies(cookiesPath)
 
     override fun isRetryableError(error: Throwable): Boolean = !isPermanentFailure(error)
 

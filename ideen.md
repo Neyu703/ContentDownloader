@@ -138,16 +138,16 @@ nach Aufwand sortiert, klein → groß.
 - [x] **[4-2] ID3-Tags/Metadaten einbetten** — Titel, Künstler, Thumbnail als Cover-Art in die MP3 einbetten
   (`yt-dlp --embed-thumbnail --embed-metadata`, ein reiner Flag-Zusatz). Deutlich bessere
   Bibliotheks-Anzeige in Musik-Playern. **Aufwand: klein**.
-- [ ] **[4-3] Untertitel/Captions mitladen** — als separate `.srt`-Datei bei Video-Downloads.
+- [x] **[4-3] Untertitel/Captions mitladen** — als separate `.srt`-Datei bei Video-Downloads.
   **Aufwand: klein**.
-- [ ] **[4-4] Lautstärke-Normalisierung** — `ffmpeg loudnorm`-Filter beim Audio-Export, damit
+- [x] **[4-4] Lautstärke-Normalisierung** — `ffmpeg loudnorm`-Filter beim Audio-Export, damit
   heruntergeladene MP3s nicht unterschiedlich laut sind. **Aufwand: klein**.
 - [ ] **[4-5] Thumbnail separat als Bild speichern** — eigener kleiner Download-Button für nur das
   Vorschaubild, ohne das ganze Video/Audio. **Aufwand: klein** (Daten aus `getVideoInfo()` schon da).
 - [ ] **[4-6] Playlist als ZIP bündeln** — nach einem Playlist-Batch-Download (Abschnitt 1) alle Dateien
   optional gesammelt als eine ZIP-Datei anbieten, statt einzeln teilen zu müssen.
   **Aufwand: klein–mittel**.
-- [ ] **[4-7] Ausschnitt/Clip-Download** — Start-/Endzeit angeben, um nur einen Ausschnitt herunterzuladen
+- [x] **[4-7] Ausschnitt/Clip-Download** — Start-/Endzeit angeben, um nur einen Ausschnitt herunterzuladen
   (`yt-dlp --download-sections`). **Aufwand: mittel**.
 - [ ] **[4-8] GIF-Export aus einem Video-Ausschnitt** — kombiniert mit der Clip-Download-Idee oben, für
   kurze Ausschnitte statt vollem Video. **Aufwand: mittel**.
@@ -268,7 +268,7 @@ bieten und was davon für Reaper übertragbar ist:
 - [x] **[10-1] Einstellbares Parallel-Download-Limit** — bei 4K Video Downloader in der kostenlosen Version
   begrenzt, in Bezahlversionen bis zu 7 gleichzeitig; für uns als Nutzer-Einstellung statt fixem
   Server-Limit (Abschnitt 5) übertragbar. **Aufwand: klein**.
-- [ ] **[10-2] Untertitel ins Video einbetten (statt nur `.srt` daneben)** — 4K Video Downloader bietet beide
+- [x] **[10-2] Untertitel ins Video einbetten (statt nur `.srt` daneben)** — 4K Video Downloader bietet beide
   Varianten an; ergänzt die "Untertitel mitladen"-Idee aus Abschnitt 4. **Aufwand: klein**.
 - [ ] **[10-3] "Smart Mode"-Presets** — 4K Video Downloader merkt sich pro genutzter Einstellung ein
   Ein-Klick-Profil (Format+Qualität+Zielordner), statt bei jedem Download erneut zu wählen.

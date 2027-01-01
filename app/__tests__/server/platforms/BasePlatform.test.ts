@@ -24,7 +24,7 @@ jest.mock("../../../server/cookies.js", () => ({
 }));
 
 // Covered by connection.test.ts; here the site can always be reached unless a test says otherwise.
-jest.mock("../../../server/mediaFile.js", () => ({ readResolution: jest.fn().mockResolvedValue(1080), splitByChapters: jest.fn() }));
+jest.mock("../../../server/mediaFile.js", () => ({ readResolution: jest.fn().mockResolvedValue(1080), splitByChapters: jest.fn(), evenOutLoudness: jest.fn() }));
 jest.mock("../../../server/connection.js", () => ({ whenOnline: jest.fn((_url: string, attempt: () => unknown) => attempt()) }));
 
 import { spawn } from "node:child_process";
@@ -34,7 +34,7 @@ import { DownloadPausedError } from "../../../server/downloadQueue.js";
 import { COOKIES_FILE } from "../../../server/cookies.js";
 import * as environment from "../../../server/environment.js";
 import { clearInfoCache } from "../../../server/infoCache.js";
-import { splitByChapters } from "../../../server/mediaFile.js";
+import { evenOutLoudness, splitByChapters } from "../../../server/mediaFile.js";
 import type { ProgressUpdate } from "../../../server/progress.js";
 import { STANDARD_OPTIONS, type DownloadOptions } from "../../../server/platforms/Platform.js";
 import { OtherSite } from "../../../server/platforms/OtherSite.js";
@@ -131,6 +131,9 @@ describe("fetchInfo", () => {
       uploadDate: "20260115",
       videoId: "abc",
       chapterCount: 0,
+      subtitles: [],
+      automaticCaptions: [],
+      language: null,
     });
   });
 
@@ -147,6 +150,9 @@ describe("fetchInfo", () => {
       uploadDate: null,
       videoId: null,
       chapterCount: 0,
+      subtitles: [],
+      automaticCaptions: [],
+      language: null,
     });
   });
 
@@ -717,19 +723,20 @@ describe("audio codecs", () => {
 });
 
 describe("options of a download", () => {
-  async function runDownload(quality: string, options: DownloadOptions, stderr = "") {
+  async function runDownload(quality: string, options: DownloadOptions, stderr = "", format: "video" | "audio" = "video", ffmpegLines = "") {
     const infoChild = createFakeChild();
     const downloadChild = createFakeChild();
     mockNextSpawn(infoChild);
     mockNextSpawn(downloadChild);
     const onProgress = jest.fn();
-    const result = tiktok().download("video", quality, onProgress, undefined, "job-1", options);
+    const result = tiktok().download(format, quality, onProgress, undefined, "job-1", options);
     result.catch(() => {});
     await resolveSpawn(infoChild, JSON.stringify({ title: "T", uploader: "Band", upload_date: "20261224", formats: [{ ext: "mp4", vcodec: "avc1", url: "secret" }] }));
     downloadChild.stdout.emit("data", Buffer.from("[VideoConvertor] Converting video from webm to mp4\n[ModifyChapters] Removing chapters from x.mp4\n"));
+    if (ffmpegLines) downloadChild.stderr.emit("data", Buffer.from(ffmpegLines));
     if (stderr) downloadChild.stderr.emit("data", Buffer.from(stderr));
     downloadChild.emit("close", stderr ? 1 : 0);
-    return { result, keys: () => onProgress.mock.calls.map(([update]) => update.messageKey), args: () => jest.mocked(spawn).mock.calls[1][1] as string[] };
+    return { result, updates: () => onProgress.mock.calls.map(([update]) => update), keys: () => onProgress.mock.calls.map(([update]) => update.messageKey), args: () => jest.mocked(spawn).mock.calls[1][1] as string[] };
   }
   const SPONSORBLOCK_FAILURE = "WARNING: x\nERROR: Preprocessing: Unable to communicate with SponsorBlock API: timed out";
 
@@ -784,6 +791,58 @@ describe("options of a download", () => {
       const info = tiktok().fetchInfo();
       await resolveSpawn(child, JSON.stringify({ title: "T", chapters }));
       expect((await info).chapterCount).toBe(2);
+    });
+  });
+
+  describe("clips, subtitles and loudness", () => {
+    it("loads only a part, and shows how far ffmpeg is in it", async () => {
+      const lines = "frame= 1 time=00:00:14.75 bitrate=1\rframe= 2 time=01:02:03.00 bitrate=1\rother\n";
+      const { result, args, updates } = await runDownload("best", { ...STANDARD_OPTIONS, clip: { start: 10.5, end: 40 } }, "", "video", lines);
+      await result;
+      expect(args().join(" ")).toContain("--download-sections *10.5-40 --no-embed-chapters");
+      expect(updates().map(({ progress }) => progress)).toEqual(expect.arrayContaining([50, 100]));
+    });
+
+    it.each([["video", true], ["audio", false]] as const)("puts subtitles into a %s: %s", async (format, isEmbedded) => {
+      const { result, args } = await runDownload(format === "video" ? "best" : "320", { ...STANDARD_OPTIONS, subtitleLanguage: "de" }, "", format);
+      await result;
+      expect(args().includes("--embed-subs")).toBe(isEmbedded);
+      if (isEmbedded) expect(args().join(" ")).toContain("--sub-langs de --sub-format srt/best --embed-subs --compat-options no-keep-subs --ignore-errors");
+    });
+
+    it("evens out the loudness of audio only, and keeps the file if that fails", async () => {
+      const options = { ...STANDARD_OPTIONS, evenLoudness: true };
+      jest.mocked(evenOutLoudness).mockResolvedValueOnce(3).mockRejectedValueOnce(new Error("no filter"));
+      for (const format of ["audio", "audio", "video"] as const) {
+        clearInfoCache();
+        const { result } = await runDownload(format === "audio" ? "320" : "best", options, "", format);
+        await expect(result).resolves.toMatchObject({ id: "job-1" });
+      }
+      expect(jest.mocked(evenOutLoudness).mock.calls).toEqual([1, 2].map(() => [expect.stringContaining("job-1.mp3"), "320"]));
+    });
+
+    it("loads subtitles on their own", async () => {
+      const fetchSubtitles = async () => {
+        const child = createFakeChild();
+        mockNextSpawn(child);
+        const subtitles = tiktok().fetchSubtitles("de");
+        await resolveSpawn(child, "");
+        return subtitles;
+      };
+      jest.mocked(fs.existsSync).mockReturnValue(true);
+      jest.mocked(fs.readFileSync).mockReturnValue("1\nHallo");
+      await expect(fetchSubtitles()).resolves.toBe("1\nHallo");
+      expect(jest.mocked(spawn).mock.calls.at(-1)![1].join(" ")).toMatch(/--skip-download .*--sub-langs de .*--convert-subs srt/);
+      jest.mocked(fs.existsSync).mockReturnValue(false);
+      await expect(fetchSubtitles()).resolves.toBeNull();
+    });
+
+    it("names the languages of a lookup", async () => {
+      const child = createFakeChild();
+      mockNextSpawn(child);
+      const info = tiktok().fetchInfo();
+      await resolveSpawn(child, JSON.stringify({ title: "T", subtitles: { de: [] }, automatic_captions: { "en-orig": [] }, language: "en" }));
+      expect(await info).toMatchObject({ subtitles: ["de"], automaticCaptions: ["en-orig"], language: "en" });
     });
   });
 

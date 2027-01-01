@@ -291,6 +291,16 @@ export function SettingsScreen() {
         />
       </ListGroup>
 
+      <ListGroup title={translate("settings.sectionMusic")} footer={translate("settings.evenLoudnessFooter")}>
+        <SwitchRow
+          label={translate("settings.evenLoudness")}
+          icon="volume-medium"
+          iconColor={TILE.pink}
+          checked={downloadOptions.isLoudnessEven}
+          onChange={(isLoudnessEven) => void saveDownloadOptions({ ...downloadOptions, isLoudnessEven })}
+        />
+      </ListGroup>
+
       <ListGroup title={translate("backup.title")} footer={translate("backup.footer")}>
         <ListRow label={translate("backup.export")} icon="share-outline" iconColor={TILE.blue} onClick={() => void backup.exportBackup()} />
         <ListRow label={translate("backup.import")} icon="document-outline" iconColor={TILE.green} onClick={() => void backup.pickBackup()} />

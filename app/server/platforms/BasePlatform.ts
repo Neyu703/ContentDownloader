@@ -9,9 +9,9 @@ import { DownloadPausedError } from "../downloadQueue.js";
 import { DownloadLogger } from "../downloadLog.js";
 import { cachedInfo, hasCachedInfo } from "../infoCache.js";
 import { DOWNLOADS_DIR, getYtDlpVersion, isFfmpegAvailable } from "../environment.js";
-import { readResolution, splitByChapters, type Chapter, type Track } from "../mediaFile.js";
+import { evenOutLoudness, readResolution, splitByChapters, type Chapter, type Track } from "../mediaFile.js";
 import { runYtDlp, runYtDlpQuery, YtDlpTimeoutError } from "../ytdlpProcess.js";
-import { parseProgressLine, type ProgressUpdate } from "../progress.js";
+import { parseClipProgress, parseProgressLine, type ProgressUpdate } from "../progress.js";
 import { describeFailure, isPermanentFailure } from "./failures.js";
 import { pickTitle } from "./titleQuality.js";
 import { STANDARD_OPTIONS, type ConvertResult, type DownloadOptions, type MediaFormat, type Platform, type SourceFormat, type UserFacingError, type VideoInfo } from "./Platform.js";
@@ -58,6 +58,11 @@ function readChapters(chaptersPath: string): Chapter[] {
   } catch {
     return [];
   }
+}
+
+/** The same subtitles for a file of their own and for the ones inside a video. Some sites only have generated ones. */
+function subtitleArgs(language: string): string[] {
+  return ["--write-subs", "--write-auto-subs", "--sub-langs", language, "--sub-format", "srt/best"];
 }
 
 /** A numeric audio quality is an MP3 bitrate, every other one names the codec itself. */
@@ -115,6 +120,9 @@ export abstract class BasePlatform implements Platform {
       videoId: data.id ?? null,
       formats: Array.isArray(data.formats) ? data.formats.map(toSourceFormat) : undefined,
       chapterCount: Array.isArray(data.chapters) ? data.chapters.length : 0,
+      subtitles: Object.keys(data.subtitles ?? {}),
+      automaticCaptions: Object.keys(data.automatic_captions ?? {}),
+      language: data.language ?? null,
     };
   }
 
@@ -149,6 +157,35 @@ export abstract class BasePlatform implements Platform {
       // Audio files get them together with their other tags.
       "--embed-chapters",
     ];
+  }
+
+  /** Extra arguments for a part of the video, and for subtitles in it. */
+  private extraArgs(format: MediaFormat, { clip, subtitleLanguage }: DownloadOptions): string[] {
+    return [
+      // The chapters would keep the times of the whole video.
+      ...(clip ? ["--download-sections", `*${clip.start}-${clip.end}`, "--no-embed-chapters"] : []),
+      // A video is worth having without them too, so nothing ends because they can't be loaded.
+      ...(subtitleLanguage && format === "video"
+        ? [...subtitleArgs(subtitleLanguage), "--embed-subs", "--compat-options", "no-keep-subs", "--ignore-errors"]
+        : []),
+    ];
+  }
+
+  async fetchSubtitles(language: string): Promise<string | null> {
+    const id = randomUUID();
+    try {
+      await runYtDlpQuery([
+        "--skip-download", "--no-playlist", "--no-warnings", "--ignore-no-formats-error",
+        ...subtitleArgs(language), "--convert-subs", "srt",
+        ...this.siteArgs(), ...cookiesArgs(),
+        "-o", path.join(DOWNLOADS_DIR, `${id}.%(ext)s`),
+        this.url,
+      ]);
+      const filePath = path.join(DOWNLOADS_DIR, `${id}.${language}.srt`);
+      return fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf-8") : null;
+    } finally {
+      deleteDownloadFiles(id);
+    }
   }
 
   isRetryableError(err: unknown): boolean {
@@ -218,6 +255,7 @@ export abstract class BasePlatform implements Platform {
       const downloadArgs = [
         ...this.buildFormatArgs(format, quality, options),
         ...this.segmentArgs(options),
+        ...this.extraArgs(format, options),
         // As they are once segments were cut out. The path is a template, in which a % has a meaning.
         ...(options.splitChapters ? ["--print-to-file", "after_move:%(chapters)j", chaptersPath.replaceAll("%", "%%")] : []),
         "--no-playlist",
@@ -230,7 +268,8 @@ export abstract class BasePlatform implements Platform {
       ];
 
       const filePath = path.join(DOWNLOADS_DIR, `${id}.${ext}`);
-      await this.downloadWithRetry(downloadArgs, filePath, format, info.title, onProgress, logger, signal);
+      await this.downloadWithRetry(downloadArgs, filePath, format, options, info.title, onProgress, logger, signal);
+      if (options.evenLoudness && format === "audio") await this.evenOut(filePath, quality, onProgress, logger, signal);
 
       const sizeMB = BasePlatform.fileSizeMB(filePath);
       logger.section("RESULT");
@@ -249,6 +288,23 @@ export abstract class BasePlatform implements Platform {
       logger.line(`FAILED after ${BasePlatform.elapsedSince(startedAt)} total: ${errorMessage(err)}`);
       throw err;
     }
+  }
+
+  /** The file is good without it too, so a failure is only noted down. */
+  private async evenOut(
+    filePath: string,
+    quality: string,
+    onProgress: (update: ProgressUpdate) => void,
+    logger: DownloadLogger,
+    signal?: AbortSignal
+  ): Promise<void> {
+    onProgress({ stage: "converting", messageKey: "job.eveningLoudness", progress: null });
+    try {
+      logger.line(`loudness changed by ${await evenOutLoudness(filePath, quality)} dB`);
+    } catch (err) {
+      logger.line(`loudness left as it is: ${errorMessage(err)}`);
+    }
+    signal?.throwIfAborted();
   }
 
   /** One file per chapter, or undefined if there is nothing to split. */
@@ -292,6 +348,7 @@ export abstract class BasePlatform implements Platform {
     downloadArgs: string[],
     filePath: string,
     format: MediaFormat,
+    { clip }: DownloadOptions,
     title: string,
     onProgress: (update: ProgressUpdate) => void,
     logger: DownloadLogger,
@@ -301,7 +358,7 @@ export abstract class BasePlatform implements Platform {
     const handleLine = (line: string) => {
       logger.line(line);
       hasStartedOver ||= UNABLE_TO_RESUME_PATTERN.test(line);
-      const update = parseProgressLine(line, format);
+      const update = (clip && parseClipProgress(line, clip.end - clip.start)) || parseProgressLine(line, format);
       if (update) onProgress(hasStartedOver ? { ...update, hasStartedOver } : update);
     };
 

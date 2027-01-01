@@ -29,6 +29,7 @@ export function createNativeYtdlpMock() {
     getLinkCopiedAt: jest.fn().mockResolvedValue(null),
     getParallelDownloads: jest.fn().mockResolvedValue(2),
     setParallelDownloads: jest.fn().mockResolvedValue(undefined),
+    saveSubtitles: jest.fn().mockResolvedValue("content://downloads/s"),
     saveThumbnail: jest.fn().mockResolvedValue("content://downloads/t"),
     getAutoSave: jest.fn().mockResolvedValue(false),
     setAutoSave: jest.fn().mockResolvedValue(undefined),

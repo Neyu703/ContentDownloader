@@ -418,6 +418,7 @@ class DownloadQueueTest {
         MediaFiles.runFfmpeg = { _, arguments ->
             File(arguments.last()).writeText(arguments.first { it.startsWith("title=") })
             whileCopying(arguments)
+            ""
         }
         try {
             DownloadQueue.runJob(context, job)
@@ -425,6 +426,65 @@ class DownloadQueueTest {
             MediaFiles.runFfmpeg = ffmpeg
         }
         return job
+    }
+
+    /** Runs an audio download with [options], and [ffmpeg] in place of the real one. */
+    private suspend fun runWith(options: DownloadOptions, format: String = "audio", ffmpeg: () -> String = { "" }): DownloadJob {
+        val job = DownloadJob("id-1", "https://youtu.be/x", format, "320", options = options).apply { title = "Song (0:10–0:20)"; duration = 10.0 }
+        seedJob(job)
+        every { engine.execute(any(), any(), any(), any()) } answers {
+            File(firstArg<YoutubeDLRequest>().getOption("-o")!!.replace("%(ext)s", if (format == "audio") "mp3" else "mp4")).writeText("whole")
+            response("")
+        }
+        every { engine.execute(any(), any(), any(), null) } returns response("""{"title":"Song","duration":99}""")
+        val original = MediaFiles.runFfmpeg
+        MediaFiles.runFfmpeg = { _, _ -> ffmpeg() }
+        try {
+            DownloadQueue.runJob(context, job)
+        } finally {
+            MediaFiles.runFfmpeg = original
+        }
+        return job
+    }
+
+    @Test
+    fun `evens out the loudness of audio, and keeps the file if that fails`() = runTest {
+        var runs = 0
+        val options = DownloadOptions(evenLoudness = true)
+        assertEquals(JobPhase.DONE, runWith(options) { runs++; "" }.phase)
+        assertEquals(JobPhase.DONE, runWith(options) { runs++; throw IllegalStateException("no filter") }.phase)
+        assertEquals(JobPhase.DONE, runWith(options, "video") { runs++; "" }.phase)
+        assertEquals(2, runs)
+    }
+
+    private fun answerWithSubtitles(text: String?) {
+        every { engine.execute(any(), any(), any(), null) } answers {
+            text?.let { File(firstArg<YoutubeDLRequest>().getOption("-o")!!.replace("%(ext)s", "de.srt")).writeText(it) }
+            response("")
+        }
+    }
+
+    @Test
+    fun `saves subtitles on their own and leaves nothing behind`() = runTest {
+        mockkObject(MediaStoreSaver)
+        try {
+            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any(), any()) } returns "content://saved"
+            answerWithSubtitles("1")
+            assertEquals("content://saved", DownloadQueue.saveSubtitles(context, "https://youtu.be/x", "de", "Song"))
+            verify(exactly = 1) { MediaStoreSaver.saveToDownloads(any(), any(), "Song.de.srt", "application/x-subrip", any(), any()) }
+            answerWithSubtitles(null)
+            assertEquals("errors.subtitlesFailed", runCatching { DownloadQueue.saveSubtitles(context, "https://youtu.be/x", "de", "Song") }.exceptionOrNull()?.message)
+            assertEquals("errors.invalidUrl", runCatching { DownloadQueue.saveSubtitles(context, "http://localhost/x", "de", "Song") }.exceptionOrNull()?.message)
+            assertEquals(emptyList<String>(), context.cacheDir.list()!!.filter { it.startsWith("subtitles-") })
+        } finally {
+            unmockkObject(MediaStoreSaver)
+        }
+    }
+
+    @Test
+    fun `a part keeps its own name and length`() = runTest {
+        val job = runWith(DownloadOptions(clip = ClipRange(10.0, 20.0)))
+        assertEquals("Song (0:10–0:20)" to 10.0, job.title to job.duration)
     }
 
     private val twoChapters = """[{"title":"One","start_time":0,"end_time":10},{"title":"Two","start_time":10,"end_time":20.5}]"""
@@ -998,10 +1058,11 @@ class DownloadQueueTest {
     @Test
     fun `getVideoInfo returns what the lookup found`() = runTest {
         every { engine.execute(any(), "preview-1", any(), null) } returns
-            YoutubeDLResponse(emptyList(), 0, 0L, """{"title":"Song","thumbnail":"https://i/t.jpg","uploader":"Band","duration":61.5,"chapters":[{},{}]}""", "")
+            YoutubeDLResponse(emptyList(), 0, 0L, """{"title":"Song","thumbnail":"https://i/t.jpg","uploader":"Band","duration":61.5,"language":"en","chapters":[{},{}]}""" + "\nsubtitles:de, en\ncaptions:en-orig", "")
 
         assertEquals(
-            mapOf("title" to "Song", "thumbnail" to "https://i/t.jpg", "uploader" to "Band", "duration" to 61.5, "uploadDate" to null, "formats" to null, "chapterCount" to 2),
+            mapOf("title" to "Song", "thumbnail" to "https://i/t.jpg", "uploader" to "Band", "duration" to 61.5, "uploadDate" to null, "formats" to null, "chapterCount" to 2,
+                "subtitles" to listOf("de", "en"), "automaticCaptions" to listOf("en-orig"), "language" to "en"),
             DownloadQueue.getVideoInfo(context, "https://youtu.be/x", "preview-1")
         )
     }

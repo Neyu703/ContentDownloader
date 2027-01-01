@@ -70,7 +70,9 @@ class YtdlpModule : Module() {
             val texts = { name: String -> (request[name] as List<*>).map { it as String } }
             val options = DownloadOptions(
                 request["playsEverywhere"] as Boolean, texts("skipSegments"), texts("nameParts"), text("position"), text("subfolder"),
-                text("audioLanguage"), request["isPrivate"] as Boolean, request["splitChapters"] as Boolean
+                text("audioLanguage"), request["isPrivate"] as Boolean, request["splitChapters"] as Boolean,
+                (request["clip"] as Map<*, *>?)?.let { ClipRange((it["start"] as Number).toDouble(), (it["end"] as Number).toDouble()) },
+                text("subtitleLanguage"), request["evenLoudness"] as Boolean
             )
             DownloadQueue.enqueue(
                 context, text("url")!!, text("format")!!, text("quality")!!, text("groupId"), text("groupTitle"), metadata, options
@@ -91,6 +93,10 @@ class YtdlpModule : Module() {
 
         AsyncFunction("search") Coroutine { site: String, query: String ->
             DownloadQueue.search(context, site, query)
+        }
+
+        AsyncFunction("saveSubtitles") Coroutine { url: String, language: String, baseName: String ->
+            DownloadQueue.saveSubtitles(context, url, language, baseName)
         }
 
         AsyncFunction("cancel") { id: String ->

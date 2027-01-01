@@ -87,7 +87,10 @@ object JobStore {
         json.text("subfolder"),
         json.text("audioLanguage"),
         json.optBoolean("isPrivate"),
-        json.optBoolean("splitChapters")
+        json.optBoolean("splitChapters"),
+        json.optJSONObject("clip")?.let { ClipRange(it.getDouble("start"), it.getDouble("end")) },
+        json.text("subtitleLanguage"),
+        json.optBoolean("evenLoudness")
     )
 
     private fun JSONArray.texts(): List<String> = (0 until length()).map(::getString)
