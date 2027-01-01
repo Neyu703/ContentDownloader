@@ -70,3 +70,6 @@ try {
   Pop-Location
   throw
 }
+
+# The port check left its own exit code behind, which the workflow would take for the result.
+exit 0
