@@ -36,6 +36,16 @@ describe("canReach", () => {
     await expect(canReach(URL_OF_VIDEO)).resolves.toBe(isReachable);
     expect(connect).toHaveBeenCalledWith(expect.objectContaining({ host: "www.youtube.com", port: 443 }));
   });
+
+  it.each([
+    ["http://example.com/v", 80],
+    ["http://example.com:8080/v", 8080],
+    ["https://example.com:8443/v", 8443],
+  ])("asks for %s on port %i", async (url, port) => {
+    answer("connect");
+    await canReach(url);
+    expect(connect).toHaveBeenCalledWith(expect.objectContaining({ host: "example.com", port }));
+  });
 });
 
 describe("whenOnline", () => {
@@ -53,9 +63,24 @@ describe("whenOnline", () => {
     expect(onWaiting).not.toHaveBeenCalled();
   });
 
+  it("does not wait for a site that is down while the computer is online", async () => {
+    connect.mockImplementation(({ host }: { host: string }) => {
+      const socket = Object.assign(new EventEmitter(), { destroy: jest.fn() });
+      process.nextTick(() => socket.emit(host === "github.com" ? "connect" : "error", new Error("down")));
+      return socket;
+    });
+    const onWaiting = jest.fn();
+
+    await expect(whenOnline(URL_OF_VIDEO, () => Promise.reject(new Error("site down")), onWaiting)).rejects.toThrow("site down");
+
+    expect(onWaiting).not.toHaveBeenCalled();
+    expect(connect).toHaveBeenCalledWith(expect.objectContaining({ host: "github.com", port: 443 }));
+  });
+
   it("waits until the site can be reached and tries again", async () => {
     useClock();
-    answer("error", "error", "connect");
+    // Twice neither the site nor the other one answers.
+    answer("error", "error", "error", "error", "connect");
     const attempt = jest.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce("done");
     const onWaiting = jest.fn();
 
