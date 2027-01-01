@@ -84,6 +84,27 @@ class YtdlpModule : Module() {
             DownloadQueue.search(context, site, query)
         }
 
+        AsyncFunction("getSubscriptions") {
+            Subscriptions.list(context)
+        }
+
+        AsyncFunction("follow") Coroutine { request: Map<String, Any?> ->
+            val options = DownloadOptions.fromJson(JSONObject(request))
+            Subscriptions.follow(context, request["url"] as String, request["format"] as String, request["quality"] as String, options)
+        }
+
+        AsyncFunction("unfollow") { id: String ->
+            Subscriptions.unfollow(context, id)
+        }
+
+        AsyncFunction("changeSubscription") { id: String, isPaused: Boolean?, format: String?, quality: String? ->
+            Subscriptions.change(context, id, isPaused, format, quality)
+        }
+
+        AsyncFunction("checkSubscription") Coroutine { id: String ->
+            Subscriptions.check(context, id)
+        }
+
         AsyncFunction("saveSubtitles") Coroutine { url: String, language: String, baseName: String ->
             DownloadQueue.saveSubtitles(context, url, language, baseName)
         }

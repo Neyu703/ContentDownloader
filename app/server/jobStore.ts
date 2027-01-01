@@ -17,6 +17,8 @@ export interface JobRequest {
   format: MediaFormat;
   quality: string;
   options: DownloadOptions;
+  /** A folder that the finished files are copied to, where they stay. */
+  saveTo?: string;
 }
 
 export type JobState = Omit<ProgressUpdate, "stage"> & {
@@ -29,6 +31,8 @@ export type JobState = Omit<ProgressUpdate, "stage"> & {
   resolution?: number | null;
   /** Each of them is a finished job of its own too. */
   tracks?: Track[];
+  /** Set once the files were copied there; the name of the folder. */
+  savedTo?: { folder: string };
   /** When it starts or was to start (ms epoch). */
   startAt?: number;
   /** It began well after its start time, for example because the server was off. */

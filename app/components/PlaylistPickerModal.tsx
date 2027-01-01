@@ -3,6 +3,7 @@ import { FlatList, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Button, Notice, SearchField, Sheet } from "@neyu703/react-lib/native";
 import type { MediaFormat, PlaylistInfo } from "../downloader/types";
+import { errorText } from "../lib/errorText";
 import { countSelectedEntries, countUnloadedEntries, isAllPlaylistEntriesSelected, playlistConfirmLabel } from "../lib/format";
 import { fold } from "../lib/historySearch";
 import { useStyles } from "../styles/useStyles";
@@ -31,6 +32,7 @@ export function PlaylistPickerModal({
   onSelectOnly,
   onLoadMore,
   onConfirm,
+  onFollow,
   onCancel,
 }: {
   picker: PlaylistPickerViewState | null;
@@ -42,6 +44,8 @@ export function PlaylistPickerModal({
   onSelectOnly: (indexes: number[]) => void;
   onLoadMore: () => void;
   onConfirm: () => void;
+  /** Has new videos of this list downloaded from now on. */
+  onFollow: () => Promise<void>;
   onCancel: () => void;
 }) {
   const styles = useStyles();
@@ -49,6 +53,8 @@ export function PlaylistPickerModal({
   const [query, setQuery] = useState("");
   // null unless a range is being picked; `first` is missing until its first entry was tapped.
   const [range, setRange] = useState<{ first?: number } | null>(null);
+  const [followState, setFollowState] = useState<"idle" | "busy" | "done">("idle");
+  const [followError, setFollowError] = useState<string | null>(null);
   const selectedCount = picker ? countSelectedEntries(picker) : 0;
   const isOpen = picker !== null;
   const isSearching = query.trim() !== "";
@@ -60,7 +66,21 @@ export function PlaylistPickerModal({
     if (isOpen) return;
     setQuery("");
     setRange(null);
+    setFollowState("idle");
+    setFollowError(null);
   }, [isOpen]);
+
+  async function follow() {
+    setFollowState("busy");
+    setFollowError(null);
+    try {
+      await onFollow();
+      setFollowState("done");
+    } catch (err) {
+      setFollowError(errorText(err));
+      setFollowState("idle");
+    }
+  }
 
   useEffect(() => {
     if (isRestWanted) onLoadMore();
@@ -108,7 +128,17 @@ export function PlaylistPickerModal({
                 {translate(picker.isSkippingKnown ? "playlist.takeKnown" : "playlist.skipKnown", { count: picker.known.size })}
               </Button>
             )}
+            <Button
+              variant="plain"
+              icon={followState === "done" ? "checkmark" : "repeat"}
+              onClick={() => void follow()}
+              loading={followState === "busy"}
+              disabled={followState !== "idle"}
+            >
+              {translate(followState === "done" ? "subscriptions.following" : "subscriptions.followThis")}
+            </Button>
           </View>
+          {followError && <Notice tone="error">{followError}</Notice>}
           {range && (
             <Text style={styles.playlistHint} aria-live="polite">
               {translate(range.first === undefined ? "playlist.tapFirst" : "playlist.tapLast")}

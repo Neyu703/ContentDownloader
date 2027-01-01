@@ -6,11 +6,11 @@ import { startBrowserDownload } from "../lib/startBrowserDownload.web";
 import { displayTitle } from "../lib/title";
 import { composeFileName } from "../lib/fileName";
 import { autoSaveSetting } from "./autoSavePreference";
-import { loadDownloadOptions, segmentsToSkip } from "./downloadOptions";
+import { loadDownloadOptions, segmentsToSkip, type DownloadOptions as StoredOptions } from "./downloadOptions";
 import { clipTitle } from "../lib/clip";
 import { notifyEnded, requestFinishedNotifications } from "./finishedNotification";
 import { forgetJob, loadJob, loadJobs, storeJob } from "./jobStore.web";
-import type { AudioTags, CookiesStatus, Downloader, DownloadRequest, EngineStatus, JobPhase, JobState, PlaylistEntry, PlaylistInfo, PreviewPatch, ServerAccess, SetupState, StorageStatus, VideoInfo, WifiStatus } from "./types";
+import type { AudioTags, CookiesStatus, Downloader, DownloadRequest, EngineStatus, JobPhase, JobState, PlaylistEntry, PlaylistInfo, PreviewPatch, ServerAccess, SetupState, StorageStatus, Subscription, SubscriptionList, VideoInfo, WifiStatus } from "./types";
 
 // In dev (`expo start --web`) the API runs as a separate process on its own port. In a production
 // export, the same Node process that serves this bundle also serves the API, so relative paths
@@ -57,6 +57,7 @@ interface ServerJob {
   uploader?: string | null;
   uploadDate?: string | null;
   resolution?: number | null;
+  savedTo?: { folder: string };
   tracks?: { id: string; title: string; duration: number }[];
   errorKey?: string;
   errorParams?: Record<string, string | number>;
@@ -146,6 +147,67 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
 function postJson<T>(path: string, body: unknown): Promise<T> {
   return fetchJson<T>(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 }
+
+/** What the settings say about a download, as the server takes it. */
+function requestOptions(options: StoredOptions, { asGif, clip }: Pick<DownloadRequest, "asGif" | "clip">) {
+  return {
+    // A GIF plays everywhere as it is.
+    playsEverywhere: options.playsEverywhere && !asGif,
+    // Their times belong to the whole video.
+    skipSegments: clip ? [] : segmentsToSkip(options),
+    evenLoudness: options.isLoudnessEven,
+  };
+}
+
+interface ServerSubscriptions {
+  folder: string;
+  subscriptions: Subscription[];
+  /** The downloads that the server has started for them. */
+  jobs: Pick<JobState, "id" | "url" | "title" | "thumbnail" | "format" | "quality" | "createdAt">[];
+}
+
+/** Takes over downloads that the page has not started itself. */
+function adoptJobs(started: ServerSubscriptions["jobs"]): void {
+  const unknown = started.filter(({ id }) => !jobs.has(id) && !loadJob(id));
+  if (unknown.length === 0) return;
+  for (const known of unknown) {
+    const job: JobState = {
+      ...known,
+      phase: "queued",
+      progress: null,
+      etaSeconds: null,
+      lastLine: "",
+      result: null,
+      ext: null,
+      position: known.createdAt,
+      updatedAt: Date.now(),
+    };
+    jobs.set(job.id, job);
+    storeJob(job);
+  }
+  notify();
+  schedulePoll();
+}
+
+/** Asks the server about the subscriptions and applies what it says. */
+async function subscriptionList(path = "", init?: RequestInit): Promise<SubscriptionList> {
+  let res: Response;
+  try {
+    res = await serverFetch(`/api/subscriptions${path}`, init);
+  } catch {
+    throw unreachableError();
+  }
+  if (!res.ok) {
+    const { errorKey, errorParams } = await parseErrorKeyParams(res);
+    // Servers before 1.37 can't follow anything.
+    throw new Error(i18n.t(errorKey === "errors.notFound" ? "errors.serverOutdated" : errorKey, errorParams));
+  }
+  const { folder, subscriptions, jobs: started } = (await res.json()) as ServerSubscriptions;
+  adoptJobs(started);
+  return { folder, subscriptions };
+}
+
+const withBody = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 const READY_SETUP: SetupState = { phase: "ready", message: "" };
 
@@ -290,6 +352,7 @@ async function applyAnswer(id: string, res: Response): Promise<void> {
         ext: job.ext as JobState["ext"],
         progress: 100,
         result: `${SERVER_URL}/api/download/${resultId}?name=${encodeURIComponent(name)}`,
+        ...(job.savedTo && { savedTo: job.savedTo }),
       });
     };
     if (job.tracks) {
@@ -378,6 +441,16 @@ function schedulePoll(failedPolls = 0): void {
 export const downloader: Downloader = {
   checkServer: CONFIGURED_SERVER_URL ? isServerReachable : undefined,
 
+  getSubscriptions: () => subscriptionList(),
+  follow: async (url, format, quality) =>
+    subscriptionList("", withBody({ url, format, quality, ...requestOptions(await loadDownloadOptions(), {}) })),
+  unfollow: (id) => subscriptionList(`/${id}`, { method: "DELETE" }),
+  changeSubscription: (id, change) => subscriptionList(`/${id}`, withBody(change)),
+  checkSubscription: (id) => subscriptionList(`/${id}/check`, { method: "POST" }),
+  async syncSubscriptions() {
+    await subscriptionList();
+  },
+
   subscribe(listener) {
     restoreJobs();
     listeners.add(listener);
@@ -396,11 +469,7 @@ export const downloader: Downloader = {
     const { jobId, startAt } = await postJson<{ jobId: string; startAt?: number }>("/api/convert", {
       ...request,
       trackNumber: playlistPosition && Number(playlistPosition),
-      // A GIF plays everywhere as it is.
-      playsEverywhere: options.playsEverywhere && !request.asGif,
-      // Their times belong to the whole video.
-      skipSegments: request.clip ? [] : segmentsToSkip(options),
-      evenLoudness: options.isLoudnessEven,
+      ...requestOptions(options, request),
     });
     // An older server knows no start times and is loading already.
     if (request.startAt && request.startAt > Date.now() && !startAt) {

@@ -1317,3 +1317,54 @@ describe("scheduled downloads", () => {
     }
   });
 });
+
+describe("subscriptions", () => {
+  const started = { id: "sub-job", url: "u", title: "New", thumbnail: null, format: "audio", quality: "320", createdAt: 1 };
+  const list = (jobs: unknown[] = []) => jsonResponse({ folder: "/kept", subscriptions: [], jobs });
+
+  it("takes over what the server has started, once", async () => {
+    const downloader = freshDownloader();
+    const listener = jest.fn();
+    downloader.subscribe(listener);
+    jest.mocked(fetch).mockResolvedValueOnce(list([started])).mockResolvedValueOnce(list([started]));
+
+    await downloader.syncSubscriptions!();
+    await downloader.syncSubscriptions!();
+
+    expect(listener).toHaveBeenLastCalledWith([expect.objectContaining({ id: "sub-job", phase: "queued" })], expect.anything());
+    jest.mocked(fetch).mockResolvedValue(
+      jsonResponse({ stage: "done", messageKey: "job.done", progress: 100, resultId: "r", title: "New", ext: "mp3", savedTo: { folder: "Channel" } })
+    );
+    await jest.advanceTimersByTimeAsync(700);
+    expect(listener).toHaveBeenLastCalledWith([expect.objectContaining({ phase: "done", savedTo: { folder: "Channel" } })], expect.anything());
+  });
+
+  it("sends follows and changes to the server", async () => {
+    const downloader = freshDownloader();
+    jest.mocked(fetch).mockResolvedValue(list());
+
+    expect(await downloader.getSubscriptions()).toEqual({ folder: "/kept", subscriptions: [] });
+    await downloader.follow("u", "audio", "320");
+    await downloader.changeSubscription("a", { isPaused: true });
+    await downloader.checkSubscription("a");
+    await downloader.unfollow("a");
+
+    expect(jest.mocked(fetch).mock.calls.map(([url, init]) => [String(url).split("/api/")[1], init?.method])).toEqual([
+      ["subscriptions", undefined],
+      ["subscriptions", "POST"],
+      ["subscriptions/a", "POST"],
+      ["subscriptions/a/check", "POST"],
+      ["subscriptions/a", "DELETE"],
+    ]);
+  });
+
+  it("says what went wrong", async () => {
+    const downloader = freshDownloader();
+    jest.mocked(fetch).mockRejectedValueOnce(new Error("offline"));
+    await expect(downloader.getSubscriptions()).rejects.toThrow("localhost:3001");
+    jest.mocked(fetch).mockResolvedValueOnce(jsonResponse({ errorKey: "errors.notFound" }, false));
+    await expect(downloader.getSubscriptions()).rejects.toThrow("neuesten Stand");
+    jest.mocked(fetch).mockResolvedValueOnce(jsonResponse({ errorKey: "errors.alreadyFollowed" }, false));
+    await expect(downloader.follow("u", "audio", "320")).rejects.toThrow("Dem folgst du schon.");
+  });
+});

@@ -45,6 +45,9 @@ abstract class PlaylistCapableBasePlatform(url: String) : BasePlatform(url), Pla
         val title = parsed.firstOrNull()?.playlistTitle() ?: "Playlist"
         val totalCount = parsed.firstOrNull()?.let { if (it.has("playlist_count")) it.optInt("playlist_count") else null }
         val entries = parsed.map { toEntryMap(it, ::defaultTitle, ::defaultThumbnail) }
-        mapOf("title" to title, "entries" to entries, "totalCount" to totalCount)
+        val list = mapOf("title" to title, "entries" to entries, "totalCount" to totalCount)
+        // The link leads to one video, not to a list.
+        val isSingle = parsed.firstOrNull()?.let { it.playlistTitle() == null } ?: false
+        if (isSingle) list + ("isSingle" to true) else list
     }
 }

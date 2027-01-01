@@ -67,8 +67,9 @@ describe("from the home network", () => {
   it("lets a paired device download, and see but not touch the stored login", async () => {
     const known = (method: "get" | "post" | "delete", path: string) => request(server)[method](path).set("Cookie", KNOWN);
     expect((await known("get", "/api/info?url=x")).body).toEqual({ errorKey: "errors.invalidUrl" });
+    expect((await known("get", "/api/subscriptions")).status).toBe(200);
     expect((await known("get", "/api/cookies")).body).toEqual({ present: true, updatedAt: null });
-    for (const [method, path] of [["post", "/api/cookies"], ["delete", "/api/cookies"], ["post", "/api/engine"], ["get", "/api/wifi"], ["post", "/api/wifi"], ["delete", "/api/wifi/devices/1"]] as const) {
+    for (const [method, path] of [["post", "/api/cookies"], ["delete", "/api/cookies"], ["post", "/api/engine"], ["get", "/api/wifi"], ["post", "/api/wifi"], ["delete", "/api/wifi/devices/1"], ["post", "/api/subscriptions"], ["delete", "/api/subscriptions/1"]] as const) {
       const res = await known(method, path);
       expect([path, res.status, res.body]).toEqual([path, 403, { errorKey: "errors.localOnly" }]);
     }

@@ -12,6 +12,9 @@ internal fun JSONObject.textOrNull(key: String): String? =
 internal fun JSONObject.playlistTitle(): String? =
     textOrNull("playlist_title") ?: textOrNull("playlist")
 
+private val PENDING_LIVE_STATUS = setOf("is_live", "is_upcoming")
+private val PENDING_AVAILABILITY = setOf("premium_only", "subscriber_only", "needs_auth")
+
 /** Parses this string as a JSON object, or null if it isn't valid JSON. */
 internal fun String.toJsonObjectOrNull(): JSONObject? = runCatching { JSONObject(this) }.getOrNull()
 
@@ -39,7 +42,8 @@ internal fun toEntryMap(
     val thumbnail = (pictures.firstOrNull { it.optInt("width") >= THUMBNAIL_WIDTH } ?: pictures.lastOrNull())?.optString("url")
         ?: id.takeIf(String::isNotEmpty)?.let(defaultThumbnail)
     val url = entry.textOrNull("webpage_url") ?: entry.optString("url")
-    return mapOf(
+    val isPending = entry.textOrNull("live_status") in PENDING_LIVE_STATUS || entry.textOrNull("availability") in PENDING_AVAILABILITY
+    val map = mapOf(
         "id" to id,
         "url" to url,
         "title" to (entry.textOrNull("title") ?: defaultTitle(id, url)),
@@ -47,4 +51,6 @@ internal fun toEntryMap(
         "duration" to if (entry.has("duration") && !entry.isNull("duration")) entry.optDouble("duration") else null,
         "uploader" to (entry.textOrNull("uploader") ?: entry.textOrNull("channel"))
     )
+    // Announced, running or only for paying members, so there is nothing to download yet.
+    return if (isPending) map + ("isPending" to true) else map
 }

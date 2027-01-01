@@ -1,6 +1,6 @@
 /** Where every setting stands. Each row is described once, in useSettingsRows, and drawn from these lists. */
 
-export type SubPageId = "theme" | "background" | "appIcon" | "display" | "language" | "presets" | "fileName" | "segments" | "engine";
+export type SubPageId = "theme" | "background" | "appIcon" | "display" | "language" | "presets" | "subscriptions" | "fileName" | "segments" | "engine";
 export type PageId = SubPageId | "advanced";
 
 export type RowId =
@@ -14,6 +14,7 @@ export type RowId =
   | "downloadsFolder"
   | "resetFolder"
   | "presets"
+  | "subscriptions"
   | "logins"
   | "storage"
   | "advanced"
@@ -47,7 +48,7 @@ export interface SettingsGroup {
 
 export const MAIN_GROUPS: SettingsGroup[] = [
   { id: "appearance", titleKey: "settings.sectionAppearance", rows: ["theme", "background", "appIcon", "display", "language"] },
-  { id: "downloads", titleKey: "settings.sectionDownloads", rows: ["autoSave", "wifiOnly", "downloadsFolder", "resetFolder", "presets", "logins", "storage"] },
+  { id: "downloads", titleKey: "settings.sectionDownloads", rows: ["autoSave", "wifiOnly", "downloadsFolder", "resetFolder", "presets", "subscriptions", "logins", "storage"] },
   { id: "more", rows: ["advanced"] },
   { id: "about", titleKey: "settings.sectionAbout", footerKey: "settings.legalNotice", rows: ["changelog", "updateStatus", "supportedSites", "statistics", "version"] },
 ];

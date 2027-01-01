@@ -12,6 +12,9 @@ function pickThumbnail(thumbnails: { url: string; width?: number }[] | undefined
   return (thumbnails?.find(({ width }) => width !== undefined && width >= THUMBNAIL_WIDTH) ?? thumbnails?.at(-1))?.url ?? null;
 }
 
+const PENDING_LIVE_STATUS = new Set(["is_live", "is_upcoming"]);
+const PENDING_AVAILABILITY = new Set(["premium_only", "subscriber_only", "needs_auth"]);
+
 /**
  * Adds generic playlist listing to BasePlatform's generic single-item behavior. Only platforms
  * that yt-dlp can list via --flat-playlist extend this instead of BasePlatform directly.
@@ -64,6 +67,7 @@ export abstract class PlaylistCapableBasePlatform extends BasePlatform implement
         thumbnail: pickThumbnail(data.thumbnails) ?? (data.id ? this.defaultThumbnail(data.id) : null),
         duration: data.duration ?? null,
         uploader: data.uploader ?? data.channel ?? null,
+        ...((PENDING_LIVE_STATUS.has(data.live_status) || PENDING_AVAILABILITY.has(data.availability)) && { isPending: true }),
       };
     });
 
@@ -71,6 +75,7 @@ export abstract class PlaylistCapableBasePlatform extends BasePlatform implement
       title: first?.playlist_title ?? first?.playlist ?? "Playlist",
       entries,
       totalCount: typeof first?.playlist_count === "number" ? first.playlist_count : null,
+      ...(first && first.playlist_title == null && first.playlist == null && { isSingle: true }),
     };
   }
 }

@@ -231,6 +231,10 @@ export function usePlaylistPicker(params: {
     selectOnlyPlaylistEntries,
     loadMorePlaylistEntries,
     confirmPlaylistDownload,
+    /** Follows the list that the picker shows. */
+    followPlaylist: async () => {
+      if (pickerRef.current) await downloader.follow(pickerRef.current.url, format, quality);
+    },
     closePlaylistPicker: () => {
       showPicker(null);
       onClosed();

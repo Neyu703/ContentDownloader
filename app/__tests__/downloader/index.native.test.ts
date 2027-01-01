@@ -901,3 +901,21 @@ describe("files and the queue on Android", () => {
     expect(mockYtdlp.setParallelDownloads).toHaveBeenCalledWith(3);
   });
 });
+
+describe("subscriptions", () => {
+  it("hands them to the native module and answers with the list", async () => {
+    const downloader = freshDownloader();
+    mockYtdlp.getSubscriptions.mockResolvedValue([]);
+    const list = { subscriptions: [], folder: null };
+
+    expect(await downloader.getSubscriptions()).toEqual(list);
+    expect(await downloader.follow("u", "audio", "320")).toEqual(list);
+    expect(mockYtdlp.follow).toHaveBeenCalledWith(expect.objectContaining({ url: "u", format: "audio", nameParts: ["title"] }));
+    await downloader.changeSubscription("a", { isPaused: true });
+    expect(mockYtdlp.changeSubscription).toHaveBeenLastCalledWith("a", true, null, null);
+    await downloader.changeSubscription("a", { format: "video", quality: "720" });
+    expect(mockYtdlp.changeSubscription).toHaveBeenLastCalledWith("a", null, "video", "720");
+    expect(await downloader.checkSubscription("a")).toEqual(list);
+    expect(await downloader.unfollow("a")).toEqual(list);
+  });
+});

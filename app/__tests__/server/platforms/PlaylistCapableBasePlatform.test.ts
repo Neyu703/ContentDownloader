@@ -192,3 +192,13 @@ describe("fetchPlaylistInfo", () => {
     expect(args2[args2.indexOf("--playlist-items") + 1]).toBe("51-75");
   });
 });
+
+it("marks what can't be loaded yet, and a link that is no list", async () => {
+  const child = createFakeChild();
+  mockNextSpawn(child);
+  const pending = soundcloud().fetchPlaylistInfo();
+  await resolveSpawn(child, [{ id: "1", live_status: "is_upcoming" }, { id: "2", availability: "premium_only" }, { id: "3" }].map((line) => JSON.stringify(line)).join("\n"));
+  const info = await pending;
+  expect(info.entries.map((entry) => entry.isPending)).toEqual([true, true, undefined]);
+  expect(info.isSingle).toBe(true);
+});

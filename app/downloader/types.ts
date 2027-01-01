@@ -1,6 +1,12 @@
-import type { ClipRange, JobPhase, PlaylistEntry, PlaylistInfo, SetupPhase } from "../shared-types";
+import type { ClipRange, JobPhase, PlaylistEntry, PlaylistInfo, SetupPhase, Subscription, SubscriptionChange } from "../shared-types";
 
-export type { ClipRange, JobPhase, PlaylistEntry, PlaylistInfo, SetupPhase };
+export type { ClipRange, JobPhase, PlaylistEntry, PlaylistInfo, SetupPhase, Subscription, SubscriptionChange };
+
+export interface SubscriptionList {
+  subscriptions: Subscription[];
+  /** Where the server keeps what they download; null in the app, which saves to the downloads folder. */
+  folder: string | null;
+}
 
 export type MediaFormat = "audio" | "video";
 
@@ -342,6 +348,16 @@ export interface Downloader {
    * Implemented on both platforms.
    */
   getPlaylistInfo(url: string, start: number): Promise<PlaylistInfo>;
+  /** The followed channels and playlists. Like the next four, rejects with a server that can't follow any. */
+  getSubscriptions(): Promise<SubscriptionList>;
+  /** Downloads what appears in the list behind a link from now on. */
+  follow(url: string, format: MediaFormat, quality: string): Promise<SubscriptionList>;
+  unfollow(id: string): Promise<SubscriptionList>;
+  changeSubscription(id: string, change: SubscriptionChange): Promise<SubscriptionList>;
+  /** Looks for new videos now. */
+  checkSubscription(id: string): Promise<SubscriptionList>;
+  /** Web only: takes the downloads that the server has started on its own into the list. */
+  syncSubscriptions?(): Promise<void>;
   /** The videos or tracks a site finds for a text, the best match first. */
   search(site: SearchSite, query: string): Promise<PlaylistEntry[]>;
   /** Stores a Netscape-format cookies.txt, read by every subsequent yt-dlp invocation. Logins for sites it does not name stay. */

@@ -31,7 +31,9 @@ data class DownloadOptions(
     /** Brings an audio file to the same loudness as all others. */
     val evenLoudness: Boolean = false,
     /** Turns the finished video into a GIF. */
-    val asGif: Boolean = false
+    val asGif: Boolean = false,
+    /** Saved whatever [AutoSavePreference] says, as nobody asked for it just now, see [Subscriptions]. */
+    val isAlwaysSaved: Boolean = false
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
         "playsEverywhere" to playsEverywhere,
@@ -45,7 +47,8 @@ data class DownloadOptions(
         "clip" to clip?.let { mapOf("start" to it.start, "end" to it.end) },
         "subtitleLanguage" to subtitleLanguage,
         "evenLoudness" to evenLoudness,
-        "asGif" to asGif
+        "asGif" to asGif,
+        "isAlwaysSaved" to isAlwaysSaved
     )
 
     companion object {
@@ -62,7 +65,8 @@ data class DownloadOptions(
             clip = json.optJSONObject("clip")?.let { ClipRange(it.getDouble("start"), it.getDouble("end")) },
             subtitleLanguage = json.text("subtitleLanguage"),
             evenLoudness = json.optBoolean("evenLoudness"),
-            asGif = json.optBoolean("asGif")
+            asGif = json.optBoolean("asGif"),
+            isAlwaysSaved = json.optBoolean("isAlwaysSaved")
         )
 
         private fun JSONArray.texts(): List<String> = (0 until length()).map(::getString)

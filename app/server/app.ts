@@ -15,18 +15,19 @@ import {
 } from "./downloadQueue.js";
 import { AUDIO_QUALITIES, DOWNLOADS_DIR, getEngineStatus, isPackaged, SEGMENT_KINDS, updateEngineNow, VIDEO_QUALITIES } from "./environment.js";
 import { readTags, writeTags, type AudioTags } from "./mediaFile.js";
-import { countJobs, getJob, markPaused, markResumed, removeJob } from "./jobStore.js";
+import { countJobs, getJob, markPaused, markResumed, removeJob, type JobRequest } from "./jobStore.js";
 import { reschedule, startDownload, unschedule } from "./jobs.js";
+import { changeSubscription, checkSubscription, follow, getSubscriptions, unfollow } from "./subscriptions.js";
 import { log } from "./log.js";
 import { detectPlatform } from "./platforms/registry.js";
 import { searchOn } from "./platforms/search.js";
 import { endRecording } from "./recordings.js";
 import { readReport } from "./report.js";
-import { errorMessage, isHttpOrHttps } from "./utils.js";
+import { errorMessage, isHttpOrHttps, sanitizeFilename } from "./utils.js";
 import { getWifiStatus, isWifiAccessAvailable, setWifiAccess } from "./wifi/access.js";
 import { isPaired, pairDevice, removeDevice } from "./wifi/devices.js";
 import { isZip, prepareZip, sendZip } from "./zip.js";
-import { isPlaylistCapable, type ClipRange, type Platform } from "./platforms/Platform.js";
+import { isPlaylistCapable, type ClipRange, type MediaFormat, type Platform } from "./platforms/Platform.js";
 
 fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
 
@@ -81,10 +82,6 @@ class PayloadTooLargeError extends Error {}
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(body));
-}
-
-function sanitizeFilename(name: string): string {
-  return name.replace(/[\\/:*?"<>|]/g, "").trim() || "audio";
 }
 
 /**
@@ -339,36 +336,47 @@ function parseStartAt(value: unknown): number | null | undefined {
   return value > Date.now() ? value : undefined;
 }
 
+/** The download that a request body asks for, writing the shared 400 response if it makes no sense. */
+function requireJobRequest(body: Record<string, unknown> | undefined, res: ServerResponse): { request: JobRequest; platform: Platform } | null {
+  const { format, quality } = body ?? {};
+  const platform = requirePlatform(body?.url, res);
+  if (!platform) return null;
+  if (format !== "audio" && format !== "video") {
+    sendJson(res, 400, { errorKey: "errors.invalidFormat" });
+    return null;
+  }
+  if (!isQuality(format, quality)) {
+    sendJson(res, 400, { errorKey: "errors.invalidQuality" });
+    return null;
+  }
+
+  const wantedSegments = Array.isArray(body?.skipSegments) ? body.skipSegments : [];
+  const clip = parseClip(body?.clip);
+  const options = {
+    playsEverywhere: body?.playsEverywhere === true,
+    // They end up in yt-dlp's command, so only known ones may pass.
+    skipSegments: SEGMENT_KINDS.filter((kind) => wantedSegments.includes(kind)),
+    // Part of a command too.
+    audioLanguage: parseLanguageTag(body?.audioLanguage),
+    splitChapters: body?.splitChapters === true,
+    clip,
+    subtitleLanguage: parseLanguageTag(body?.subtitleLanguage),
+    evenLoudness: body?.evenLoudness === true,
+    asGif: body?.asGif === true && format === "video" && clip !== undefined && clip.end - clip.start <= MAX_GIF_SECONDS,
+    trackNumber: Number.isSafeInteger(body?.trackNumber) ? Number(body?.trackNumber) : undefined,
+  };
+  return { request: { url: String(body?.url), format, quality, options }, platform };
+}
+
+function isQuality(format: MediaFormat, quality: unknown): quality is string {
+  const allowed: readonly string[] = format === "audio" ? AUDIO_QUALITIES : VIDEO_QUALITIES;
+  return typeof quality === "string" && allowed.includes(quality);
+}
+
 async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise<void> {
   await withJsonBody(req, res, (body) => {
-    const { format, quality } = body ?? {};
-    const platform = requirePlatform(body?.url, res);
-    if (!platform) return;
-    if (format !== "audio" && format !== "video") {
-      sendJson(res, 400, { errorKey: "errors.invalidFormat" });
-      return;
-    }
-    const allowedQualities: readonly string[] = format === "audio" ? AUDIO_QUALITIES : VIDEO_QUALITIES;
-    if (typeof quality !== "string" || !allowedQualities.includes(quality)) {
-      sendJson(res, 400, { errorKey: "errors.invalidQuality" });
-      return;
-    }
-
-    const wantedSegments = Array.isArray(body?.skipSegments) ? body.skipSegments : [];
-    const clip = parseClip(body?.clip);
-    const options = {
-      playsEverywhere: body?.playsEverywhere === true,
-      // They end up in yt-dlp's command, so only known ones may pass.
-      skipSegments: SEGMENT_KINDS.filter((kind) => wantedSegments.includes(kind)),
-      // Part of a command too.
-      audioLanguage: parseLanguageTag(body?.audioLanguage),
-      splitChapters: body?.splitChapters === true,
-      clip,
-      subtitleLanguage: parseLanguageTag(body?.subtitleLanguage),
-      evenLoudness: body?.evenLoudness === true,
-      asGif: body?.asGif === true && format === "video" && clip !== undefined && clip.end - clip.start <= MAX_GIF_SECONDS,
-      trackNumber: Number.isSafeInteger(body?.trackNumber) ? Number(body?.trackNumber) : undefined,
-    };
+    const wanted = requireJobRequest(body, res);
+    if (!wanted) return;
 
     const startAt = parseStartAt(body?.startAt);
     if (startAt === null) {
@@ -377,10 +385,56 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
     }
 
     const jobId = randomUUID();
-    startDownload(jobId, { url: String(body?.url), format, quality, options }, platform, startAt);
+    startDownload(jobId, wanted.request, wanted.platform, startAt);
     // Lets the page know that the time was understood; older servers start at once.
     sendJson(res, 200, { jobId, ...(startAt !== undefined && { startAt }) });
   });
+}
+
+function handleGetSubscriptions(res: ServerResponse): void {
+  sendJson(res, 200, getSubscriptions());
+}
+
+/** Follows the list behind a link and answers with all that are followed. */
+async function handleFollow(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  await withJsonBody(req, res, async (body) => {
+    const wanted = requireJobRequest(body, res);
+    if (!wanted) return;
+    const { platform, request } = wanted;
+    if (!isPlaylistCapable(platform)) {
+      sendJson(res, 400, { errorKey: "errors.cannotFollow" });
+      return;
+    }
+    await withPlatformErrors(res, platform, async () => {
+      const refusal = await follow(request, platform);
+      if (refusal) sendJson(res, 400, { errorKey: refusal });
+      else handleGetSubscriptions(res);
+    });
+  });
+}
+
+/** Pauses a subscription or changes what it downloads. */
+async function handleChangeSubscription(req: IncomingMessage, res: ServerResponse, id: string): Promise<void> {
+  await withJsonBody(req, res, (body) => {
+    const { isPaused, format, quality } = body ?? {};
+    const isFormatChange = (format === "audio" || format === "video") && isQuality(format, quality);
+    const isKnown = changeSubscription(id, {
+      ...(typeof isPaused === "boolean" && { isPaused }),
+      ...(isFormatChange && { format, quality }),
+    });
+    if (isKnown) handleGetSubscriptions(res);
+    else sendJson(res, 404, { errorKey: "errors.subscriptionNotFound" });
+  });
+}
+
+async function handleCheckSubscription(res: ServerResponse, id: string): Promise<void> {
+  await checkSubscription(id);
+  handleGetSubscriptions(res);
+}
+
+async function handleUnfollow(res: ServerResponse, id: string): Promise<void> {
+  unfollow(id);
+  handleGetSubscriptions(res);
 }
 
 async function handleGetCookies(res: ServerResponse, listensTo: Listener): Promise<void> {
@@ -665,7 +719,7 @@ function isAllowed(req: IncomingMessage, res: ServerResponse, pathname: string, 
 
 /** What only this computer may do: open the access to others, change the stored login or the queue, update yt-dlp and end the server. */
 function isManagement(method: string | undefined, pathname: string): boolean {
-  return pathname.startsWith("/api/wifi") || (["/api/cookies", "/api/engine", "/api/queue", "/api/quit"].includes(pathname) && method !== "GET");
+  return pathname.startsWith("/api/wifi") || (pathname.startsWith("/api/subscriptions") && method !== "GET") || (["/api/cookies", "/api/engine", "/api/queue", "/api/quit"].includes(pathname) && method !== "GET");
 }
 
 /** The id in the path of a matched route. */
@@ -700,6 +754,13 @@ const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: Ser
     if (method === "GET" && pathname === "/api/search") return await handleSearch(res, searchParams);
     if (method === "GET" && pathname === "/api/playlist-info") return await handlePlaylistInfo(res, searchParams);
     if (method === "POST" && pathname === "/api/convert") return await handleConvert(req, res);
+    if (method === "GET" && pathname === "/api/subscriptions") return handleGetSubscriptions(res);
+    if (method === "POST" && pathname === "/api/subscriptions") return await handleFollow(req, res);
+    const subscriptionMatch = pathname.match(/^\/api\/subscriptions\/([^/]+)$/);
+    if (subscriptionMatch && method === "POST") return await handleChangeSubscription(req, res, idIn(subscriptionMatch));
+    if (subscriptionMatch && method === "DELETE") return await handleUnfollow(res, idIn(subscriptionMatch));
+    const checkMatch = method === "POST" ? pathname.match(/^\/api\/subscriptions\/([^/]+)\/check$/) : null;
+    if (checkMatch) return await handleCheckSubscription(res, idIn(checkMatch));
     if (method === "POST" && pathname === "/api/zip") return await handlePostZip(req, res);
     if (method === "GET" && pathname === "/api/cookies") return await handleGetCookies(res, listensTo);
     if (method === "POST" && pathname === "/api/cookies") return await handlePostCookies(req, res);

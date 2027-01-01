@@ -7,7 +7,7 @@ jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock")
 );
 jest.mock("../../lib/downloadHistory", () => ({ loadHistory: jest.fn() }));
-jest.mock("../../downloader", () => ({ downloader: { getPlaylistInfo: jest.fn() } }));
+jest.mock("../../downloader", () => ({ downloader: { getPlaylistInfo: jest.fn(), follow: jest.fn() } }));
 
 const page = (from: number) => ({
   title: "Mix",
@@ -48,4 +48,13 @@ it("selects nothing of a channel by itself", async () => {
   const result = await open("https://youtube.com/@ted");
   await act(() => result.current.loadMorePlaylistEntries());
   expect(result.current.playlistPicker!.selected.size).toBe(0);
+});
+
+it("follows the list that it shows", async () => {
+  const result = await open();
+  await act(() => result.current.followPlaylist());
+  expect(downloader.follow).toHaveBeenCalledWith("list", "audio", "320");
+  await act(async () => result.current.closePlaylistPicker());
+  await act(() => result.current.followPlaylist());
+  expect(downloader.follow).toHaveBeenCalledTimes(1);
 });

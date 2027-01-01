@@ -90,6 +90,8 @@ export interface PlaylistEntry {
   thumbnail: string | null;
   duration: number | null;
   uploader: string | null;
+  /** Announced, running or only for paying members, so there is nothing to download yet. */
+  isPending?: true;
 }
 
 export interface PlaylistInfo {
@@ -97,6 +99,8 @@ export interface PlaylistInfo {
   entries: PlaylistEntry[];
   /** Total number of videos in the playlist, so the UI knows whether more pages remain. */
   totalCount: number | null;
+  /** The link leads to one video, not to a list. */
+  isSingle?: true;
 }
 
 export interface UserFacingError {
