@@ -9,6 +9,20 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.32.0",
+    date: "2027-01-01",
+    notes: {
+      de: [
+        "Android: „Nur im WLAN herunterladen“ in den Einstellungen. Downloads warten dann auf WLAN und gehen von selbst weiter. Einzelne lassen sich trotzdem über mobile Daten laden.",
+        "Android: Beendete Downloads lassen sich nach 7, 30 oder 90 Tagen automatisch löschen (unter „Speicher“). Ohne dein Zutun bleibt alles wie bisher.",
+      ],
+      en: [
+        "Android: “Download over Wi-Fi only” in the settings. Downloads then wait for Wi-Fi and go on by themselves. Single ones can still use mobile data.",
+        "Android: ended downloads can be deleted automatically after 7, 30 or 90 days (under “Storage”). Unless you choose that, everything stays as it was.",
+      ],
+    },
+  },
+  {
     version: "1.31.0",
     date: "2027-01-01",
     notes: {
