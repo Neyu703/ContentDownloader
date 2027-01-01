@@ -1,0 +1,19 @@
+name: Set up pnpm
+description: Node with pnpm and the installed workspace; needs a checkout before it.
+
+runs:
+  using: composite
+  steps:
+    - name: Enable pnpm via Corepack
+      shell: bash
+      run: |
+        corepack enable
+        corepack prepare pnpm@10 --activate
+
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '22'
+        cache: pnpm
+
+    - run: pnpm install --frozen-lockfile
+      shell: bash

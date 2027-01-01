@@ -1,4 +1,4 @@
-import { Button, Field, Fold, IconButton, Notice, Segmented, Select, SwitchRow } from "@neyu703/react-lib/native";
+import { Button, Field, Fold, IconButton, Notice, Segmented, Select } from "@neyu703/react-lib/native";
 import { useId, type ReactNode } from "react";
 import { Image, Platform, Text, TextInput, View, type NativeSyntheticEvent, type TextInputKeyPressEventData } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -15,6 +15,7 @@ import { displayTitle } from "../lib/title";
 import { useLineLimit } from "../hooks/useLineLimit";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
+import { FormSwitch } from "./FormSwitch";
 import { LinkStatus } from "./LinkStatus";
 import { MediaExtrasFields } from "./MediaExtrasFields";
 import { PresetRow } from "./PresetRow";
@@ -242,13 +243,11 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
           )}
         </Button>
       </View>
-      <View style={styles.formSwitch}>
-        <SwitchRow
+      <FormSwitch
           label={translate("home.private")}
           checked={downloadOptions.isPrivate}
           onChange={(isPrivate) => void saveDownloadOptions({ ...downloadOptions, isPrivate })}
         />
-      </View>
       <Folded isOpen={downloadOptions.isPrivate}>
         <Notice tone="info">{translate("home.privateHint")}</Notice>
       </Folded>

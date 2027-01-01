@@ -1,12 +1,13 @@
 import { useId } from "react";
 import { Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Field, Fold, Notice, Select, SwitchRow } from "@neyu703/react-lib/native";
+import { Field, Fold, Notice, Select } from "@neyu703/react-lib/native";
 import { downloader } from "../downloader";
 import type { MediaExtras } from "../hooks/useMediaExtras";
 import { MAX_GIF_SECONDS } from "../lib/clip";
 import { formatDuration } from "../lib/format";
 import { useStyles } from "../styles/useStyles";
+import { FormSwitch } from "./FormSwitch";
 import { SaveExtraButton } from "./SaveExtraButton";
 
 const NO_SUBTITLES = "none";
@@ -68,9 +69,7 @@ export function MediaExtrasFields({ extras, video, scale }: { extras: MediaExtra
         />
       )}
       <Fold isOpen={extras.canClip}>
-        <View style={styles.formSwitch}>
-          <SwitchRow label={translate("home.clip")} checked={clipTimes !== null} onChange={extras.changeClipping} />
-        </View>
+        <FormSwitch label={translate("home.clip")} checked={clipTimes !== null} onChange={extras.changeClipping} />
       </Fold>
       <Fold isOpen={clipTimes !== null}>
         {clipTimes && (
@@ -84,21 +83,17 @@ export function MediaExtrasFields({ extras, video, scale }: { extras: MediaExtra
         <Notice tone="error">{translate("home.clipInvalid", { duration: formatDuration(extras.duration) })}</Notice>
       </Fold>
       <Fold isOpen={extras.canBeGif}>
-        <View style={styles.formSwitch}>
-          <SwitchRow label={translate("home.asGif")} checked={extras.isGif} onChange={(isGif) => extras.changeClipTimes({ isGif })} />
-        </View>
+        <FormSwitch label={translate("home.asGif")} checked={extras.isGif} onChange={(isGif) => extras.changeClipTimes({ isGif })} />
       </Fold>
       <Fold isOpen={extras.isGifTooLong}>
         <Notice tone="error">{translate("home.gifTooLong", { seconds: MAX_GIF_SECONDS })}</Notice>
       </Fold>
       <Fold isOpen={extras.chapterCount > 0}>
-        <View style={styles.formSwitch}>
-          <SwitchRow
+        <FormSwitch
             label={translate("home.splitChapters", { count: extras.chapterCount })}
             checked={extras.isSplitting}
             onChange={extras.changeSplitting}
           />
-        </View>
       </Fold>
     </>
   );

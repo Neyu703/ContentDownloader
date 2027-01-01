@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
-import { Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Button, Field, ListGroup, ListRow, Segmented, Select, Sheet } from "@neyu703/react-lib/native";
+import { Button, ListGroup, ListRow, Segmented, Select, Sheet } from "@neyu703/react-lib/native";
+import { LabelledInput } from "../components/LabelledInput";
 import { downloader } from "../downloader";
 import { FORMAT_OPTIONS, QUALITY_OPTIONS } from "../downloader/mediaOptions";
 import { savePresets, usePresets, withoutPreset, withPreset, type Preset } from "../downloader/presets";
@@ -13,21 +13,9 @@ import { TILE } from "./SettingsRow";
 const MAX_NAME_LENGTH = 24;
 const FIRST_QUALITIES: Record<MediaFormat, string> = { audio: "320", video: "best" };
 
-function LabelledInput({ label, hint, value, onChange, maxLength }: { label: string; hint?: string; value: string; onChange: (value: string) => void; maxLength?: number }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.labelledField}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <Field>
-        {(input) => <TextInput {...input} style={styles.fieldInput} value={value} onChangeText={onChange} maxLength={maxLength} accessibilityLabel={label} accessibilityHint={hint} autoCorrect={false} />}
-      </Field>
-      {hint && <Text style={styles.fieldLabel}>{hint}</Text>}
-    </View>
-  );
-}
-
 /** Makes, changes and deletes the choices that Home offers with one tap. */
 export function PresetsPage() {
+  const styles = useStyles();
   const { t: translate } = useTranslation();
   const presets = usePresets();
   // Kept while the sheet closes, so that it does not empty on its way out.
@@ -66,7 +54,7 @@ export function PresetsPage() {
         />
       </ListGroup>
       <Sheet open={isOpen} onClose={() => setIsOpen(false)} title={translate(isKnown ? "presets.edit" : "presets.add")}>
-        <LabelledInput label={translate("presets.name")} value={draft.name} onChange={(name) => change({ name })} maxLength={MAX_NAME_LENGTH} />
+        <LabelledInput label={translate("presets.name")} value={draft.name} style={styles.fieldInput} onChangeText={(name) => change({ name })} maxLength={MAX_NAME_LENGTH} />
         <Segmented
           id={formatId}
           label={translate("home.formatLabel")}
@@ -82,7 +70,7 @@ export function PresetsPage() {
           onChange={(quality) => change({ quality })}
         />
         {hasFolders && (
-          <LabelledInput label={translate("presets.folder")} hint={translate("presets.folderHint")} value={draft.folder} onChange={(folder) => change({ folder })} />
+          <LabelledInput label={translate("presets.folder")} hint={translate("presets.folderHint")} value={draft.folder} style={styles.fieldInput} onChangeText={(folder) => change({ folder })} />
         )}
         <Button
           variant="primary"
