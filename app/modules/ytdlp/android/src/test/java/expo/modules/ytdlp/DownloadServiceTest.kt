@@ -20,6 +20,7 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import java.time.Duration
 
 private const val ACTION_CANCEL_ALL = "expo.modules.ytdlp.CANCEL_ALL"
 private const val NOTIFICATION_ID = 4711
@@ -543,5 +544,51 @@ class DownloadServiceTest {
         shadowOf(android.os.Looper.getMainLooper()).idle()
 
         assertTrue(shadowOf(controller.get()).isStoppedBySelf)
+    }
+
+    private fun idleFor(ms: Long) = shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+
+    private fun shownTitle() = shadowOf(notificationManager).getNotification(NOTIFICATION_ID)
+        ?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+
+    private fun startWithRunningJob(): DownloadJob {
+        val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320").apply { title = "first"; phase = JobPhase.DOWNLOADING }
+        seedJob(job)
+        controller.create()
+        controller.get().onStartCommand(null, 0, 1)
+        idleFor(0)
+        return job
+    }
+
+    @Test
+    fun `updates the notification at most once a second and still shows the last change`() {
+        val job = startWithRunningJob()
+
+        job.title = "second"
+        DownloadQueue.touch()
+        job.title = "third"
+        DownloadQueue.touch()
+        idleFor(999)
+        assertEquals("first", shownTitle())
+
+        idleFor(1)
+        assertEquals("third", shownTitle())
+    }
+
+    @Test
+    fun `stops at once when the work is done, and posts no progress afterwards`() {
+        val job = startWithRunningJob()
+        job.title = "second"
+        DownloadQueue.touch()
+        idleFor(0)
+
+        job.phase = JobPhase.DONE
+        DownloadQueue.touch()
+        idleFor(0)
+
+        assertTrue(shadowOf(controller.get()).isStoppedBySelf)
+        notificationManager.cancel(NOTIFICATION_ID)
+        idleFor(2000)
+        assertNull(shownTitle())
     }
 }

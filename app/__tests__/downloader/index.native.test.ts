@@ -255,6 +255,113 @@ describe("subscribe", () => {
   });
 });
 
+describe("several subscribers", () => {
+  const report: NativeState = { setup: { phase: "ready", message: "", messageParams: null, ytdlpVersion: null }, jobs: [nativeJob()] };
+  const emit = (call = 0) => (mockYtdlp.addListener.mock.calls[call][1] as (state: NativeState) => void)(report);
+
+  it("share one native and one AppState listener, and each event is converted once", async () => {
+    const downloader = freshDownloader();
+    const first = jest.fn();
+    const second = jest.fn();
+    downloader.subscribe(first);
+    downloader.subscribe(second);
+    await flushPromises();
+    first.mockClear();
+    second.mockClear();
+
+    emit();
+
+    expect(mockYtdlp.addListener).toHaveBeenCalledTimes(1);
+    expect(AppState.addEventListener).toHaveBeenCalledTimes(1);
+    expect(second.mock.lastCall![0]).toBe(first.mock.lastCall![0]);
+    expect(second.mock.lastCall![1]).toBe(first.mock.lastCall![1]);
+  });
+
+  it("all get the current state when the app becomes active again", async () => {
+    const downloader = freshDownloader();
+    const first = jest.fn();
+    const second = jest.fn();
+    downloader.subscribe(first);
+    downloader.subscribe(second);
+    await flushPromises();
+    first.mockClear();
+    second.mockClear();
+    mockYtdlp.getState.mockClear();
+
+    (AppState.addEventListener as jest.Mock).mock.calls[0][1]("active");
+    await flushPromises();
+
+    expect(mockYtdlp.getState).toHaveBeenCalledTimes(1);
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it("detach with the last one only, and attach again for the next", () => {
+    const remove = jest.fn();
+    mockYtdlp.addListener.mockReturnValueOnce({ remove });
+    const downloader = freshDownloader();
+    const first = downloader.subscribe(jest.fn());
+    const second = downloader.subscribe(jest.fn());
+
+    first();
+    first();
+    expect(remove).not.toHaveBeenCalled();
+    second();
+    second();
+    expect(remove).toHaveBeenCalledTimes(1);
+
+    downloader.subscribe(jest.fn());
+    expect(mockYtdlp.addListener).toHaveBeenCalledTimes(2);
+  });
+
+  it("count the same function twice", async () => {
+    const downloader = freshDownloader();
+    const listener = jest.fn();
+    const unsubscribe = downloader.subscribe(listener);
+    downloader.subscribe(listener);
+    await flushPromises();
+    listener.mockClear();
+
+    emit();
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    unsubscribe();
+    unsubscribe();
+    listener.mockClear();
+    emit();
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("may unsubscribe and subscribe while an event is delivered", async () => {
+    const downloader = freshDownloader();
+    const added = jest.fn();
+    const removed = jest.fn();
+    const last = jest.fn();
+    let isChanging = false;
+    const unsubscribeFirst = downloader.subscribe(() => {
+      if (!isChanging) return;
+      isChanging = false;
+      unsubscribeFirst();
+      unsubscribeRemoved();
+      downloader.subscribe(added);
+    });
+    const unsubscribeRemoved = downloader.subscribe(removed);
+    downloader.subscribe(last);
+    await flushPromises();
+    removed.mockClear();
+    last.mockClear();
+
+    isChanging = true;
+    emit();
+
+    expect(removed).not.toHaveBeenCalled();
+    expect(last).toHaveBeenCalledTimes(1);
+    expect(added).not.toHaveBeenCalled();
+    await flushPromises();
+    expect(added).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("live streams", () => {
   it.each([["downloading", 5], ["converting", null]] as const)("while %s, the recording runs since %s", async (phase, recordingSince) => {
     mockYtdlp.getState.mockResolvedValueOnce({
