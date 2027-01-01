@@ -13,9 +13,8 @@ import { useStableActions } from "../hooks/useStableActions";
 import { downloader } from "../downloader";
 import { appendHistoryEntries, loadHistory, removeHistoryEntries, setHistoryEntriesPinned, type HistoryEntry } from "../lib/downloadHistory";
 import { errorText } from "../lib/errorText";
-import { filterHistory, NO_FILTER, sitesOf } from "../lib/historyFilter";
+import { filterHistory, NO_FILTER, sitesOf, siteName } from "../lib/historyFilter";
 import { searchHistory } from "../lib/historySearch";
-import { PLATFORM_HOSTS } from "../lib/platformDetection";
 import { Enter } from "../motion/Enter";
 import type { RootTabParamList } from "../navigation/types";
 import { useStyles } from "../styles/useStyles";
@@ -56,10 +55,9 @@ export function HistoryScreen() {
   }, []);
 
   const { message, clearMessage, picked, dismissPicked, exportBackup, pickBackup, importBackup } = useBackup(reloadEntries);
-  const siteName = (site: string) => (site in PLATFORM_HOSTS ? translate(`platforms.${site}`) : site);
   const activeFilters = [
     filter.format !== null && { label: translate(`history.formats.${filter.format}`), cleared: { ...filter, format: null } },
-    filter.site !== null && { label: siteName(filter.site), cleared: { ...filter, site: null } },
+    filter.site !== null && { label: siteName(filter.site, translate), cleared: { ...filter, site: null } },
     filter.sort !== "newest" && { label: translate(`history.sortBy.${filter.sort}`), cleared: { ...filter, sort: NO_FILTER.sort } },
   ].filter((active) => active !== false);
   // "Clear history" keeps the favourites.
@@ -347,7 +345,7 @@ export function HistoryScreen() {
         filter={filter}
         onChange={setFilter}
         sites={sites}
-        siteName={siteName}
+        siteName={(site) => siteName(site, translate)}
       />
       <MediaActionsSheet
         item={actionsEntry}

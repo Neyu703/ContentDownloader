@@ -585,6 +585,16 @@ export const en: typeof de = {
     playlistFolders: "A folder for each playlist",
     playlistsFooter: "“Title” becomes “03 - Title”, so that the order is right. Audio files also get it as their track number.",
   },
+  statistics: {
+    title: "Statistics",
+    total: "Downloads",
+    favouriteKind: "Most often",
+    favouriteSite: "Mostly from",
+    since: "Counted since",
+    reset: "Reset the statistics",
+    confirmReset: "Really reset",
+    footer: "Counted on this device only and sent nowhere. Private downloads don't count.",
+  },
   storage: {
     title: "Storage",
     used: "Downloads in Reaper",

@@ -161,6 +161,14 @@ it("SettingsScreen switches the vibration off on Android", async () => {
 });
 
 describe("SettingsScreen help", () => {
+  it("shows the statistics", async () => {
+    await render(<SettingsScreen />);
+    await fireEvent.press(screen.getByText("Statistik"));
+    expect(await screen.findByText("Gezählt seit")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Schließen"));
+    await waitFor(() => expect(screen.queryByText("Gezählt seit")).toBeNull());
+  });
+
   it("shows the storage", async () => {
     await renderSettings();
     await fireEvent.press(screen.getByText("Speicher"));

@@ -7,6 +7,7 @@ import * as Sharing from "expo-sharing";
 import { savePresets } from "../../downloader/presets";
 import { DEFAULT_DOWNLOAD_OPTIONS, saveDownloadOptions } from "../../downloader/downloadOptions";
 import { useIncomingLink } from "../../hooks/useIncomingLink";
+import { useWidgetLink } from "../../hooks/useWidgetLink";
 import { HomeScreen } from "../../screens/HomeScreen";
 import { initI18n } from "../../i18n";
 import type { JobState, PlaylistInfo, SetupState } from "../../downloader/types";
@@ -16,6 +17,7 @@ import { darkColors } from "../../theme/colors";
 initI18n("de");
 
 jest.mock("../../hooks/useIncomingLink", () => ({ useIncomingLink: jest.fn() }));
+jest.mock("../../hooks/useWidgetLink", () => ({ useWidgetLink: jest.fn() }));
 jest.mock("expo-clipboard", () => ({ getStringAsync: jest.fn() }));
 jest.mock("expo-share-intent", () => ({ useShareIntent: jest.fn() }));
 jest.mock("expo-sharing", () => ({ isAvailableAsync: jest.fn(), shareAsync: jest.fn() }));
@@ -1858,6 +1860,19 @@ describe("downloads that are already there", () => {
 it("puts a link that the page was opened with into the field without starting anything", async () => {
   await render(<HomeScreen />);
   await act(async () => jest.mocked(useIncomingLink).mock.lastCall![0]("https://youtu.be/abc"));
+  expect(screen.getByPlaceholderText(URL_PLACEHOLDER).props.value).toBe("https://youtu.be/abc");
+  expect(mockDownloader.enqueue).not.toHaveBeenCalled();
+});
+
+it("offers the link of the widget like a shared one, and says so if there is none", async () => {
+  await render(<HomeScreen />);
+  const paste = (text: string) => act(async () => jest.mocked(useWidgetLink).mock.lastCall![0](text));
+  await paste("nichts");
+  expect(mockNavigate).toHaveBeenCalledWith("Home");
+  expect(screen.getByText("Im kopierten Text steht kein Link.")).toBeTruthy();
+  await paste("Schau: https://youtu.be/abc");
+  expect(screen.queryByText("Im kopierten Text steht kein Link.")).toBeNull();
+  expect(await screen.findByText("Weiter sammeln")).toBeTruthy();
   expect(screen.getByPlaceholderText(URL_PLACEHOLDER).props.value).toBe("https://youtu.be/abc");
   expect(mockDownloader.enqueue).not.toHaveBeenCalled();
 });

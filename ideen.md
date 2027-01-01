@@ -127,7 +127,7 @@ nach Aufwand sortiert, klein → groß.
 - [ ] **[3-10] Persistente Fortschritts-Notification (nativ)** — laufender Download als Android-Notification
   mit Fortschrittsbalken, damit man die App verlassen kann, ohne den Job aus den Augen zu
   verlieren (aktuell nur `JobCard` in der App selbst sichtbar). **Aufwand: mittel**.
-- [ ] **[3-11] Android-Homescreen-Widget** — Link direkt aus einem Widget einfügen/starten, ohne die App zu
+- [x] **[3-11] Android-Homescreen-Widget** — Link direkt aus einem Widget einfügen/starten, ohne die App zu
   öffnen (ergänzt den Share-Intent aus Abschnitt 1). **Aufwand: mittel–groß**.
 
 ## 4. Audio/Video-Optionen
@@ -177,7 +177,7 @@ nach Aufwand sortiert, klein → groß.
 
 - [ ] **[6-1] Barrierefreiheit** — aktuell hat nur der Paste-Button ein `accessibilityLabel`; restliche
   Buttons/Dropdowns haben keine Screenreader-Labels. **Aufwand: klein**.
-- [ ] **[6-2] Nutzungsstatistiken** — Anzahl Downloads gesamt, meistgenutztes Format/Qualität, als kleine
+- [x] **[6-2] Nutzungsstatistiken** — Anzahl Downloads gesamt, meistgenutztes Format/Qualität, als kleine
   verspielte Übersicht statt echter Analytics (rein lokal, kein Tracking). **Aufwand: klein**.
 - [ ] **[6-3] iOS-Support** — laut README aktuell explizit nicht unterstützt, da das native
   `ytdlp`-Modul nur Android targeted. Größere Investition (eigenes iOS-natives Modul oder

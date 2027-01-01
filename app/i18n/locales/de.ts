@@ -586,6 +586,16 @@ export const de = {
     playlistFolders: "Eigener Ordner je Playlist",
     playlistsFooter: "Aus „Titel“ wird „03 - Titel“, damit die Reihenfolge stimmt. Audiodateien bekommen die Nummer auch als Titelnummer.",
   },
+  statistics: {
+    title: "Statistik",
+    total: "Downloads",
+    favouriteKind: "Am häufigsten",
+    favouriteSite: "Meistens von",
+    since: "Gezählt seit",
+    reset: "Statistik zurücksetzen",
+    confirmReset: "Wirklich zurücksetzen",
+    footer: "Wird nur auf diesem Gerät gezählt und nirgendwohin geschickt. Private Downloads zählen nicht mit.",
+  },
   storage: {
     title: "Speicher",
     used: "Downloads in Reaper",

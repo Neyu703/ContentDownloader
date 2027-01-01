@@ -23,6 +23,7 @@ import { useJobList } from "../hooks/useJobList";
 import { useJobShare } from "../hooks/useJobShare";
 import { useStableActions } from "../hooks/useStableActions";
 import { useWebLinkIntake } from "../hooks/useWebLinkIntake";
+import { useWidgetLink } from "../hooks/useWidgetLink";
 import { isSetupMessagePhase } from "../lib/format";
 import { findLinks } from "../lib/links";
 import { detectPlatformId } from "../lib/platformDetection";
@@ -58,14 +59,25 @@ export function HomeScreen() {
   // fire this intent.
   useEffect(() => {
     // Not `webUrl`, which is only the first link of the shared text.
-    const links = findLinks(shareIntent.text ?? "");
-    if (links.length === 0) return;
+    if (offerLinks(shareIntent.text ?? "", shareIntent.meta?.title ?? null)) resetShareIntent();
+  }, [shareIntent]);
+
+  // The widget asks for the copied link in the same way.
+  useWidgetLink((text) => {
+    navigation.navigate("Home");
+    setError(offerLinks(text, null) ? null : translate("home.noLinkFound"));
+  });
+
+  /** Puts the links of a text into the field and offers to start them. Returns false if there are none. */
+  function offerLinks(text: string, title: string | null): boolean {
+    const links = findLinks(text);
+    if (links.length === 0) return false;
     links.forEach(form.addLink);
     navigation.navigate("Home");
     const supported = links.find((link) => detectPlatformId(link) !== null);
-    if (supported) setSharedLink({ url: supported, title: shareIntent.meta?.title ?? null });
-    resetShareIntent();
-  }, [shareIntent]);
+    if (supported) setSharedLink({ url: supported, title });
+    return true;
+  }
 
   async function handleShareChoice(format: MediaFormat) {
     setSharedLink(null);

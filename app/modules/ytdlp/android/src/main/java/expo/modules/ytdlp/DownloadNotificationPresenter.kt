@@ -22,12 +22,16 @@ internal fun Context.notificationManager(): NotificationManager =
 internal fun Context.nameOf(job: DownloadJob, title: String?): String =
     if (job.options.isPrivate) getString(R.string.notification_private) else title ?: job.url
 
-internal fun Context.openAppIntent(): PendingIntent? {
+internal fun Context.openAppIntent(): PendingIntent? =
+    launchIntent()?.let { PendingIntent.getActivity(this, 0, it, PENDING_INTENT_FLAGS) }
+
+/** Opens the app itself, whichever icon it has. */
+internal fun Context.launchIntent(): Intent? {
     val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return null
-    // That is the alias of the current app icon. A notification outlives a change of the icon, the activity behind it stays.
+    // That is the alias of the current app icon. A notification or widget outlives a change of the icon, the activity behind it stays.
     val alias = packageManager.getActivityInfo(launch.component!!, 0)
     launch.component = ComponentName(packageName, alias.targetActivity ?: alias.name)
-    return PendingIntent.getActivity(this, 0, launch, PENDING_INTENT_FLAGS)
+    return launch
 }
 
 /** Builds the persistent download-progress notification and its channel for [DownloadService]. */

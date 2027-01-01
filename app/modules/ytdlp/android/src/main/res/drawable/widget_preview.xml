@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown by widget pickers before Android 12. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="96dp" android:height="96dp" android:drawable="@drawable/widget_background" />
+    <item android:width="48dp" android:height="48dp" android:drawable="@drawable/ic_notification" android:gravity="center" />
+</layer-list>

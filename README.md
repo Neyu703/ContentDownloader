@@ -63,6 +63,8 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Correct title, artist and album of a finished audio file, with a suggestion for titles like "Artist - Song"
 - See how much space the downloads take, and a warning before one no longer fits
 - Downloads that stay out of the history and are not named in notifications
+- Android: a home screen widget that opens the app with the copied link
+- Statistics about your own downloads, counted on the device only
 - Keyboard/screen-reader accessible controls (hover/press feedback, ARIA roles and state); starts and ends of downloads are announced, and Android phones vibrate (can be switched off)
 - Tablets in landscape and split screen: form and downloads side by side, and turning keeps what is open
 

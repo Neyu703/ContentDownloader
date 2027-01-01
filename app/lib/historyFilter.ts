@@ -1,6 +1,6 @@
 import type { MediaFormat } from "../downloader/types";
 import type { HistoryEntry } from "./downloadHistory";
-import { detectPlatformId, normalizeUrl } from "./platformDetection";
+import { detectPlatformId, normalizeUrl, PLATFORM_HOSTS } from "./platformDetection";
 import { displayTitle } from "./title";
 
 export type HistorySort = "newest" | "oldest" | "title";
@@ -25,6 +25,10 @@ export function siteOf(url: string): string {
     return url;
   }
 }
+
+/** What siteOf() found, as people call it. */
+export const siteName = (site: string, translate: (key: string) => string): string =>
+  site in PLATFORM_HOSTS ? translate(`platforms.${site}`) : site;
 
 /** The sites that occur in the entries, each once, the most frequent first. */
 export function sitesOf(entries: HistoryEntry[]): string[] {

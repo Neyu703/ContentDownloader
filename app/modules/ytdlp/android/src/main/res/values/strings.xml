@@ -47,4 +47,6 @@
     <string name="reason_rate_limited">Zu viele Anfragen, versuch es später noch einmal.</string>
     <string name="reason_storage">Der Speicher ist voll.</string>
     <string name="reason_unknown">Tippe, um mehr zu sehen.</string>
+    <string name="widget_label">Kopierten Link laden</string>
+    <string name="widget_description">Öffnet Reaper mit dem Link, den du zuletzt kopiert hast</string>
 </resources>

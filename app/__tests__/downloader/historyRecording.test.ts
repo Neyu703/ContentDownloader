@@ -1,8 +1,11 @@
 import { startHistoryRecording } from "../../downloader/historyRecording";
 import { appendHistoryEntries, setHistorySavedUris } from "../../lib/downloadHistory";
+import { countDownloads } from "../../lib/statistics";
 import type { JobState } from "../../downloader/types";
 
 jest.mock("../../lib/downloadHistory", () => ({ appendHistoryEntries: jest.fn(), setHistorySavedUris: jest.fn() }));
+
+jest.mock("../../lib/statistics", () => ({ countDownloads: jest.fn() }));
 
 let mockDownloader: ReturnType<typeof makeDownloader>;
 jest.mock("../../downloader", () => ({
@@ -46,6 +49,14 @@ function makeJob(overrides: Partial<JobState> = {}): JobState {
     ...overrides,
   };
 }
+
+it("counts what it records", () => {
+  mockDownloader = makeDownloader();
+  startHistoryRecording();
+  mockDownloader.push([makeJob({ phase: "done" })]);
+  expect(countDownloads).toHaveBeenCalledWith([expect.objectContaining({ id: "j1", format: "audio", quality: "320" })]);
+  jest.clearAllMocks();
+});
 
 it("leaves out private downloads", () => {
   mockDownloader = makeDownloader();

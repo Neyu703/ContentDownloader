@@ -13,6 +13,7 @@ import { ChangelogModal } from "../components/ChangelogModal";
 import { CookieImportModal } from "../components/CookieImportModal";
 import { Icon } from "../components/Icon";
 import { ReportSheet } from "../components/ReportSheet";
+import { StatisticsSheet } from "../components/StatisticsSheet";
 import { StorageSheet } from "../components/StorageSheet";
 import { ServerKeyModal } from "../components/ServerKeyModal";
 import { SupportedSitesSheet } from "../components/SupportedSitesSheet";
@@ -98,6 +99,7 @@ export function SettingsScreen() {
   const [isWifiVisible, setIsWifiVisible] = useState(false);
   const [isReportVisible, setIsReportVisible] = useState(false);
   const [isStorageVisible, setIsStorageVisible] = useState(false);
+  const [isStatisticsOpen, setIsStatisticsOpen] = useState(false);
   const [isServerKeyVisible, setIsServerKeyVisible] = useState(false);
   const [downloadsFolderName, setDownloadsFolderName] = useState<string | null>(null);
   const [isPickingFolder, setIsPickingFolder] = useState(false);
@@ -268,6 +270,7 @@ export function SettingsScreen() {
           value={translate(downloadOptions.isSkippingSegments ? "segments.on" : "segments.off")}
         />
         <ListRow label={translate("storage.title")} icon="pie-chart" iconColor={TILE.orange} trailing="page" onClick={() => setIsStorageVisible(true)} />
+        <ListRow label={translate("statistics.title")} icon="stats-chart" iconColor={TILE.green} trailing="page" onClick={() => setIsStatisticsOpen(true)} />
         {!isPairedDevice && (
           <ListRow
             label={translate("settings.cookieImportButton")}
@@ -393,6 +396,7 @@ export function SettingsScreen() {
       <ChangelogModal visible={isChangelogVisible} onClose={() => setIsChangelogVisible(false)} />
       <CookieImportModal visible={isCookieImportVisible} onClose={() => setIsCookieImportVisible(false)} />
       <WifiAccessModal visible={isWifiVisible} onClose={() => setIsWifiVisible(false)} />
+      <StatisticsSheet isOpen={isStatisticsOpen} onClose={() => setIsStatisticsOpen(false)} />
       <StorageSheet isOpen={isStorageVisible} onClose={() => setIsStorageVisible(false)} />
       <ReportSheet isOpen={isReportVisible} onClose={() => setIsReportVisible(false)} />
       <ServerKeyModal visible={isServerKeyVisible} onClose={() => setIsServerKeyVisible(false)} />
