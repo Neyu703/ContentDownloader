@@ -30,9 +30,9 @@ describe("shaderSceneDefinitions", () => {
     jest.useFakeTimers({ now: new Date(2026, 0, 1, 23, 59, 30) });
     const { component: Daily } = definition("daily");
     const view = await render(<Daily params={{ speed: 1 }} />);
-    expect(screen.getByText("lava@1")).toBeTruthy();
+    expect(screen.getByText("terminal@1")).toBeTruthy();
     await act(async () => jest.advanceTimersByTime(60_000));
-    expect(screen.getByText("circuit@1")).toBeTruthy();
+    expect(screen.getByText("dither@1")).toBeTruthy();
     await view.unmount();
   });
 

@@ -8,7 +8,7 @@ export interface ShaderSceneParams {
   speed: number;
 }
 
-/** The library has more; one is offered here once the app has a name for it in every language. */
+/** The library has one more, "lightning", which is left out: its flashes flicker too fast for people with epilepsy. */
 export const SCENE_IDS = [
   "horizon",
   "aurora",
@@ -25,6 +25,34 @@ export const SCENE_IDS = [
   "deepsea",
   "galaxy",
   "ripples",
+  "mesh",
+  "veil",
+  "blinds",
+  "plasma",
+  "dots",
+  "grid",
+  "tiles",
+  "beams",
+  "pillar",
+  "radar",
+  "prism",
+  "particles",
+  "orb",
+  "bubbles",
+  "terminal",
+  "dither",
+  "crt",
+  "hyperspeed",
+  "swirl",
+  "heat",
+  "metal",
+  "ferro",
+  "ink",
+  "waves",
+  "patterns",
+  "spiral",
+  "needles",
+  "threads",
 ] as const satisfies readonly SceneId[];
 
 const DAY_MS = 86_400_000;
