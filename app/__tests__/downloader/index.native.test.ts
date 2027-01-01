@@ -629,21 +629,23 @@ describe("importCookies / getCookiesStatus / clearCookies", () => {
   });
 
   it("getCookiesStatus reports present with no date when cookies are stored", async () => {
-    mockYtdlp.hasCookies.mockResolvedValueOnce(true);
+    mockYtdlp.getCookieSites.mockResolvedValueOnce(["x.com"]);
     const downloader = freshDownloader();
-    await expect(downloader.getCookiesStatus()).resolves.toEqual({ present: true, updatedAt: null });
+    await expect(downloader.getCookiesStatus()).resolves.toEqual({ present: true, sites: ["x.com"], updatedAt: null });
   });
 
   it("getCookiesStatus reports absent when no cookies are stored", async () => {
-    mockYtdlp.hasCookies.mockResolvedValueOnce(false);
+    mockYtdlp.getCookieSites.mockResolvedValueOnce([]);
     const downloader = freshDownloader();
-    await expect(downloader.getCookiesStatus()).resolves.toEqual({ present: false, updatedAt: null });
+    await expect(downloader.getCookiesStatus()).resolves.toEqual({ present: false, sites: [], updatedAt: null });
   });
 
   it("clearCookies removes the stored cookies file", async () => {
     const downloader = freshDownloader();
     await downloader.clearCookies();
-    expect(mockYtdlp.clearCookies).toHaveBeenCalled();
+    expect(mockYtdlp.clearCookies).toHaveBeenLastCalledWith(null);
+    await downloader.clearCookies("x.com");
+    expect(mockYtdlp.clearCookies).toHaveBeenLastCalledWith("x.com");
   });
 });
 

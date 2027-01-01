@@ -7,6 +7,8 @@ jest.mock("../../../server/platforms/registry.js", () => ({ detectPlatform: jest
 jest.mock("../../../server/cookies.js", () => ({
   saveCookies: jest.fn(),
   deleteCookies: jest.fn(),
+  deleteSiteCookies: jest.fn(),
+  getCookieSites: jest.fn(() => ["x.com"]),
   getCookiesStatus: jest.fn(() => ({ present: true, updatedAt: null })),
 }));
 const mockStatus = { isOn: true, urls: [], devices: [] };

@@ -311,10 +311,11 @@ export const downloader: Downloader = {
   },
 
   async getCookiesStatus() {
-    return { present: await Ytdlp.hasCookies(), updatedAt: null };
+    const sites = await Ytdlp.getCookieSites();
+    return { present: sites.length > 0, sites, updatedAt: null };
   },
 
-  async clearCookies() {
-    await Ytdlp.clearCookies();
+  async clearCookies(site) {
+    await Ytdlp.clearCookies(site ?? null);
   },
 };

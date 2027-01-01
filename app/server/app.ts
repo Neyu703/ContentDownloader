@@ -3,7 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { hasValidKey } from "./auth.js";
-import { deleteCookies, getCookiesStatus, saveCookies } from "./cookies.js";
+import { deleteCookies, deleteSiteCookies, getCookieSites, getCookiesStatus, saveCookies } from "./cookies.js";
 import { deleteDownloadFiles, getStorage } from "./downloadFiles.js";
 import {
   cancelDownload,
@@ -379,8 +379,9 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
   });
 }
 
-async function handleGetCookies(res: ServerResponse): Promise<void> {
-  sendJson(res, 200, getCookiesStatus());
+async function handleGetCookies(res: ServerResponse, listensTo: Listener): Promise<void> {
+  // Which sites the user has an account on is nothing for the other devices.
+  sendJson(res, 200, { ...getCookiesStatus(), ...(listensTo === "local" && { sites: getCookieSites() }) });
 }
 
 async function handlePostCookies(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -396,9 +397,11 @@ async function handlePostCookies(req: IncomingMessage, res: ServerResponse): Pro
   });
 }
 
-async function handleDeleteCookies(res: ServerResponse): Promise<void> {
-  deleteCookies();
-  log.info("cookies.delete", "Cookies entfernt");
+async function handleDeleteCookies(res: ServerResponse, searchParams: URLSearchParams): Promise<void> {
+  const site = searchParams.get("site");
+  if (site) deleteSiteCookies(site);
+  else deleteCookies();
+  log.info("cookies.delete", `Cookies entfernt (${site ?? "alle"})`);
   sendJson(res, 200, { ok: true });
 }
 
@@ -688,9 +691,9 @@ const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: Ser
     if (method === "GET" && pathname === "/api/playlist-info") return await handlePlaylistInfo(res, searchParams);
     if (method === "POST" && pathname === "/api/convert") return await handleConvert(req, res);
     if (method === "POST" && pathname === "/api/zip") return await handlePostZip(req, res);
-    if (method === "GET" && pathname === "/api/cookies") return await handleGetCookies(res);
+    if (method === "GET" && pathname === "/api/cookies") return await handleGetCookies(res, listensTo);
     if (method === "POST" && pathname === "/api/cookies") return await handlePostCookies(req, res);
-    if (method === "DELETE" && pathname === "/api/cookies") return await handleDeleteCookies(res);
+    if (method === "DELETE" && pathname === "/api/cookies") return await handleDeleteCookies(res, searchParams);
 
     if (method === "GET" && pathname === "/api/storage") return sendJson(res, 200, getStorage());
     if (method === "GET" && pathname === "/api/status") return sendJson(res, 200, getStatus());

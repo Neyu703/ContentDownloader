@@ -223,12 +223,12 @@ class YtdlpModule : Module() {
             CookiesStore.save(context, cookiesText)
         }
 
-        AsyncFunction("hasCookies") {
-            CookiesStore.path(context) != null
+        AsyncFunction("getCookieSites") {
+            CookiesStore.sites(context)
         }
 
-        AsyncFunction("clearCookies") {
-            CookiesStore.clear(context)
+        AsyncFunction("clearCookies") { site: String? ->
+            if (site == null) CookiesStore.clear(context) else CookiesStore.remove(context, site)
         }
 
         AsyncFunction("getAppIcon") {

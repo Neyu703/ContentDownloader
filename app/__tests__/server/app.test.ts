@@ -16,6 +16,8 @@ jest.mock("../../server/platforms/search.js", () => ({ searchOn: jest.fn() }));
 jest.mock("../../server/cookies.js", () => ({
   saveCookies: jest.fn(),
   deleteCookies: jest.fn(),
+  deleteSiteCookies: jest.fn(),
+  getCookieSites: jest.fn(() => ["x.com"]),
   getCookiesStatus: jest.fn(),
 }));
 
@@ -28,7 +30,7 @@ jest.mock("../../server/environment.js", () => ({
 }));
 
 import { app } from "../../server/app.js";
-import { deleteCookies, getCookiesStatus, saveCookies } from "../../server/cookies.js";
+import { deleteCookies, deleteSiteCookies, getCookiesStatus, saveCookies } from "../../server/cookies.js";
 import { detectPlatform } from "../../server/platforms/registry.js";
 import { searchOn } from "../../server/platforms/search.js";
 import { DOWNLOADS_DIR, getEngineStatus } from "../../server/environment.js";
@@ -111,7 +113,7 @@ describe("/api/cookies", () => {
     jest.mocked(getCookiesStatus).mockReturnValueOnce({ present: false, updatedAt: null });
     const res = await request(app).get("/api/cookies");
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ present: false, updatedAt: null });
+    expect(res.body).toEqual({ present: false, sites: ["x.com"], updatedAt: null });
   });
 
   it("rejects an empty cookies body", async () => {
@@ -157,7 +159,10 @@ describe("/api/cookies", () => {
     expect(deleteRes.status).toBe(200);
     expect(deleteRes.body).toEqual({ ok: true });
     expect(deleteCookies).toHaveBeenCalled();
-    expect(consoleLog).toHaveBeenCalledWith("Cookies entfernt");
+    expect(consoleLog).toHaveBeenCalledWith("Cookies entfernt (alle)");
+    await request(app).delete("/api/cookies?site=x.com");
+    expect(deleteSiteCookies).toHaveBeenCalledWith("x.com");
+    expect(deleteCookies).toHaveBeenCalledTimes(1);
 
     consoleLog.mockRestore();
   });

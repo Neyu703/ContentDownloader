@@ -629,9 +629,11 @@ describe("importCookies / getCookiesStatus / clearCookies", () => {
 
   it("clearCookies sends a DELETE request", async () => {
     const downloader = freshDownloader();
-    jest.mocked(fetch).mockResolvedValueOnce(jsonResponse({ ok: true }));
+    jest.mocked(fetch).mockResolvedValue(jsonResponse({ ok: true }));
     await downloader.clearCookies();
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/cookies"), expect.objectContaining({ method: "DELETE" }));
+    await downloader.clearCookies("x.com");
+    expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining("/api/cookies?site=x.com"), expect.objectContaining({ method: "DELETE" }));
   });
 });
 

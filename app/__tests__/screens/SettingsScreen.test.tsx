@@ -403,7 +403,7 @@ describe("SettingsScreen", () => {
     await renderSettings();
     expect(screen.queryByText("Keine Cookies hinterlegt")).toBeNull();
 
-    await fireEvent.press(screen.getByText("YouTube-Cookies"));
+    await fireEvent.press(screen.getByText("Logins für Seiten"));
 
     await waitFor(() => expect(screen.getByText("Keine Cookies hinterlegt")).toBeTruthy());
 

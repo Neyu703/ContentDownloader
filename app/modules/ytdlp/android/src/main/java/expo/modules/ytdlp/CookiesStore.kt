@@ -18,9 +18,19 @@ private const val MIN_SECRET_LENGTH = 8
 object CookiesStore {
     private fun file(context: Context): File = File(context.filesDir, COOKIES_FILE_NAME)
 
-    /** Writes the cookies file, replacing whatever was stored before. */
+    /** Stores the cookies. Logins for sites they do not name stay. */
     fun save(context: Context, cookiesText: String) = synchronized(this) {
-        file(context).writeText(cookiesText)
+        val file = file(context)
+        file.writeText(mergeCookies(file.readIfPresent().orEmpty(), cookiesText))
+    }
+
+    /** The sites there is a login for, such as "youtube.com". */
+    fun sites(context: Context): List<String> = synchronized(this) { cookieSites(file(context).readIfPresent().orEmpty()) }
+
+    /** Removes the login for one site; with the last one the file goes too. */
+    fun remove(context: Context, site: String) = synchronized(this) {
+        val rest = withoutSite(file(context).readIfPresent().orEmpty(), site)
+        if (cookieSites(rest).isEmpty()) clear(context) else file(context).writeText(rest)
     }
 
     /** Removes the stored cookies file, if any, and copies a killed app left behind. */
@@ -48,7 +58,9 @@ object CookiesStore {
             val result = run()
             val refreshed = copy.readIfPresent()
             synchronized(this) {
-                if (!refreshed.isNullOrEmpty() && original != null && stored.readIfPresent() == original) stored.writeText(refreshed)
+                if (!refreshed.isNullOrEmpty() && original != null && stored.readIfPresent() == original) {
+                    stored.writeText(withoutNewSites(original, refreshed))
+                }
             }
             return result
         } finally {

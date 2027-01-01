@@ -16,7 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { cachedInfo, clearInfoCache, hasCachedInfo } from "../../server/infoCache.js";
 import type { VideoInfo } from "../../server/platforms/Platform.js";
-import { cookiesArgs, COOKIES_FILE, deleteCookies, getCookiesStatus, saveCookies, withCookiesCopy } from "../../server/cookies.js";
+import { cookiesArgs, COOKIES_FILE, deleteCookies, deleteSiteCookies, getCookieSites, getCookiesStatus, saveCookies, withCookiesCopy } from "../../server/cookies.js";
 
 afterEach(() => {
   jest.clearAllMocks();
@@ -129,6 +129,43 @@ describe("withCookiesCopy", () => {
     });
     await expect(run).rejects.toThrow("boom");
     expect([...files]).toEqual([[COOKIES_FILE, "stored"]]);
+  });
+});
+
+describe("logins of single sites", () => {
+  const youtube = ".youtube.com\tTRUE\t/\tTRUE\t0\tNAME\ta";
+  const tiktok = ".tiktok.com\tTRUE\t/\tTRUE\t0\tNAME\tb";
+  const store = (text: string) => {
+    jest.mocked(fs.existsSync).mockReturnValue(true);
+    jest.mocked(fs.readFileSync).mockReturnValue(text);
+    jest.mocked(fs.writeFileSync).mockReset();
+  };
+  const written = () => jest.mocked(fs.writeFileSync).mock.calls.at(-1)?.[1];
+
+  it("lists them, and adds one to those that are there", () => {
+    store(youtube);
+    expect(getCookieSites()).toEqual(["youtube.com"]);
+    saveCookies(tiktok);
+    expect(written()).toBe(`${tiktok}\n${youtube}\n`);
+  });
+
+  it("removes one, and the file with the last one", () => {
+    store(`${youtube}\n${tiktok}`);
+    deleteSiteCookies("youtube.com");
+    expect(written()).toBe(tiktok);
+    store(tiktok);
+    jest.mocked(fs.readdirSync).mockReturnValue(["cookies.txt"] as never);
+    jest.mocked(fs.rmSync).mockReset();
+    deleteSiteCookies("tiktok.com");
+    expect(fs.writeFileSync).not.toHaveBeenCalled();
+    expect(fs.rmSync).toHaveBeenCalledWith(COOKIES_FILE, { force: true });
+  });
+
+  it("there are none without a file", () => {
+    jest.mocked(fs.existsSync).mockReturnValue(false);
+    expect(getCookieSites()).toEqual([]);
+    deleteSiteCookies("x.com");
+    expect(fs.writeFileSync).not.toHaveBeenCalled();
   });
 });
 

@@ -60,7 +60,7 @@ describe("CookieImportModal", () => {
 
   it("shows the title, the numbered steps, and the absent-cookies status", async () => {
     await renderModal();
-    expect(screen.getByText("YouTube-Cookies importieren")).toBeTruthy();
+    expect(screen.getByText("Logins für Seiten")).toBeTruthy();
     expect(screen.getByText(/^1\./)).toBeTruthy();
     expect(screen.getByText("Keine Cookies hinterlegt")).toBeTruthy();
   });
@@ -149,13 +149,34 @@ describe("CookieImportModal", () => {
   it("shows the remove button only once cookies are present, and clears them on press", async () => {
     mockDownloader.getCookiesStatus.mockResolvedValue({ present: true, updatedAt: "2026-09-07T12:00:00.000Z" });
     await renderModal();
-    expect(screen.getByText("Entfernen")).toBeTruthy();
+    expect(screen.getByText("Alle entfernen")).toBeTruthy();
     mockDownloader.getCookiesStatus.mockResolvedValueOnce({ present: false, updatedAt: null });
 
-    await fireEvent.press(screen.getByText("Entfernen"));
+    await fireEvent.press(screen.getByText("Alle entfernen"));
 
     expect(mockDownloader.clearCookies).toHaveBeenCalled();
     await waitFor(() => expect(screen.getByText("Keine Cookies hinterlegt")).toBeTruthy());
+  });
+
+  it("lists the sites and removes the login of one", async () => {
+    mockDownloader.getCookiesStatus.mockResolvedValue({ present: true, updatedAt: null, sites: ["tiktok.com", "x.com"] });
+    await renderModal();
+    expect(screen.getByText("Alle entfernen")).toBeTruthy();
+    mockDownloader.getCookiesStatus.mockResolvedValue({ present: true, updatedAt: null, sites: ["tiktok.com"] });
+
+    await fireEvent.press(screen.getByLabelText("Login für x.com entfernen"));
+
+    expect(mockDownloader.clearCookies).toHaveBeenCalledWith("x.com");
+    await waitFor(() => expect(screen.queryByText("x.com")).toBeNull());
+    expect(screen.getByText("tiktok.com")).toBeTruthy();
+    expect(screen.queryByText("Alle entfernen")).toBeNull();
+  });
+
+  it("does not list an export of the whole browser", async () => {
+    mockDownloader.getCookiesStatus.mockResolvedValue({ present: true, updatedAt: null, sites: Array.from({ length: 13 }, (_, index) => `site${index}.com`) });
+    await renderModal();
+    expect(screen.queryByText("site1.com")).toBeNull();
+    expect(screen.getByText("Alle entfernen")).toBeTruthy();
   });
 
   it("says why the cookies could not be removed", async () => {
@@ -163,15 +184,15 @@ describe("CookieImportModal", () => {
     mockDownloader.clearCookies.mockRejectedValue(new Error("Server weg"));
     await renderModal();
 
-    await fireEvent.press(screen.getByText("Entfernen"));
+    await fireEvent.press(screen.getByText("Alle entfernen"));
 
     expect(await screen.findByText("Server weg")).toBeTruthy();
-    expect(screen.getByText("Entfernen")).toBeTruthy();
+    expect(screen.getByText("Alle entfernen")).toBeTruthy();
   });
 
   it("hides the remove button while no cookies are stored", async () => {
     await renderModal();
-    expect(screen.queryByText("Entfernen")).toBeNull();
+    expect(screen.queryByText("Alle entfernen")).toBeNull();
   });
 
   it("calls onClose when the close link is pressed", async () => {
@@ -184,7 +205,7 @@ describe("CookieImportModal", () => {
   it("does not close when the modal card itself is pressed (only the overlay closes it)", async () => {
     const onClose = jest.fn();
     await renderModal(onClose);
-    await fireEvent.press(screen.getByText("YouTube-Cookies importieren"));
+    await fireEvent.press(screen.getByText("Logins für Seiten"));
     expect(onClose).not.toHaveBeenCalled();
   });
 });

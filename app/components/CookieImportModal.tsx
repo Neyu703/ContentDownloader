@@ -5,14 +5,15 @@ import * as DocumentPicker from "expo-document-picker";
 import { useTranslation } from "react-i18next";
 import { Button, ExternalLink, Field, IconButton, Notice, Sheet } from "@neyu703/react-lib/native";
 import { downloader } from "../downloader";
+import type { CookiesStatus } from "../downloader/types";
 import { looksLikeNetscapeCookiesFile } from "../lib/cookies";
 import { errorText } from "../lib/errorText";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
 import { Icon } from "./Icon";
 
-type CookiesStatus = { present: boolean; updatedAt: string | null };
-
+/** An export of the whole browser holds hundreds of sites; listing them helps nobody. */
+const MAX_LISTED_SITES = 12;
 const CHROME_EXTENSION_URL = "https://chromewebstore.google.com/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc";
 const FIREFOX_EXTENSION_URL = "https://addons.mozilla.org/en-US/firefox/addon/get-cookies-txt-locally/";
 const DROP_ZONE_TEST_ID = "cookie-drop-zone";
@@ -122,21 +123,46 @@ export function CookieImportModal({ visible, onClose }: { visible: boolean; onCl
     }
   }
 
-  async function handleClear() {
+  async function handleClear(site?: string) {
     setErrorMessage(null);
     setSuccessMessage(null);
     try {
-      await downloader.clearCookies();
+      await downloader.clearCookies(site);
       setStatus(await downloader.getCookiesStatus());
     } catch (err) {
       setErrorMessage(errorText(err));
     }
   }
 
+  const sites = status?.sites ?? [];
   const steps = translate("cookieImport.steps", { returnObjects: true }) as unknown as string[];
 
   return (
     <Sheet open={visible} onClose={onClose} title={translate("cookieImport.title")}>
+      <Notice tone={status?.present ? "ok" : "info"}>
+        {status?.present
+          ? status.updatedAt
+            ? translate("settings.cookieImportStatusPresent", { date: new Date(status.updatedAt).toLocaleString(i18n.language) })
+            : translate("settings.cookieImportStatusUndated")
+          : translate("settings.cookieImportStatusAbsent")}
+      </Notice>
+      {status?.present && (
+        <View>
+          {sites.length <= MAX_LISTED_SITES &&
+            sites.map((site) => (
+              <View key={site} style={styles.cookieImportSite}>
+                <Text style={styles.cookieImportSiteName}>{site}</Text>
+                <IconButton icon="close" label={translate("settings.cookieImportRemoveSite", { site })} onClick={() => void handleClear(site)} />
+              </View>
+            ))}
+          {/* A single one is removed in its own row. */}
+          {sites.length !== 1 && (
+            <Button variant="plain" onClick={() => void handleClear()}>
+              {translate("settings.cookieImportClearButton")}
+            </Button>
+          )}
+        </View>
+      )}
       {steps.map((step, index) => (
         <View key={index}>
           <Text style={styles.cookieImportStep}>
@@ -176,23 +202,11 @@ export function CookieImportModal({ visible, onClose }: { visible: boolean; onCl
           </>
         )}
       </Field>
-      <Notice tone={status?.present ? "ok" : "info"}>{
-          status?.present
-            ? status.updatedAt
-              ? translate("settings.cookieImportStatusPresent", { date: new Date(status.updatedAt).toLocaleString(i18n.language) })
-              : translate("settings.cookieImportStatusUndated")
-            : translate("settings.cookieImportStatusAbsent")
-        }</Notice>
       {successMessage && <Notice tone="ok">{successMessage}</Notice>}
       {errorMessage && <Notice tone="error">{errorMessage}</Notice>}
       <Button variant="primary" onClick={handleSave} loading={isSaving}>
         {translate("cookieImport.saveButton")}
       </Button>
-      {status?.present && (
-        <Button variant="plain" onClick={handleClear}>
-          {translate("settings.cookieImportClearButton")}
-        </Button>
-      )}
     </Sheet>
   );
 }

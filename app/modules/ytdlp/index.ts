@@ -175,12 +175,12 @@ declare class NativeYtdlp extends NativeModule<YtdlpEvents> {
   getDownloadsFolderName(): Promise<string | null>;
   /** Resets saveToDownloads() back to the default public Downloads folder. */
   resetDownloadsFolder(): Promise<void>;
-  /** Stores a Netscape-format cookies.txt, read by every yt-dlp invocation once present. */
+  /** Stores a Netscape-format cookies.txt, read by every yt-dlp invocation once present. Logins for sites it does not name stay. */
   importCookies(cookiesText: string): Promise<void>;
-  /** Whether a cookies file is currently stored. */
-  hasCookies(): Promise<boolean>;
-  /** Removes the stored cookies file, if any. */
-  clearCookies(): Promise<void>;
+  /** What there is a login for, such as "youtube.com". */
+  getCookieSites(): Promise<string[]>;
+  /** Removes the login for one site, or all of them with null. */
+  clearCookies(site: string | null): Promise<void>;
   /** The id of the icon the launcher shows, see app/appIcons. */
   getAppIcon(): Promise<string>;
   setAppIcon(id: string): Promise<void>;

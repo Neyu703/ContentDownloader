@@ -12,6 +12,16 @@ export function makeCookieImportStyles(colors: ThemeColors) {
       flexWrap: "wrap",
       marginLeft: -8,
     },
+    cookieImportSite: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    cookieImportSiteName: {
+      flexShrink: 1,
+      color: colors.textPrimary,
+      fontSize: 15,
+    },
     cookieImportDropZone: {
       alignItems: "center",
       gap: 4,

@@ -37,7 +37,7 @@ export function createNativeYtdlpMock() {
     getDownloadsFolderName: jest.fn().mockResolvedValue(null),
     resetDownloadsFolder: jest.fn().mockResolvedValue(undefined),
     importCookies: jest.fn().mockResolvedValue(undefined),
-    hasCookies: jest.fn().mockResolvedValue(false),
+    getCookieSites: jest.fn().mockResolvedValue([]),
     clearCookies: jest.fn().mockResolvedValue(undefined),
     getAppIcon: jest.fn().mockResolvedValue("scythe"),
     setAppIcon: jest.fn().mockResolvedValue(undefined),

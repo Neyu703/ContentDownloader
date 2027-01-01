@@ -210,6 +210,15 @@ export interface EngineStatus {
   errorParams?: Record<string, string | number>;
 }
 
+/** The stored logins. */
+export interface CookiesStatus {
+  present: boolean;
+  /** When they were last changed; native never says. */
+  updatedAt: string | null;
+  /** What there is a login for, such as "youtube.com". Servers before 1.31 don't say. */
+  sites?: string[];
+}
+
 export interface ThumbnailSource {
   /** The media page. */
   url: string;
@@ -317,10 +326,9 @@ export interface Downloader {
   getPlaylistInfo(url: string, start: number): Promise<PlaylistInfo>;
   /** The videos or tracks a site finds for a text, the best match first. */
   search(site: SearchSite, query: string): Promise<PlaylistEntry[]>;
-  /** Stores a Netscape-format cookies.txt, read by every subsequent yt-dlp invocation. Implemented on both platforms. */
+  /** Stores a Netscape-format cookies.txt, read by every subsequent yt-dlp invocation. Logins for sites it does not name stay. */
   importCookies(cookiesText: string): Promise<void>;
-  /** Whether cookies are currently stored, and when they were last imported (native never reports a date). Implemented on both platforms. */
-  getCookiesStatus(): Promise<{ present: boolean; updatedAt: string | null }>;
-  /** Removes the stored cookies file, if any. Implemented on both platforms. */
-  clearCookies(): Promise<void>;
+  getCookiesStatus(): Promise<CookiesStatus>;
+  /** Removes the login for one site, or all of them. */
+  clearCookies(site?: string): Promise<void>;
 }

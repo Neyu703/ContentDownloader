@@ -1,18 +1,23 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { cookieSites, mergeCookies, withoutNewSites, withoutSite } from "./cookieSites.js";
 import { clearInfoCache } from "./infoCache.js";
 
 export const COOKIES_FILE = path.join(process.cwd(), "data", "cookies.txt");
 const COPY_NAME = /^cookies-.+\.txt$/;
 
 /**
- * Writes the Netscape-format cookies.txt content, replacing whatever was stored before. Locked to
- * owner-only read/write (0600) — this file holds real YouTube login-session cookies. The `mode`
+ * Stores the Netscape-format cookies.txt content. Logins for sites it does not name stay. Locked to
+ * owner-only read/write (0600) — this file holds real login-session cookies. The `mode`
  * option on writeFileSync only applies when the file doesn't already exist yet, so chmod
  * explicitly afterwards to also cover the overwrite case.
  */
 export function saveCookies(text: string): void {
+  write(mergeCookies(readIfPresent(COOKIES_FILE) ?? "", text));
+}
+
+function write(text: string): void {
   fs.mkdirSync(path.dirname(COOKIES_FILE), { recursive: true });
   fs.writeFileSync(COOKIES_FILE, text, { encoding: "utf-8", mode: 0o600 });
   fs.chmodSync(COOKIES_FILE, 0o600);
@@ -41,7 +46,7 @@ async function runWithCopy<T>(args: string[], run: (args: string[]) => Promise<T
     const result = await run(args.map((arg) => (arg === COOKIES_FILE ? copy : arg)));
     const refreshed = readIfPresent(copy);
     if (original !== null && refreshed && refreshed !== original && readIfPresent(COOKIES_FILE) === original) {
-      fs.writeFileSync(COOKIES_FILE, refreshed, "utf-8");
+      fs.writeFileSync(COOKIES_FILE, withoutNewSites(original, refreshed), "utf-8");
     }
     return result;
   } finally {
@@ -60,6 +65,13 @@ export function deleteCookies(): void {
   clearInfoCache();
 }
 
+/** Removes the login for one site; with the last one the file goes too. */
+export function deleteSiteCookies(site: string): void {
+  const rest = withoutSite(readIfPresent(COOKIES_FILE) ?? "", site);
+  if (cookieSites(rest).length === 0) deleteCookies();
+  else write(rest);
+}
+
 export interface CookiesStatus {
   present: boolean;
   updatedAt: string | null;
@@ -70,6 +82,9 @@ export function getCookiesStatus(): CookiesStatus {
   if (!fs.existsSync(COOKIES_FILE)) return { present: false, updatedAt: null };
   return { present: true, updatedAt: fs.statSync(COOKIES_FILE).mtime.toISOString() };
 }
+
+/** What there is a login for, such as "youtube.com". */
+export const getCookieSites = (): string[] => cookieSites(readIfPresent(COOKIES_FILE) ?? "");
 
 /** The `--cookies <file>` yt-dlp flag if cookies are stored, otherwise no flag at all. */
 export function cookiesArgs(): string[] {

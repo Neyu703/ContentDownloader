@@ -42,7 +42,7 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Cancel all downloads at once (with undo) or retry all failed ones
 - Web: a finished file can be downloaded again for six hours, until you remove the job
 - Web: save a playlist as one ZIP, send a page to Reaper with a bookmark, and install the web app like a program
-- YouTube cookie import (paste, upload, or drag-and-drop a `cookies.txt`) for age-restricted or login-only videos
+- Logins for YouTube, Instagram, TikTok, X and others side by side (paste, upload, or drag-and-drop a `cookies.txt`) for age-restricted or login-only posts
 - Settings: language (de/en), 18 colour themes in light and dark, sizes, and (Android) the Downloads save folder
 - Nine app icons to choose from; on Android the launcher shows the chosen one, in the browser the tab
 - Backgrounds: animated ones on the web, still gradients in the theme's colours and a picture of your own on every platform

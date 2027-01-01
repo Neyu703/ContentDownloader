@@ -50,6 +50,21 @@ class CookiesStoreTest {
         assertEquals("second", File(path).readText())
     }
 
+    @Test
+    fun `logins are kept side by side and removed one by one`() {
+        val cookie = { domain: String -> "$domain\tTRUE\t/\tTRUE\t0\tNAME\tv" }
+        assertEquals(emptyList<String>(), CookiesStore.sites(context))
+        CookiesStore.save(context, cookie(".youtube.com"))
+        CookiesStore.save(context, cookie(".x.com"))
+        assertEquals(listOf("x.com", "youtube.com"), CookiesStore.sites(context))
+
+        CookiesStore.remove(context, "x.com")
+        assertEquals(listOf("youtube.com"), CookiesStore.sites(context))
+
+        CookiesStore.remove(context, "youtube.com")
+        assertNull(CookiesStore.path(context))
+    }
+
     // --- withCopy() ---
 
     @After
