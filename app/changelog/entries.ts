@@ -9,6 +9,24 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.24.0",
+    date: "2027-01-01",
+    notes: {
+      de: [
+        "Such direkt in Reaper: Schreib einen Titel statt eines Links ins Feld und wähl YouTube oder SoundCloud.",
+        "Neue Seiten: Facebook, Reddit, Pinterest und Bandcamp. Alle stehen in den Einstellungen unter „Unterstützte Seiten“.",
+        "Andere Seiten kannst du jetzt trotzdem versuchen.",
+        "Kanäle und Profile von YouTube, SoundCloud und Vimeo öffnen sich als Liste, aus der du auswählst.",
+      ],
+      en: [
+        "Search right in Reaper: type a title instead of a link and choose YouTube or SoundCloud.",
+        "New sites: Facebook, Reddit, Pinterest and Bandcamp. All of them are listed in the settings under “Supported sites”.",
+        "You can now try any other site all the same.",
+        "Channels and profiles on YouTube, SoundCloud and Vimeo open as a list to pick from.",
+      ],
+    },
+  },
+  {
     version: "1.23.0",
     date: "2027-01-01",
     notes: {
