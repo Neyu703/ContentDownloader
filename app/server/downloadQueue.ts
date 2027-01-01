@@ -77,8 +77,8 @@ function startNext(): void {
   for (const entry of next) void start(entry);
 }
 
-export function enqueueDownload(id: string, run: Entry["run"]): void {
-  entries.push({ id, run, isPaused: false, isCancelled: false, controller: null });
+export function enqueueDownload(id: string, run: Entry["run"], isPaused = false): void {
+  entries.push({ id, run, isPaused, isCancelled: false, controller: null });
   startNext();
 }
 

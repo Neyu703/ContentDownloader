@@ -195,7 +195,9 @@ function restoreJobs(): void {
   const finished: JobState[] = [];
   for (const job of loadJobs()) {
     const isFromLastRun = isFinishedPhase(job.phase);
-    jobs.set(job.id, { ...job, isFromLastRun });
+    // The server takes up its downloads again after a restart, so this one may well be going on.
+    if (job.errorKey === "errors.serverUnreachable") jobs.set(job.id, { ...job, phase: "queued", errorKey: undefined, errorParams: undefined });
+    else jobs.set(job.id, { ...job, isFromLastRun });
     if (job.phase === "done") finished.push(job);
   }
   schedulePoll();

@@ -135,6 +135,14 @@ pnpm dev:server
 
 Leave that running, open the web app and, if it was already open, press **Check again**. The server listens on `http://localhost:3001`; the hosted app uses exactly this address.
 
+YouTube refuses some downloads (HTTP 403) without a token that a browser would send. The script that makes one is optional; it needs Git and Node.js and belongs into your user folder:
+
+```bash
+git clone --single-branch --branch 2.0.0 https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git ~/bgutil-ytdlp-pot-provider
+cd ~/bgutil-ytdlp-pot-provider/server && npm ci && npx tsc
+pip3 install --user bgutil-ytdlp-pot-provider
+```
+
 Browser limits:
 
 - **Chrome and Edge** (142 or newer) ask once whether the site may access apps on your device ([Local Network Access](https://developer.chrome.com/blog/local-network-access)). Allow it; if you blocked it, change it in the site settings.
@@ -175,6 +183,12 @@ SERVER_KEY=a-long-random-key pnpm dev:server            # bash; `docker compose`
 Then enter the same key in the web app under **Settings → Server key**; it is stored in that browser only and is not part of any build. Every API request needs it, except `/api/ping` and the download links: a browser opens those itself and can't add a header, and their random id is only handed out to requests that had the key.
 
 With `HOST` (for example `HOST=0.0.0.0` in a container) the server listens on that address for everyone who reaches it. Set `SERVER_KEY` then; the access described above is not available in this case.
+
+## When the server acts up
+
+- **Settings → Download engine** shows whether yt-dlp, ffmpeg and the YouTube token are there. `GET /api/status` returns the same as JSON, with the running time, the free space and the number of jobs.
+- `app/server/data/server.log` holds one JSON object per line about the server itself: start, updates, failures. At 1 MB it becomes `server.old.log`. Each download has a log of its own in `app/server/logs/`.
+- The list of downloads survives a restart (`data/jobs.json`): what was running goes on where yt-dlp can pick it up, and finished files stay available for their six hours.
 
 ## Production build ("web")
 

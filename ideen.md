@@ -154,10 +154,10 @@ nach Aufwand sortiert, klein → groß.
 
 ## 5. Technisch/Infrastruktur (Web-Server)
 
-- [ ] **[5-1] Strukturiertes Logging statt `console.log`** — für Fehlersuche im Dauerbetrieb (z.B. wenn der
+- [x] **[5-1] Strukturiertes Logging statt `console.log`** — für Fehlersuche im Dauerbetrieb (z.B. wenn der
   Server per Autostart im Hintergrund läuft, siehe Memory zu Server-Autostart) hilfreich.
   **Aufwand: klein**.
-- [ ] **[5-2] Health-Check/Status-Endpoint erweitern** — `/api/ping` existiert schon minimal; ein
+- [x] **[5-2] Health-Check/Status-Endpoint erweitern** — `/api/ping` existiert schon minimal; ein
   `/api/status` mit yt-dlp-Version, ffmpeg-Verfügbarkeit, PO-Token-Skript-Status (die Checks aus
   `checkEnvironment()` sind aktuell nur Server-Log, nicht abfragbar) würde Ferndiagnose übers
   Control-Panel erlauben. **Aufwand: klein**.
@@ -166,7 +166,7 @@ nach Aufwand sortiert, klein → groß.
   LAN (oder Batch-Downloads, siehe oben) könnte das den Rechner überlasten. Eine einfache
   Warteschlange mit z.B. 2 parallelen Jobs wäre eine sinnvolle Absicherung, sobald Batch/Playlist
   kommt. **Aufwand: klein–mittel**.
-- [ ] **[5-4] Persistenter Server-Job-Store** — Jobs leben nur in einer In-Memory-`Map`; ein Server-Neustart
+- [x] **[5-4] Persistenter Server-Job-Store** — Jobs leben nur in einer In-Memory-`Map`; ein Server-Neustart
   während eines Downloads verliert den Job komplett (kein Wiederaufsetzen möglich).
   Relevant erst bei längeren/robusteren Downloads. **Aufwand: mittel**.
 - [ ] **[5-5] Automatisierte Tests** — laut `CLAUDE.md` aktuell kein Test-Tooling im Repo; zumindest

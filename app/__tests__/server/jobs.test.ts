@@ -1,0 +1,90 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), "jobs-"));
+const file = path.join(folder, "data", "jobs.json");
+jest.spyOn(process, "cwd").mockReturnValue(folder);
+jest.mock("../../server/platforms/registry.js", () => ({ detectPlatform: jest.fn() }));
+jest.mock("../../server/log.js", () => ({ log: { info: jest.fn(), warn: jest.fn() } }));
+
+const REQUEST = { url: "u", format: "audio" as const, quality: "320", options: { playsEverywhere: false, skipSegments: [] } };
+const DONE = { stage: "done", messageKey: "job.done", progress: 100 } as const;
+const HOUR_MS = 3600_000;
+
+/** A server that has just started, with a platform whose downloads never end. */
+function startServer() {
+  jest.resetModules();
+  const { detectPlatform } = require("../../server/platforms/registry.js") as { detectPlatform: jest.Mock };
+  const download = jest.fn((..._args: unknown[]) => new Promise<never>(() => {}));
+  const platform = { download, describeError: jest.fn() };
+  detectPlatform.mockImplementation((url: string) => (url === "gone" ? null : platform));
+  return {
+    download,
+    platform: platform as never,
+    log: (require("../../server/log.js") as { log: { info: jest.Mock; warn: jest.Mock } }).log,
+    ...(require("../../server/jobs.js") as typeof import("../../server/jobs.js")),
+    ...(require("../../server/jobStore.js") as typeof import("../../server/jobStore.js")),
+  };
+}
+
+const saved = () => jest.advanceTimersByTime(200);
+
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => {
+  jest.useRealTimers();
+  fs.rmSync(path.join(folder, "data"), { recursive: true, force: true });
+});
+afterAll(() => fs.rmSync(folder, { recursive: true, force: true }));
+
+it("goes on with interrupted downloads after a restart, and leaves paused ones paused", () => {
+  const before = startServer();
+  for (const id of ["a", "b", "gone"]) before.startDownload(id, { ...REQUEST, url: id }, before.platform);
+  before.markPaused("b");
+  before.updateJob("a", { stage: "downloading", messageKey: "job.downloading", progress: 40 });
+  before.markResumed("unknown");
+  saved();
+
+  const after = startServer();
+  after.continueDownloads();
+  expect(after.getJob("a")).toEqual({ stage: "starting", messageKey: "job.starting", progress: 40 });
+  expect(after.getJob("b")?.stage).toBe("paused");
+  expect(after.getJob("gone")).toMatchObject({ stage: "error", errorKey: "errors.invalidUrl" });
+  expect(after.download.mock.calls.map((call) => call[4])).toEqual(["a"]);
+  expect(after.countJobs()).toEqual({ starting: 1, paused: 1, error: 1 });
+  expect(after.log.info).toHaveBeenCalledWith("jobs.continue", "3 unterbrochene Downloads gehen weiter");
+});
+
+it("keeps finished ones for as long as their files", () => {
+  const before = startServer();
+  before.createJob("a", REQUEST);
+  before.finishJob("a", DONE);
+  before.createJob("no-request");
+  saved();
+  jest.advanceTimersByTime(5 * HOUR_MS);
+
+  const after = startServer();
+  after.continueDownloads();
+  expect(after.getJob("a")).toEqual(DONE);
+  expect(after.getJob("no-request")).toBeUndefined();
+  expect(after.log.info).not.toHaveBeenCalled();
+  jest.advanceTimersByTime(HOUR_MS);
+  expect(after.getJob("a")).toBeUndefined();
+});
+
+it("writes a whole playlist once, and carries on if that fails", () => {
+  const write = jest.spyOn(fs, "writeFileSync");
+  const server = startServer();
+  for (let index = 0; index < 50; index++) server.createJob(String(index), REQUEST);
+  saved();
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(fs.readFileSync(file, "utf-8"))).toHaveLength(50);
+
+  write.mockImplementationOnce(() => {
+    throw new Error("disk full");
+  });
+  server.removeJob("1");
+  saved();
+  expect(server.log.warn).toHaveBeenCalledWith("jobs.save", expect.any(String), { error: "disk full" });
+  write.mockRestore();
+});

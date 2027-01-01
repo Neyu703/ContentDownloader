@@ -591,6 +591,11 @@ export const de = {
     update: "Jetzt aktualisieren",
     updating: "Lädt…",
     updated: "yt-dlp ist auf dem neuesten Stand.",
+    youtubeToken: "YouTube-Token",
+    ready: "Bereit",
+    missing: "Fehlt",
+    ffmpegMissing: "Ohne ffmpeg kann der Server nichts umwandeln. Installiere es auf dem Computer, auf dem er läuft, und starte ihn neu.",
+    youtubeTokenMissing: "Dem Server fehlt das Skript für die YouTube-Token. YouTube kann Downloads deshalb ablehnen. Wie du es einrichtest, steht in der README.",
     footer: "yt-dlp lädt die Videos. Geht eine Seite plötzlich nicht mehr, hilft oft eine neue Version. Reaper holt sie bei jedem Start von selbst.",
   },
   report: {

@@ -110,7 +110,7 @@ it("says so when there is no home network", async () => {
   await start();
   await access.setWifiAccess(true);
   await new Promise(setImmediate);
-  expect(log).toHaveBeenCalledWith("WLAN-Zugriff an, aber dieser Computer ist in keinem Heimnetz.");
+  expect(warn).toHaveBeenCalledWith("WARNUNG: WLAN-Zugriff an, aber dieser Computer ist in keinem Heimnetz.");
   await expect(access.getWifiStatus()).resolves.toMatchObject({ urls: [], qrCode: null });
 });
 

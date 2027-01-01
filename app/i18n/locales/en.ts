@@ -590,6 +590,11 @@ export const en: typeof de = {
     update: "Update now",
     updating: "Loading…",
     updated: "yt-dlp is up to date.",
+    youtubeToken: "YouTube token",
+    ready: "Ready",
+    missing: "Missing",
+    ffmpegMissing: "Without ffmpeg the server can't convert anything. Install it on the computer the server runs on, then restart the server.",
+    youtubeTokenMissing: "The server lacks the script for YouTube's tokens, so YouTube may refuse downloads. The README says how to set it up.",
     footer: "yt-dlp downloads the videos. If a site suddenly stops working, a new version often helps. Reaper gets it by itself at every start.",
   },
   report: {

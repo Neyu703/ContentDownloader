@@ -41,6 +41,10 @@ export function EnginePage({ canUpdate }: { canUpdate: boolean }) {
       <ListGroup footer={translate("engine.footer")}>
         <ListRow label={translate("engine.version")} value={status?.version ?? "–"} />
         <ListRow label={translate("engine.lastUpdate")} value={lastUpdate} />
+        {status?.hasFfmpeg != null && <ListRow label="ffmpeg" value={translate(status.hasFfmpeg ? "engine.ready" : "engine.missing")} />}
+        {status?.hasYoutubeToken !== undefined && (
+          <ListRow label={translate("engine.youtubeToken")} value={translate(status.hasYoutubeToken ? "engine.ready" : "engine.missing")} />
+        )}
         {canUpdate && (
           <ListRow
             label={translate("engine.update")}
@@ -52,6 +56,8 @@ export function EnginePage({ canUpdate }: { canUpdate: boolean }) {
           />
         )}
       </ListGroup>
+      {status?.hasFfmpeg === false && <Notice tone="error">{translate("engine.ffmpegMissing")}</Notice>}
+      {status?.hasYoutubeToken === false && <Notice tone="info">{translate("engine.youtubeTokenMissing")}</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
       {hasUpdated && <Notice tone="ok">{translate("engine.updated")}</Notice>}
     </>

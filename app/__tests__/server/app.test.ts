@@ -30,7 +30,7 @@ import { app } from "../../server/app.js";
 import { deleteCookies, getCookiesStatus, saveCookies } from "../../server/cookies.js";
 import { detectPlatform } from "../../server/platforms/registry.js";
 import { searchOn } from "../../server/platforms/search.js";
-import { DOWNLOADS_DIR } from "../../server/environment.js";
+import { DOWNLOADS_DIR, getEngineStatus } from "../../server/environment.js";
 import { readTags, writeTags } from "../../server/mediaFile.js";
 import { readReport } from "../../server/report.js";
 import type { Platform } from "../../server/platforms/Platform.js";
@@ -150,6 +150,14 @@ describe("/api/engine", () => {
   it("tells which yt-dlp is in use and updates it", async () => {
     expect((await request(app).get("/api/engine")).body).toEqual({ version: "1", updatedAt: null });
     expect((await request(app).post("/api/engine")).body).toEqual({ version: "2", updatedAt: 5 });
+  });
+});
+
+describe("/api/status", () => {
+  it.each([[{ version: "1", hasFfmpeg: true }, true], [{ version: null, hasFfmpeg: true }, false], [{ version: "1", hasFfmpeg: null }, false]])("sums up %j", async (engine, ok) => {
+    jest.mocked(getEngineStatus).mockReturnValueOnce(engine as ReturnType<typeof getEngineStatus>);
+    const { body } = await request(app).get("/api/status");
+    expect(body).toMatchObject({ ok, engine, parallel: 2, uptimeSeconds: expect.any(Number), storage: { usedMB: expect.any(Number) }, jobs: expect.any(Object) });
   });
 });
 

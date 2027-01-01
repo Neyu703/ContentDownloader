@@ -38,6 +38,17 @@ it("shows the version and gets a newer one", async () => {
   expect(screen.queryByText("Lädt…")).toBeNull();
 });
 
+it.each([
+  [true, ["Bereit", "Bereit"], 0],
+  [false, ["Fehlt", "Fehlt"], 2],
+])("shows whether the server has what it needs: %s", async (hasAll, values, notices) => {
+  mockDownloader.getEngineStatus.mockResolvedValue({ version: "1", updatedAt: null, hasFfmpeg: hasAll, hasYoutubeToken: hasAll });
+  await render(<EnginePage canUpdate />);
+  expect(await screen.findByText("YouTube-Token")).toBeTruthy();
+  expect(screen.getAllByText(/^(Bereit|Fehlt)$/).map((text) => text.props.children)).toEqual(values);
+  expect([screen.queryByText(/^Ohne ffmpeg/), screen.queryByText(/^Dem Server fehlt das Skript/)].filter(Boolean)).toHaveLength(notices);
+});
+
 it("says why an update failed and keeps the version from before", async () => {
   mockDownloader.updateEngine.mockResolvedValue({
     version: "2026.12.12",

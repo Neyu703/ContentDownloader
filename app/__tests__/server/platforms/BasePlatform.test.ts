@@ -728,8 +728,8 @@ describe("audio codecs", () => {
 describe("live streams", () => {
   const PART = "job-1.mp4.part";
 
-  /** Begins a recording; `files` is what is in the folder when yt-dlp ends, `hasFile` whether it finished its file. */
-  async function startRecording({ files = [], hasFile = false }: { files?: string[]; hasFile?: boolean }) {
+  /** Begins a recording; `files` is what is in the folder when yt-dlp ends, `hasFile` whether it finished its file, `hadFile` whether it was there before. */
+  async function startRecording({ files = [], hasFile = false, hadFile = false }: { files?: string[]; hasFile?: boolean; hadFile?: boolean }) {
     const infoChild = createFakeChild();
     const child = Object.assign(createFakeChild(), { kill: jest.fn(), pid: 1 });
     mockNextSpawn(infoChild);
@@ -738,9 +738,11 @@ describe("live streams", () => {
     const controller = new AbortController();
     const result = tiktok().download("video", "best", onProgress, controller.signal, "job-1", STANDARD_OPTIONS);
     result.catch(() => {});
+    let isFinished = hadFile;
+    child.on("close", () => (isFinished ||= hasFile));
+    jest.mocked(fs.existsSync).mockImplementation((target) => isFinished || !String(target).endsWith(".mp4"));
     await resolveSpawn(infoChild, JSON.stringify({ title: "T", is_live: true }));
     jest.mocked(fs.readdirSync).mockReturnValue(files as never);
-    jest.mocked(fs.existsSync).mockImplementation((target) => hasFile || !String(target).endsWith(".mp4"));
     return { result, child, controller, last: () => onProgress.mock.lastCall![0] };
   }
 
@@ -764,6 +766,16 @@ describe("live streams", () => {
     await expect(result).resolves.toMatchObject({ id: "job-1" });
     expect(finishRecording).toHaveBeenCalledWith(expect.stringContaining(PART), expect.stringContaining("job-1.mp4"), "best");
     expect(spawn).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([[{ files: [PART] }, 1], [{ files: [], hadFile: true }, 0]])("keeps a recording from before a restart instead of beginning again over it: %j", async (found, finished) => {
+    jest.mocked(fs.readdirSync).mockReturnValue(found.files as never);
+    const { result } = await startRecording(found);
+    await expect(result).resolves.toMatchObject({ id: "job-1" });
+    expect(finishRecording).toHaveBeenCalledTimes(finished);
+    expect(spawn).toHaveBeenCalledTimes(1);
+    // The second process was never asked for.
+    jest.mocked(spawn).mockReset();
   });
 
   it("fails if nothing was recorded", async () => {

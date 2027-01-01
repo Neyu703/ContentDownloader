@@ -72,6 +72,15 @@ afterEach(() => {
 });
 
 describe("downloads after a reload", () => {
+  it("asks again for one whose server was gone, as it takes its downloads up after a restart", async () => {
+    keep(job({ phase: "error", result: null, errorKey: "errors.serverUnreachable" }));
+    fetchMock.mockResolvedValue(answer(DONE));
+    const { jobs } = await openPage();
+    expect(jobs()[0]).toMatchObject({ phase: "queued", errorKey: undefined });
+    await jest.advanceTimersByTimeAsync(600);
+    expect(jobs()[0].phase).toBe("done");
+  });
+
   it("shows finished and failed ones, marked as already over", async () => {
     keep(job(), job({ id: "b", format: "video", phase: "error", errorKey: "errors.raw", result: null, ext: null, createdAt: 3 }));
     const { jobs } = await openPage();

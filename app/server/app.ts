@@ -1,4 +1,3 @@
-import { endRecording } from "./recordings.js";
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -8,8 +7,6 @@ import { deleteCookies, getCookiesStatus, saveCookies } from "./cookies.js";
 import { deleteDownloadFiles, getStorage } from "./downloadFiles.js";
 import {
   cancelDownload,
-  DownloadPausedError,
-  enqueueDownload,
   getParallelDownloads,
   moveDownloadToFront,
   pauseDownload,
@@ -18,15 +15,17 @@ import {
 } from "./downloadQueue.js";
 import { AUDIO_QUALITIES, DOWNLOADS_DIR, getEngineStatus, SEGMENT_KINDS, updateEngineNow, VIDEO_QUALITIES } from "./environment.js";
 import { readTags, writeTags, type AudioTags } from "./mediaFile.js";
-import { createJob, finishJob, getJob, markPaused, markResumed, removeJob, updateJob } from "./jobStore.js";
+import { countJobs, getJob, markPaused, markResumed, removeJob } from "./jobStore.js";
+import { startDownload } from "./jobs.js";
+import { log } from "./log.js";
 import { detectPlatform } from "./platforms/registry.js";
 import { searchOn } from "./platforms/search.js";
-import type { ProgressUpdate } from "./progress.js";
+import { endRecording } from "./recordings.js";
 import { readReport } from "./report.js";
-import { isHttpOrHttps } from "./utils.js";
+import { errorMessage, isHttpOrHttps } from "./utils.js";
 import { getWifiStatus, isWifiAccessAvailable, setWifiAccess } from "./wifi/access.js";
 import { isPaired, pairDevice, removeDevice } from "./wifi/devices.js";
-import { isPlaylistCapable, type ClipRange, type MediaFormat, type Platform } from "./platforms/Platform.js";
+import { isPlaylistCapable, type ClipRange, type Platform } from "./platforms/Platform.js";
 
 fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
 
@@ -372,43 +371,8 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
     };
 
     const jobId = randomUUID();
-    createJob(jobId);
+    startDownload(jobId, { url: String(body?.url), format, quality, options }, platform);
     sendJson(res, 200, { jobId });
-
-    enqueueDownload(jobId, async (signal) => {
-      // A resumed download goes through the lookup and the first messages again, but it has not lost anything.
-      let lastProgress = getJob(jobId)?.progress ?? null;
-      const onProgress = (update: ProgressUpdate) => {
-        // Stopped, but still coming to an end.
-        if (signal.aborted) return;
-        if (update.messageKey === "job.downloading") lastProgress = update.progress;
-        updateJob(jobId, update.stage === "converting" ? update : { ...update, progress: update.progress || lastProgress || update.progress });
-      };
-      try {
-        const result = await platform.download(format as MediaFormat, quality, onProgress, signal, jobId, options);
-        const { id: resultId, ...media } = result;
-        const done = { stage: "done", messageKey: "job.done", progress: 100 } as const;
-        for (const { id, title } of result.tracks ?? []) {
-          createJob(id);
-          finishJob(id, { ...done, ...media, tracks: undefined, resultId: id, title });
-        }
-        finishJob(jobId, { ...done, ...media, resultId });
-      } catch (err) {
-        if (err instanceof DownloadPausedError) {
-          // Cancelled while it was coming to a stop, when its files could not be deleted yet.
-          if (!getJob(jobId)) deleteDownloadFiles(jobId);
-          throw err;
-        }
-        const { key, params } = platform.describeError(err);
-        finishJob(jobId, {
-          stage: "error",
-          messageKey: "job.conversionFailed",
-          progress: null,
-          errorKey: key,
-          errorParams: params,
-        });
-      }
-    });
   });
 }
 
@@ -424,15 +388,29 @@ async function handlePostCookies(req: IncomingMessage, res: ServerResponse): Pro
       return;
     }
     saveCookies(cookies);
-    console.log(`Cookies importiert (${cookies.trim().split("\n").length} Zeilen)`);
+    log.info("cookies.import", `Cookies importiert (${cookies.trim().split("\n").length} Zeilen)`);
     sendJson(res, 200, { ok: true });
   });
 }
 
 async function handleDeleteCookies(res: ServerResponse): Promise<void> {
   deleteCookies();
-  console.log("Cookies entfernt");
+  log.info("cookies.delete", "Cookies entfernt");
   sendJson(res, 200, { ok: true });
+}
+
+/** Everything at a glance, for finding out from afar why something does not work. */
+function getStatus() {
+  const engine = getEngineStatus();
+  return {
+    ok: engine.version !== null && engine.hasFfmpeg === true,
+    uptimeSeconds: Math.round(process.uptime()),
+    engine,
+    cookies: getCookiesStatus(),
+    storage: getStorage(),
+    parallel: getParallelDownloads(),
+    jobs: countJobs(),
+  };
 }
 
 async function handlePostQueue(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -677,6 +655,7 @@ const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: Ser
     if (method === "DELETE" && pathname === "/api/cookies") return await handleDeleteCookies(res);
 
     if (method === "GET" && pathname === "/api/storage") return sendJson(res, 200, getStorage());
+    if (method === "GET" && pathname === "/api/status") return sendJson(res, 200, getStatus());
     if (method === "GET" && pathname === "/api/engine") return sendJson(res, 200, getEngineStatus());
     if (method === "POST" && pathname === "/api/engine") return sendJson(res, 200, await updateEngineNow());
 
@@ -712,7 +691,8 @@ const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: Ser
     }
 
     sendJson(res, 404, { errorKey: "errors.notFound" });
-  } catch {
+  } catch (err) {
+    log.error("request.failed", `${req.method} ${req.url?.split("?")[0]}`, { error: errorMessage(err) });
     // A handler already started its response (e.g. mid-stream) before failing — no fresh body can
     // go out, so just close the connection instead of leaving the client hanging forever.
     if (!res.headersSent) sendJson(res, 500, { errorKey: "errors.unknown" });

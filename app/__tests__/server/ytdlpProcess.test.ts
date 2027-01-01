@@ -3,7 +3,7 @@ import { EventEmitter } from "node:events";
 jest.mock("node:child_process", () => ({ spawn: jest.fn() }));
 
 import { spawn } from "node:child_process";
-import { QUERY_TIMEOUT_MS, runYtDlp, runYtDlpQuery, YtDlpTimeoutError } from "../../server/ytdlpProcess.js";
+import { QUERY_TIMEOUT_MS, runYtDlp, runYtDlpQuery, stopAllProcesses, YtDlpTimeoutError } from "../../server/ytdlpProcess.js";
 
 const PID = 4242;
 
@@ -105,6 +105,20 @@ describe("runYtDlp with an abort signal", () => {
 
     expect(child.kill).not.toHaveBeenCalled();
   });
+});
+
+it("stops what still runs along with the server", async () => {
+  onPlatform("linux");
+  const [running, ended] = [createFakeChild(), createFakeChild()];
+  for (const child of [running, ended]) {
+    mockNextSpawn(child);
+    void runYtDlp(["x"]).catch(() => {});
+  }
+  ended.emit("close", 0);
+  stopAllProcesses();
+  expect(running.kill).toHaveBeenCalledWith("SIGINT");
+  expect(ended.kill).not.toHaveBeenCalled();
+  running.emit("close", 1);
 });
 
 describe("runYtDlpQuery", () => {

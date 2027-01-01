@@ -81,18 +81,18 @@ afterEach(() => {
 });
 
 describe("updateYtDlp", () => {
-  it("logs the trimmed output when the plain pip upgrade succeeds", async () => {
+  it("logs it when the plain pip upgrade succeeds", async () => {
     const logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
     const child = createFakeChild();
     mockNextSpawn(child);
     const promise = updateYtDlp();
     await resolveSpawn(child, "Successfully installed yt-dlp\n");
     await promise;
-    expect(logSpy).toHaveBeenCalledWith("Successfully installed yt-dlp");
+    expect(logSpy).toHaveBeenCalledWith("yt-dlp ist auf dem neuesten Stand");
     expect(spawn).toHaveBeenCalledWith("pip3", ["install", "--user", "--upgrade", "--pre", "yt-dlp[default]"], expect.anything());
   });
 
-  it("retries with --break-system-packages when the plain pip upgrade fails, then logs the fallback's output", async () => {
+  it("retries with --break-system-packages when the plain pip upgrade fails, then logs that it worked", async () => {
     const logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
     const first = createFakeChild();
     const second = createFakeChild();
@@ -103,7 +103,7 @@ describe("updateYtDlp", () => {
     await waitFor(() => expect(spawn).toHaveBeenCalledTimes(2));
     await resolveSpawn(second, "Successfully installed yt-dlp\n");
     await promise;
-    expect(logSpy).toHaveBeenCalledWith("Successfully installed yt-dlp");
+    expect(logSpy).toHaveBeenCalledWith("yt-dlp ist auf dem neuesten Stand");
     expect(spawn).toHaveBeenLastCalledWith(
       "pip3",
       ["install", "--user", "--upgrade", "--pre", "--break-system-packages", "yt-dlp[default]"],
@@ -132,7 +132,7 @@ describe("updateYtDlp", () => {
       await resolveSpawn(attempt2Plain, "Successfully installed yt-dlp\n");
       await promise;
 
-      expect(logSpy).toHaveBeenCalledWith("Successfully installed yt-dlp");
+      expect(logSpy).toHaveBeenCalledWith("yt-dlp ist auf dem neuesten Stand");
     } finally {
       jest.useRealTimers();
     }
@@ -155,7 +155,7 @@ describe("updateYtDlp", () => {
       last.fallback.emit("close", 1);
 
       await promise;
-      expect(warnSpy).toHaveBeenCalledWith("yt-dlp Selbst-Update fehlgeschlagen:", "network down");
+      expect(warnSpy).toHaveBeenCalledWith("WARNUNG: yt-dlp Selbst-Update fehlgeschlagen: network down");
     } finally {
       jest.useRealTimers();
     }
@@ -198,7 +198,7 @@ describe("updateEngineNow", () => {
     await waitFor(() => expect(spawn).toHaveBeenCalledTimes(4));
     await resolveSpawn(version, "2026.12.12\n");
     const [status] = await both;
-    expect(status).toEqual({
+    expect(status).toMatchObject({
       version: "2026.12.12",
       updatedAt: before,
       errorKey: "errors.engineUpdateFailed",
@@ -214,7 +214,7 @@ describe("updateEngineNow", () => {
     await resolveSpawn(pip, "Successfully installed yt-dlp\n");
     await waitFor(() => expect(spawn).toHaveBeenCalledTimes(2));
     await resolveSpawn(version, "2026.12.31\n");
-    expect(await updating).toEqual({ version: "2026.12.31", updatedAt: expect.any(Number) });
+    expect(await updating).toMatchObject({ version: "2026.12.31", updatedAt: expect.any(Number) });
     expect(getEngineStatus()).toEqual(await updating);
   });
 });
@@ -280,7 +280,7 @@ describe("checkEnvironment", () => {
     ffmpegChild.emit("close", 0);
     await promise;
 
-    expect(warnSpy).toHaveBeenCalledWith("WARNUNG: yt-dlp nicht erreichbar:", expect.any(String));
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("WARNUNG: yt-dlp nicht erreichbar: "));
   });
 
   it("warns when the yt-dlp version check fails without a proper Error", async () => {
@@ -296,7 +296,7 @@ describe("checkEnvironment", () => {
     ffmpegChild.emit("close", 0);
     await promise;
 
-    expect(warnSpy).toHaveBeenCalledWith("WARNUNG: yt-dlp nicht erreichbar:", "boom");
+    expect(warnSpy).toHaveBeenCalledWith("WARNUNG: yt-dlp nicht erreichbar: boom");
   });
 
   it("warns when ffmpeg is not found (non-zero exit)", async () => {

@@ -72,10 +72,19 @@ export function runYtDlp(args: string[], onLine?: (line: string) => void, signal
   return withCookiesCopy(args, (ownArgs) => spawnYtDlp(ownArgs, onLine, signal, recordingEnd));
 }
 
+/** Every yt-dlp at work, so that none goes on without the server. */
+const running = new Set<ChildProcess>();
+
+/** For when the server itself stops. What is loaded so far stays. */
+export function stopAllProcesses(): void {
+  running.forEach(stopProcess);
+}
+
 function spawnYtDlp(args: string[], onLine?: (line: string) => void, signal?: AbortSignal, recordingEnd?: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
     const child = spawn("yt-dlp", onLine ? [...args, "--newline", "--no-color"] : args, { windowsHide: true });
+    running.add(child);
 
     let stdout = "";
     let stderr = "";
@@ -89,8 +98,12 @@ function spawnYtDlp(args: string[], onLine?: (line: string) => void, signal?: Ab
     const onRecordingEnd = () => endRecording(child);
     recordingEnd?.addEventListener("abort", onRecordingEnd, { once: true });
 
-    child.on("error", (err) => reject(err));
+    child.on("error", (err) => {
+      running.delete(child);
+      reject(err);
+    });
     child.on("close", (code) => {
+      running.delete(child);
       stdoutHandler.flush();
       stderrHandler.flush();
       signal?.removeEventListener("abort", onAbort);

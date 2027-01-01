@@ -2,6 +2,7 @@ import fs from "node:fs";
 import http, { type RequestListener, type Server } from "node:http";
 import path from "node:path";
 import qrcode from "qrcode-generator";
+import { log } from "../log.js";
 import { homeNetworkAddresses } from "./addresses.js";
 import { isWifiAccessOn, pairedDevices, pairingCode, saveWifiAccess, type PairedDevice } from "./devices.js";
 
@@ -32,7 +33,7 @@ function listen({ handler, port }: Setup, address: string): Promise<void> {
   const server = http.createServer(handler);
   return new Promise((resolve) => {
     server.once("error", (err) => {
-      console.warn(`WLAN-Zugriff über ${address} nicht möglich: ${err.message}`);
+      log.warn("network.address", `WLAN-Zugriff über ${address} nicht möglich`, { error: err.message });
       resolve();
     });
     server.listen(port, address, () => {
@@ -114,7 +115,7 @@ export async function getWifiStatus(): Promise<WifiStatus> {
 function printAccess(): void {
   void getWifiStatus().then(({ urls, code }) => {
     if (urls.length === 0) {
-      console.log("WLAN-Zugriff an, aber dieser Computer ist in keinem Heimnetz.");
+      log.warn("network.missing", "WLAN-Zugriff an, aber dieser Computer ist in keinem Heimnetz.");
       return;
     }
     console.log(`WLAN-Zugriff: ${urls.join(" oder ")}, Code ${code}`);

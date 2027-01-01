@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { log } from "./log.js";
 import { delay, errorMessage, spawnForOutput } from "./utils.js";
 import { runYtDlp } from "./ytdlpProcess.js";
 
@@ -30,20 +31,24 @@ export interface EngineStatus {
   /** Why the last try failed, unless it worked. */
   errorKey?: string;
   errorParams?: Record<string, string | number>;
+  /** Null until it was looked for. */
+  hasFfmpeg: boolean | null;
+  /** Whether the script is there that gets YouTube's PO tokens. */
+  hasYoutubeToken: boolean;
 }
 
-let lastUpdate: Omit<EngineStatus, "version"> = { updatedAt: null };
+let lastUpdate: Omit<EngineStatus, "version" | "hasFfmpeg" | "hasYoutubeToken"> = { updatedAt: null };
 let runningUpgrade: Promise<void> | null = null;
 
 export function getEngineStatus(): EngineStatus {
-  return { version: cachedYtDlpVersion, ...lastUpdate };
+  return { version: cachedYtDlpVersion, ...lastUpdate, hasFfmpeg: cachedFfmpegAvailable, hasYoutubeToken: hasPotProviderScript() };
 }
 
 /** One try, shared by everyone who asks for it meanwhile: two pips at once would get in each other's way. */
 function upgradeYtDlp(): Promise<void> {
   runningUpgrade ??= upgradeYtDlpViaPip()
-    .then((output) => {
-      console.log(output.trim());
+    .then(() => {
+      log.info("engine.update", "yt-dlp ist auf dem neuesten Stand");
       lastUpdate = { updatedAt: Date.now() };
     })
     .catch((err: unknown) => {
@@ -73,7 +78,7 @@ export async function updateYtDlp(): Promise<void> {
       return;
     } catch (err) {
       if (attempt === UPDATE_RETRY_ATTEMPTS) {
-        console.warn("yt-dlp Selbst-Update fehlgeschlagen:", errorMessage(err));
+        log.warn("engine.update", "yt-dlp Selbst-Update fehlgeschlagen", { error: errorMessage(err) });
         return;
       }
       await delay(UPDATE_RETRY_DELAY_MS * attempt);
@@ -137,23 +142,26 @@ async function checkYtDlpVersion(): Promise<void> {
   try {
     const version = await runYtDlp(["--version"]);
     cachedYtDlpVersion = version.trim();
-    console.log(`yt-dlp Version: ${cachedYtDlpVersion}`);
+    log.info("engine.version", `yt-dlp Version: ${cachedYtDlpVersion}`);
   } catch (err) {
-    console.warn("WARNUNG: yt-dlp nicht erreichbar:", errorMessage(err));
+    log.warn("engine.version", "yt-dlp nicht erreichbar", { error: errorMessage(err) });
   }
 }
 
 async function checkFfmpegAvailable(): Promise<void> {
   cachedFfmpegAvailable = await checkFfmpeg();
   if (!cachedFfmpegAvailable) {
-    console.warn("WARNUNG: ffmpeg wurde nicht gefunden (PATH?). MP3/MP4-Konvertierung wird fehlschlagen.");
+    log.warn("ffmpeg.missing", "ffmpeg wurde nicht gefunden (PATH?). MP3/MP4-Konvertierung wird fehlschlagen.");
   }
 }
 
+const hasPotProviderScript = (): boolean => fs.existsSync(POT_PROVIDER_SCRIPT);
+
 function checkPotProviderScript(): void {
-  if (!fs.existsSync(POT_PROVIDER_SCRIPT)) {
-    console.warn(
-      `WARNUNG: PO-Token-Skript fehlt unter ${POT_PROVIDER_SCRIPT}. YouTube-Downloads können mit HTTP 403 fehlschlagen.`
+  if (!hasPotProviderScript()) {
+    log.warn(
+      "token.missing",
+      `PO-Token-Skript fehlt unter ${POT_PROVIDER_SCRIPT}. YouTube-Downloads können mit HTTP 403 fehlschlagen.`
     );
   }
 }

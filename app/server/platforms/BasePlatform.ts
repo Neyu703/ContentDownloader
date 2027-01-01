@@ -311,18 +311,21 @@ export abstract class BasePlatform implements Platform {
     signal?: AbortSignal
   ): Promise<void> {
     logger.section("RECORDING");
-    logger.command(downloadArgs);
-    onProgress({ stage: "downloading", messageKey: "job.recording", progress: null, recordingSince: Date.now() });
     const finishing: ProgressUpdate = { stage: "converting", messageKey: "job.finishingRecording", progress: null };
-    await record(id, async (end) => {
-      end.addEventListener("abort", () => onProgress(finishing), { once: true });
-      try {
-        await runYtDlp(downloadArgs, (line) => logger.line(line), signal, end);
-      } catch (err) {
-        if (signal?.aborted || !findPartialFile(id)) throw err;
-        logger.line(`recording broke off: ${errorMessage(err)}`);
-      }
-    });
+    // One from before a restart of the server is finished instead: a new one would begin again over it.
+    if (!findPartialFile(id) && !fs.existsSync(filePath)) {
+      await record(id, async (end) => {
+        logger.command(downloadArgs);
+        onProgress({ stage: "downloading", messageKey: "job.recording", progress: null, recordingSince: Date.now() });
+        end.addEventListener("abort", () => onProgress(finishing), { once: true });
+        try {
+          await runYtDlp(downloadArgs, (line) => logger.line(line), signal, end);
+        } catch (err) {
+          if (signal?.aborted || !findPartialFile(id)) throw err;
+          logger.line(`recording broke off: ${errorMessage(err)}`);
+        }
+      });
+    }
     if (fs.existsSync(filePath)) return;
     const partPath = findPartialFile(id);
     if (!partPath) throw new Error("Nothing was recorded.");

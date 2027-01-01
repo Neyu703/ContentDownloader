@@ -199,6 +199,10 @@ export interface EngineStatus {
   version: string | null;
   /** When an update last worked, null if that is not known. */
   updatedAt: number | null;
+  /** Of the server, which looks for them on its computer; the app brings its own. Servers before 1.28 don't say. */
+  hasFfmpeg?: boolean | null;
+  /** Without it YouTube often refuses a download. */
+  hasYoutubeToken?: boolean;
   /** Why the last update failed, unless it worked; the version from before goes on working. */
   errorKey?: string;
   errorParams?: Record<string, string | number>;
