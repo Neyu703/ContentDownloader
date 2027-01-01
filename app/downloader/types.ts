@@ -124,6 +124,10 @@ export interface JobState {
   recordingSince?: number | null;
   /** Ends up as a GIF instead of a video. */
   asGif?: boolean;
+  /** When it starts or was to start (ms epoch), if it was scheduled. */
+  startAt?: number | null;
+  /** It began well after that time. */
+  isLate?: boolean;
 }
 
 export interface DownloadRequest {
@@ -156,6 +160,8 @@ export interface DownloadRequest {
   isLive?: boolean;
   /** Turns the video into a GIF; only for a part of at most MAX_GIF_SECONDS, see lib/clip.ts. */
   asGif?: boolean;
+  /** Waits until then (ms epoch). */
+  startAt?: number | null;
   /** Native only: the folder inside the chosen one to save into, unless the settings give a playlist its own. */
   subfolder?: string | null;
 }
@@ -241,6 +247,8 @@ export interface Downloader {
   pause(id: string): Promise<void>;
   /** Lines a paused download up again. */
   resume(id: string): Promise<void>;
+  /** Moves the start of a scheduled download, or starts it now with null. Rejects if the server can't do it. */
+  schedule(id: string, startAt: number | null): Promise<void>;
   /** Makes a waiting download the next one to start. */
   moveToFront(id: string): Promise<void>;
   /** Dismisses a single finished (done/error/cancelled) job, e.g. right before retrying it. No-op for an active job. */

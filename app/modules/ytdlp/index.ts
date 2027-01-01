@@ -48,6 +48,10 @@ export interface NativeJob {
   saveErrorParams: Record<string, unknown> | null;
   /** Had already ended when the app was started. */
   isFromLastRun: boolean;
+  /** When it starts or was to start (ms epoch), if it was scheduled. */
+  scheduledAt: number | null;
+  /** It began well after that time. */
+  isLate: boolean;
   /** The ones of the request that matter after the download too. */
   isLive: boolean;
   options: Pick<NativeRequest, "position" | "subfolder" | "audioLanguage" | "isPrivate" | "splitChapters" | "clip" | "subtitleLanguage" | "asGif">;
@@ -95,6 +99,8 @@ export interface NativeRequest {
   asGif: boolean;
   /** A live stream, as far as the preview says so. */
   isLive: boolean;
+  /** Waits until then (ms epoch). */
+  startAt: number | null;
 }
 
 /** `formats` is the JSON of a list of SourceFormat, or null if the source names none. */
@@ -132,6 +138,8 @@ declare class NativeYtdlp extends NativeModule<YtdlpEvents> {
   /** Stops a download but keeps what it has loaded. No-op while it is being converted. */
   pause(id: string): Promise<void>;
   resume(id: string): Promise<void>;
+  /** Moves the start of a scheduled download, or starts it now with null. */
+  schedule(id: string, startAt: number | null): Promise<void>;
   /** Makes a waiting download the next one to start. */
   moveToFront(id: string): Promise<void>;
   /** Dismisses a single finished (done/error/cancelled) job. No-op for an active job. */

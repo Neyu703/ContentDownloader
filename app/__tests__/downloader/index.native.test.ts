@@ -56,6 +56,8 @@ function nativeJob(overrides: Partial<NativeJob> = {}): NativeJob {
     saveErrorParams: null,
     isFromLastRun: false,
     isLive: false,
+    scheduledAt: null,
+    isLate: false,
     options: { position: null, subfolder: null, audioLanguage: null, isPrivate: false, splitChapters: false, clip: null, subtitleLanguage: null, asGif: false },
     createdAt: 0,
     startedAt: null,
@@ -156,6 +158,8 @@ describe("subscribe", () => {
           subtitleLanguage: null,
           asGif: false,
           recordingSince: null,
+          startAt: null,
+          isLate: false,
           subfolder: null,
           isLive: false,
         },
@@ -398,6 +402,7 @@ describe("enqueue", () => {
       position: null,
       subfolder: null,
       audioLanguage: null,
+      startAt: null,
       isPrivate: false,
       splitChapters: false,
       clip: null,
@@ -425,6 +430,7 @@ describe("enqueue", () => {
     });
 
     expect(mockYtdlp.enqueue).toHaveBeenCalledWith({
+      startAt: null,
       uploadDate: "20261224",
       playsEverywhere: false,
       skipSegments: [],
@@ -832,6 +838,16 @@ describe("saveThumbnail", () => {
   ])("names the picture after the title (%s)", async (title, filename) => {
     await freshDownloader().saveThumbnail({ url: "u", thumbnail: "https://i/x.jpg", title });
     expect(mockYtdlp.saveThumbnail).toHaveBeenLastCalledWith("https://i/x.jpg", filename);
+  });
+});
+
+describe("scheduled downloads", () => {
+  it("forwards the start time, and a later change of it", async () => {
+    const downloader = freshDownloader();
+    await downloader.enqueue({ url: "u", format: "audio", quality: "320", startAt: 5 });
+    expect(mockYtdlp.enqueue).toHaveBeenCalledWith(expect.objectContaining({ startAt: 5 }));
+    await downloader.schedule("a", null);
+    expect(mockYtdlp.schedule).toHaveBeenCalledWith("a", null);
   });
 });
 

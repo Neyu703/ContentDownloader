@@ -14,6 +14,8 @@ export type JobRowActions = {
   onMoveToFront: (job: JobState) => void;
   onAllowMobileData: (job: JobState) => void;
   onRetry: (job: JobState) => void;
+  /** null starts it now. */
+  onSchedule: (job: JobState, startAt: number | null) => void;
   onShare: (job: JobState, filenameOverride?: string) => void;
   onOpen: (job: JobState) => void;
   onDismiss: (job: JobState) => void;
@@ -53,6 +55,7 @@ function JobRowContent({ job, now, isFirst, canMoveToFront, isDismissed, startsO
           onMoveToFront={canMoveToFront ? () => actions.onMoveToFront(job) : undefined}
           onAllowMobileData={() => actions.onAllowMobileData(job)}
           onRetry={() => actions.onRetry(job)}
+          onSchedule={(startAt) => actions.onSchedule(job, startAt)}
           onShare={(filenameOverride) => actions.onShare(job, filenameOverride)}
           isSharing={isSharing}
           isPreparing={isPreparing}

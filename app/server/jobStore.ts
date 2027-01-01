@@ -20,7 +20,7 @@ export interface JobRequest {
 }
 
 export type JobState = Omit<ProgressUpdate, "stage"> & {
-  stage: ProgressUpdate["stage"] | "starting" | "paused" | "done" | "error";
+  stage: ProgressUpdate["stage"] | "starting" | "scheduled" | "paused" | "done" | "error";
   resultId?: string;
   title?: string;
   ext?: string;
@@ -29,6 +29,10 @@ export type JobState = Omit<ProgressUpdate, "stage"> & {
   resolution?: number | null;
   /** Each of them is a finished job of its own too. */
   tracks?: Track[];
+  /** When it starts or was to start (ms epoch). */
+  startAt?: number;
+  /** It began well after its start time, for example because the server was off. */
+  isLate?: boolean;
   errorKey?: string;
   errorParams?: Record<string, string | number>;
 };
@@ -47,7 +51,13 @@ interface StoredJob {
   /** Set while it records a live stream. */
   recording?: Recording;
   finishedAt?: number;
+  /** Kept beside the state, which every progress report replaces. */
+  startAt?: number;
+  isLate?: boolean;
 }
+
+/** A start this much after its time counts as late. */
+const LATE_AFTER_MS = 5 * 60_000;
 
 const jobs = new Map<string, StoredJob>();
 
@@ -71,7 +81,7 @@ function save(): void {
 }
 
 /** Takes over the jobs from before a restart and returns those that are not finished, in their order. */
-export function restoreJobs(): { id: string; request: JobRequest; isPaused: boolean }[] {
+export function restoreJobs(): { id: string; request: JobRequest; isPaused: boolean; startAt?: number }[] {
   let stored: [string, StoredJob][] = [];
   try {
     stored = JSON.parse(fs.readFileSync(JOBS_FILE, "utf-8")) as [string, StoredJob][];
@@ -85,9 +95,10 @@ export function restoreJobs(): { id: string; request: JobRequest; isPaused: bool
       forgetLater(id, job.finishedAt);
     } else if (job.request) {
       const isPaused = job.state.stage === "paused";
+      const startAt = job.state.stage === "scheduled" ? job.startAt : undefined;
       const { progress } = job.state;
-      jobs.set(id, isPaused ? job : { ...job, state: { stage: "starting", messageKey: "job.starting", progress } });
-      unfinished.push({ id, request: job.request, isPaused });
+      jobs.set(id, isPaused || startAt !== undefined ? job : { ...job, state: { stage: "starting", messageKey: "job.starting", progress } });
+      unfinished.push({ id, request: job.request, isPaused, ...(startAt !== undefined && { startAt }) });
     }
   }
   return unfinished;
@@ -112,9 +123,31 @@ export function countJobs(): Partial<Record<JobState["stage"], number>> {
 /** The stages in which a job can be paused; converting would have to start all over. */
 const PAUSABLE_STAGES: readonly JobState["stage"][] = ["starting", "fetching_info", "waiting", "downloading"];
 
-export function createJob(jobId: string, request?: JobRequest): void {
-  jobs.set(jobId, { state: { stage: "starting", messageKey: "job.starting", progress: null }, request });
+const scheduledState = (): JobState => ({ stage: "scheduled", messageKey: "job.scheduled", progress: null });
+
+export function createJob(jobId: string, request?: JobRequest, startAt?: number): void {
+  const state: JobState = startAt === undefined ? { stage: "starting", messageKey: "job.starting", progress: null } : scheduledState();
+  jobs.set(jobId, { state, request, startAt });
   save();
+}
+
+/** Moves the start of a job that still waits for it; returns whether it did. */
+export function setStartAt(jobId: string, startAt: number): boolean {
+  const job = jobs.get(jobId);
+  if (job?.state.stage !== "scheduled") return false;
+  jobs.set(jobId, { ...job, startAt });
+  save();
+  return true;
+}
+
+/** Puts a scheduled job in line and returns what it is to load. */
+export function beginScheduled(jobId: string): JobRequest | undefined {
+  const job = jobs.get(jobId);
+  if (job?.state.stage !== "scheduled") return undefined;
+  const isLate = Date.now() - job.startAt! > LATE_AFTER_MS;
+  jobs.set(jobId, { ...job, isLate, state: { stage: "starting", messageKey: "job.starting", progress: null } });
+  save();
+  return job.request;
 }
 
 /** Saved at once: a server that ends without notice must still know that it was recording. */
@@ -133,14 +166,19 @@ export function updateJob(jobId: string, update: JobState): void {
 }
 
 export function getJob(jobId: string): JobState | undefined {
-  return jobs.get(jobId)?.state;
+  const job = jobs.get(jobId);
+  if (!job) return undefined;
+  const { state, startAt, isLate } = job;
+  return startAt === undefined ? state : { ...state, startAt, ...(isLate && { isLate }) };
 }
 
 /** Stores a job's final state and schedules its removal together with its file's expiry. */
 export function finishJob(jobId: string, state: JobState): void {
-  if (!jobs.has(jobId)) return;
+  const job = jobs.get(jobId);
+  if (!job) return;
   const finishedAt = Date.now();
-  jobs.set(jobId, { state, finishedAt });
+  const { startAt, isLate } = job;
+  jobs.set(jobId, { state, finishedAt, startAt, isLate });
   forgetLater(jobId, finishedAt);
   save();
 }

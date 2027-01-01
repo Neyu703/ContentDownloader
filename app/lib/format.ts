@@ -48,7 +48,7 @@ export function sanitizeFilename(name: string): string {
 
 /** Neither ended nor paused, so there may be news any moment. */
 export function isActivePhase(phase: JobPhase): boolean {
-  return phase !== "paused" && phase !== "waiting_for_wifi" && !isFinishedPhase(phase);
+  return phase !== "paused" && phase !== "waiting_for_wifi" && phase !== "scheduled" && !isFinishedPhase(phase);
 }
 
 export function isFinishedPhase(phase: JobPhase): boolean {

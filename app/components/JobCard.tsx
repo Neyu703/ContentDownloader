@@ -16,6 +16,7 @@ import {
   isActivePhase,
   isFinishedPhase,
 } from "../lib/format";
+import { describeStart } from "../lib/startTime";
 import { displayTitle } from "../lib/title";
 import { wholeOf } from "../lib/tracks";
 import { Pop } from "../motion/Pop";
@@ -26,6 +27,7 @@ import { useTheme } from "../theme/ThemeContext";
 import { Icon, type IconName } from "./Icon";
 import { JobError } from "./JobError";
 import { MediaActionsSheet } from "./MediaActionsSheet";
+import { ScheduleSheet } from "./ScheduleSheet";
 import { TagSheet } from "./TagSheet";
 import { ThumbnailSaveButton } from "./ThumbnailSaveButton";
 
@@ -44,6 +46,7 @@ export function JobCard({
   onMoveToFront,
   onAllowMobileData,
   onRetry,
+  onSchedule,
   onShare,
   isSharing,
   isPreparing,
@@ -61,6 +64,8 @@ export function JobCard({
   /** Offered while it waits for Wi-Fi. */
   onAllowMobileData?: () => void;
   onRetry: () => void;
+  /** Moves the start of a scheduled one, or starts it now with null. */
+  onSchedule: (startAt: number | null) => void;
   /** `filenameOverride` is set once the user edits the title field below, before it's finished (see `customName`). */
   onShare: (filenameOverride?: string) => void;
   isSharing: boolean;
@@ -74,7 +79,7 @@ export function JobCard({
 }) {
   const styles = useStyles();
   const lines = useLineLimit();
-  const { t: translate } = useTranslation();
+  const { t: translate, i18n } = useTranslation();
   const { colors } = useTheme();
   const { preferences } = useDisplayPreferences();
   const debugFields = preferences.debugFields;
@@ -88,6 +93,7 @@ export function JobCard({
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isTagsOpen, setIsTagsOpen] = useState(false);
+  const [isChangingStart, setIsChangingStart] = useState(false);
   // Only a download that finishes while it is on screen celebrates; the first state is just shown.
   const startPhase = useRef(job.phase).current;
   const isFinished = isFinishedPhase(job.phase);
@@ -131,12 +137,16 @@ export function JobCard({
   // Several cards have the same buttons, so each one also says which download it belongs to.
   const actionLabel = (action: string): string =>
     translate("jobCard.actionAccessibilityLabel", { action, title: displayTitle(job.title) ?? job.url });
+  const isScheduled = job.phase === "scheduled";
+  const startLabel = job.startAt ? describeStart(job.startAt, i18n.language, translate, now) : "";
   const phaseLabel =
     isPreparing && job.phase === "queued"
       ? translate("jobCard.waitingForSetup")
       : recordingSince != null
         ? translate("jobCard.recording", { time: formatDuration(Math.max(0, now - recordingSince) / 1000) })
-        : translate(`phase.${job.phase}`);
+        : isScheduled
+          ? translate("schedule.starts", { when: startLabel })
+          : translate(`phase.${job.phase}`);
   const isPaused = job.phase === "paused";
   const isWaitingForWifi = job.phase === "waiting_for_wifi";
   // The one thing to do with it besides cancelling; nothing while it is being converted.
@@ -218,7 +228,19 @@ export function JobCard({
             ) : (
               <View style={styles.statusRow}>{statusLine}</View>
             )}
-            <View style={styles.jobProgressRow}>
+            {job.isLate && <Text style={styles.statusFigures}>{translate("schedule.late", { when: startLabel })}</Text>}
+            <Fold isOpen={isScheduled} startsOpen={isScheduled}>
+              <View style={styles.jobActions}>
+                <Button icon="play" aria-label={actionLabel(translate("schedule.startNow"))} onClick={() => onSchedule(null)} scale={jobScale}>
+                  {translate("schedule.startNow")}
+                </Button>
+                <Button icon="time-outline" aria-label={actionLabel(translate("schedule.change"))} onClick={() => setIsChangingStart(true)} scale={jobScale}>
+                  {translate("schedule.change")}
+                </Button>
+              </View>
+            </Fold>
+            {/* A bar would stand for work, and there is none yet. */}
+            {!isScheduled && <View style={styles.jobProgressRow}>
               <View style={styles.jobProgressBar}>
                 {/* The moving piece stands for work, so a paused or waiting one gets an empty bar. */}
                 {job.progress === null && (isPaused || isWaitingForWifi || job.phase === "queued") ? (
@@ -236,7 +258,7 @@ export function JobCard({
                   <IconButton icon={progressAction.icon} label={actionLabel(progressAction.label)} onClick={progressAction.onPress} />
                 </View>
               )}
-            </View>
+            </View>}
             <Fold isOpen={isWaitingForWifi} startsOpen={isWaitingForWifi}>
               <Button icon="cellular-outline" aria-label={actionLabel(translate("jobCard.useMobileData"))} onClick={onAllowMobileData} scale={jobScale}>
                 {translate("jobCard.useMobileData")}
@@ -345,6 +367,7 @@ export function JobCard({
           }}
         />
       </MediaActionsSheet>
+      {isChangingStart && isScheduled && <ScheduleSheet startAt={job.startAt!} onSave={onSchedule} onClose={() => setIsChangingStart(false)} />}
       <TagSheet job={job} isOpen={isTagsOpen} isSaved={saveState === "saved"} onClose={() => setIsTagsOpen(false)} />
     </View>
   );

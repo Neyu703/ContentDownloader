@@ -4,7 +4,7 @@ import type { JobPhase, JobState } from "./types";
 // One key per job, so that several open tabs do not overwrite each other's downloads.
 const KEY_PREFIX = "contentdownloader.job.";
 
-const RUNNING_PHASES: readonly JobPhase[] = ["queued", "fetching_info", "waiting", "paused", "downloading", "converting", "merging"];
+const RUNNING_PHASES: readonly JobPhase[] = ["queued", "fetching_info", "waiting", "scheduled", "paused", "downloading", "converting", "merging"];
 
 function isStoredJob(value: unknown): value is JobState {
   if (typeof value !== "object" || value === null) return false;

@@ -63,7 +63,8 @@ class YtdlpModule : Module() {
             }
             val options = DownloadOptions.fromJson(JSONObject(request))
             DownloadQueue.enqueue(
-                context, text("url")!!, text("format")!!, text("quality")!!, text("groupId"), text("groupTitle"), metadata, options
+                context, text("url")!!, text("format")!!, text("quality")!!, text("groupId"), text("groupTitle"), metadata, options,
+                (request["startAt"] as Number?)?.toLong()
             )
         }
 
@@ -97,6 +98,10 @@ class YtdlpModule : Module() {
 
         AsyncFunction("resume") { id: String ->
             DownloadQueue.resume(context, id)
+        }
+
+        AsyncFunction("schedule") { id: String, startAt: Double? ->
+            DownloadQueue.schedule(context, id, startAt?.toLong())
         }
 
         AsyncFunction("moveToFront") { id: String ->

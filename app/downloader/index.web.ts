@@ -39,7 +39,7 @@ const MAX_POLLED_JOBS = 6;
 const PING_TIMEOUT_MS = CONFIGURED_SERVER_URL ? 120_000 : 2000;
 
 interface ServerJob {
-  stage: "starting" | "fetching_info" | "waiting" | "paused" | "downloading" | "converting" | "done" | "error";
+  stage: "starting" | "fetching_info" | "waiting" | "scheduled" | "paused" | "downloading" | "converting" | "done" | "error";
   messageKey: string;
   messageParams?: Record<string, string | number>;
   progress: number | null;
@@ -49,6 +49,8 @@ interface ServerJob {
   eta?: string;
   hasStartedOver?: boolean;
   recordingSince?: number;
+  startAt?: number;
+  isLate?: boolean;
   resultId?: string;
   title?: string;
   ext?: string;
@@ -198,6 +200,9 @@ function restoreJobs(): void {
     if (job.phase === "done") finished.push(job);
   }
   schedulePoll();
+  // Another tab or the server itself may have changed them meanwhile.
+  void pollScheduled(() => true);
+  scheduleWake();
   void markExpiredFiles(finished);
 }
 
@@ -314,12 +319,43 @@ async function applyAnswer(id: string, res: Response): Promise<void> {
     lastLineParams: job.messageParams,
     hasStartedOver: job.hasStartedOver,
     recordingSince: job.recordingSince,
+    startAt: job.startAt,
+    isLate: job.isLate,
   });
+  // Only then: the polls of other downloads would keep putting the timer off.
+  if (job.stage === "scheduled") scheduleWake();
 }
 
 const runningJobs = () => sortedJobs().filter((job) => isActivePhase(job.phase));
 
 let isPolling = false;
+
+/** How soon a scheduled job is asked about again once its time has come, or the server did not answer. */
+const WAKE_RETRY_MS = 5000;
+let wakeTimer: ReturnType<typeof setTimeout> | null = null;
+
+const scheduledJobs = () => sortedJobs().filter((job) => job.phase === "scheduled");
+
+/** Scheduled jobs are not polled; this asks for them when the first one is due. */
+function scheduleWake(minimumMs = WAKE_RETRY_MS): void {
+  if (wakeTimer) clearTimeout(wakeTimer);
+  wakeTimer = null;
+  const times = scheduledJobs().map((job) => job.startAt!);
+  if (times.length === 0) return;
+  wakeTimer = setTimeout(
+    async () => {
+      wakeTimer = null;
+      await pollScheduled((job) => job.startAt! <= Date.now());
+      scheduleWake();
+    },
+    Math.max(minimumMs, Math.min(...times) - Date.now())
+  );
+}
+
+async function pollScheduled(isWanted: (job: JobState) => boolean): Promise<void> {
+  await Promise.allSettled(scheduledJobs().filter(isWanted).map((job) => pollOnce(job.id)));
+  schedulePoll();
+}
 
 /** Asks for the running downloads until none is left, starting each round only after the previous one ended. */
 function schedulePoll(failedPolls = 0): void {
@@ -357,7 +393,7 @@ export const downloader: Downloader = {
 
     const options = await loadDownloadOptions();
     const playlistPosition = (options.isNumberingPlaylists && request.playlistPosition) || null;
-    const { jobId } = await postJson<{ jobId: string }>("/api/convert", {
+    const { jobId, startAt } = await postJson<{ jobId: string; startAt?: number }>("/api/convert", {
       ...request,
       trackNumber: playlistPosition && Number(playlistPosition),
       // A GIF plays everywhere as it is.
@@ -366,6 +402,11 @@ export const downloader: Downloader = {
       skipSegments: request.clip ? [] : segmentsToSkip(options),
       evenLoudness: options.isLoudnessEven,
     });
+    // An older server knows no start times and is loading already.
+    if (request.startAt && request.startAt > Date.now() && !startAt) {
+      await deleteServerJob(jobId);
+      throw new Error(i18n.t("errors.serverOutdated"));
+    }
     const now = Date.now();
     const lastPosition = Math.max(0, ...Array.from(jobs.values(), positionOf));
     const job: JobState = {
@@ -373,7 +414,8 @@ export const downloader: Downloader = {
       url: request.url,
       format: request.format,
       quality: request.quality,
-      phase: "queued",
+      phase: startAt ? "scheduled" : "queued",
+      startAt,
       title: request.title ?? null,
       uploader: request.uploader ?? null,
       duration: request.durationSeconds ?? null,
@@ -401,6 +443,7 @@ export const downloader: Downloader = {
     storeJob(job);
     notify();
     schedulePoll();
+    scheduleWake();
     return jobId;
   },
 
@@ -601,6 +644,21 @@ export const downloader: Downloader = {
 
   async resume(id: string) {
     await changeServerJob(id, "resume");
+    schedulePoll();
+  },
+
+  async schedule(id: string, startAt: number | null) {
+    let res: Response;
+    try {
+      res = await serverFetch(`/api/job/${id}/schedule`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ startAt }),
+      });
+    } catch {
+      throw unreachableError();
+    }
+    await applyAnswer(id, res);
     schedulePoll();
   },
 

@@ -61,8 +61,17 @@ object JobStore {
         job.finishedAt = job.updatedAt
         job.isFromLastRun = true
         job.isMobileDataAllowed = json.optBoolean("isMobileDataAllowed")
+        job.scheduledAt = if (json.isNull("scheduledAt")) null else json.getLong("scheduledAt")
+        job.isLate = json.optBoolean("isLate")
 
         val phase = JobPhase.entries.first { it.jsName == json.getString("phase") }
+        // Nothing is loaded yet; DownloadQueue starts it once it is due.
+        if (phase == JobPhase.SCHEDULED) {
+            job.phase = phase
+            job.finishedAt = null
+            job.isFromLastRun = false
+            return job
+        }
         job.hasRecording = job.isLive && !phase.isFinished && recordingParts(outputDirectory(context), job.id).isNotEmpty()
         if (job.hasRecording) {
             job.finishedAt = null

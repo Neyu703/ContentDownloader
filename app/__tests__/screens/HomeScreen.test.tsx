@@ -82,6 +82,7 @@ function makeDownloader(overrides: Record<string, unknown> = {}) {
     pause: jest.fn().mockResolvedValue(undefined),
     resume: jest.fn().mockResolvedValue(undefined),
     moveToFront: jest.fn().mockResolvedValue(undefined),
+    schedule: jest.fn().mockResolvedValue(undefined),
     allowMobileData: jest.fn().mockResolvedValue(undefined),
     removeJob: jest.fn(),
     getPlaylistInfo: jest.fn(),
@@ -2319,5 +2320,36 @@ describe("links pasted or dropped anywhere (web)", () => {
     await fire("dragend");
     await fire("drop", { dataTransfer: data({ "text/plain": link }) });
     expect(field().props.value).toBe(link);
+  });
+});
+
+describe("downloading later", () => {
+  beforeEach(() => mockShareIntent());
+
+  it("schedules what is in the field and needs a valid time for it", async () => {
+    mockDownloader = makeDownloader({ schedule: jest.fn().mockResolvedValue(undefined) });
+    await render(<HomeScreen />);
+    await fireEvent.changeText(screen.getByPlaceholderText(URL_PLACEHOLDER), "https://youtube.com/watch?v=x");
+    await fireEvent.press(screen.getByRole("switch", { name: "Später laden" }));
+    await fireEvent.press(screen.getByText("Download planen"));
+    expect(mockDownloader.enqueue).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText("Uhrzeit"), "03:00");
+    await fireEvent.press(screen.getByText("Download planen"));
+    await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledWith(expect.objectContaining({ startAt: expect.any(Number) })));
+  });
+
+  it("changes a scheduled one and retries a failed one right away", async () => {
+    mockDownloader = makeDownloader({ schedule: jest.fn().mockResolvedValue(undefined) });
+    await render(<HomeScreen />);
+    await fireEvent.press(screen.getByRole("switch", { name: "Später laden" }));
+    await fireEvent.changeText(screen.getByLabelText("Uhrzeit"), "03:00");
+    await mockDownloader.push([
+      makeJob({ id: "later", phase: "scheduled", title: "Later", progress: null, startAt: Date.now() + 3600_000 }),
+      makeJob({ id: "failed", phase: "error", title: "Failed", errorKey: "errors.unknown" }),
+    ]);
+    await fireEvent.press(screen.getByLabelText("Jetzt starten: Later"));
+    expect(mockDownloader.schedule).toHaveBeenCalledWith("later", null);
+    await fireEvent.press(screen.getByLabelText("Erneut versuchen: Failed"));
+    await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledWith(expect.objectContaining({ startAt: null })));
   });
 });

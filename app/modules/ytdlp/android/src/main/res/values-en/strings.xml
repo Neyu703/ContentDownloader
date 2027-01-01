@@ -15,6 +15,7 @@
         <item quantity="one">Download is waiting for Wi-Fi</item>
         <item quantity="other">%1$d downloads are waiting for Wi-Fi</item>
     </plurals>
+    <string name="phase_scheduled">Scheduled</string>
     <string name="phase_waiting_for_wifi">Waiting for Wi-Fi</string>
     <string name="phase_waiting">Waiting for a connection</string>
     <string name="phase_paused">Paused</string>

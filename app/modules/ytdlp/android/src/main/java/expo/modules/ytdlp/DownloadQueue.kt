@@ -43,6 +43,11 @@ private const val OUTPUT_DIR_NAME = "ytdlp"
 private const val BYTES_PER_MB = 1024.0 * 1024.0
 
 private val LOADING_PHASES = setOf(JobPhase.QUEUED, JobPhase.FETCHING_INFO, JobPhase.DOWNLOADING, JobPhase.WAITING)
+/** A start this much after its time counts as late. */
+private const val LATE_AFTER_MS = 5 * 60_000L
+
+/** Android counts the wait in its own time: after a correction of the clock it may wake a little early. */
+private const val EARLY_MS = 60_000L
 private val PAUSABLE_PHASES = LOADING_PHASES + JobPhase.WAITING_FOR_WIFI
 private val DAY_MS = TimeUnit.DAYS.toMillis(1)
 
@@ -202,7 +207,9 @@ object DownloadQueue {
         }
         cleanUp(appContext)
         touch()
-        val hasWork = synchronized(lock) { jobs.any { it.phase == JobPhase.WAITING_FOR_WIFI || it.hasRecording } }
+        val hasWork = synchronized(lock) {
+            jobs.any { it.phase == JobPhase.WAITING_FOR_WIFI || it.phase == JobPhase.SCHEDULED || it.hasRecording }
+        }
         if (hasWork) startWaiting(appContext)
     }
 
@@ -313,7 +320,8 @@ object DownloadQueue {
         groupId: String? = null,
         groupTitle: String? = null,
         metadata: JobMetadata? = null,
-        options: DownloadOptions = DownloadOptions()
+        options: DownloadOptions = DownloadOptions(),
+        startAt: Long? = null
     ): String {
         val appContext = context.applicationContext
         restore(appContext)
@@ -321,6 +329,10 @@ object DownloadQueue {
         val job = DownloadJob(UUID.randomUUID().toString(), normalizeUrl(url), format, quality, groupId, groupTitle, options = options)
         // Known from a playlist or a preview.
         metadata?.let { applyMetadata(job, it) }
+        if (startAt != null && startAt > System.currentTimeMillis()) {
+            job.phase = JobPhase.SCHEDULED
+            job.scheduledAt = startAt
+        }
         synchronized(lock) { jobs.add(job) }
         startWaiting(appContext)
         return job.id
@@ -329,9 +341,40 @@ object DownloadQueue {
     /** Starts what may start now, and keeps the app alive for it. */
     internal fun startWaiting(context: Context) {
         val appContext = context.applicationContext
+        sortBySchedule(appContext)
         sortByConnection(appContext)
         if (hasPendingWork()) DownloadService.start(appContext)
         startNext(appContext)
+    }
+
+    /** Lines up the scheduled ones that are due and asks to be woken for the others. */
+    private fun sortBySchedule(context: Context) {
+        val now = System.currentTimeMillis()
+        val later = synchronized(lock) {
+            val scheduled = jobs.filter { it.phase == JobPhase.SCHEDULED }
+            val (due, later) = scheduled.partition { it.scheduledAt!! <= now + EARLY_MS }
+            due.forEach { job ->
+                job.phase = JobPhase.QUEUED
+                job.isLate = now - job.scheduledAt!! > LATE_AFTER_MS
+                job.updatedAt = now
+            }
+            later.map { it.id to it.scheduledAt!! }
+        }
+        later.forEach { (id, startAt) -> ScheduleAlarm.set(context, id, startAt) }
+    }
+
+    /** Moves the start of a scheduled download, or starts it now with null. Does nothing to one that has started. */
+    fun schedule(context: Context, id: String, startAt: Long?) {
+        val appContext = context.applicationContext
+        restore(appContext)
+        synchronized(lock) {
+            val job = jobs.firstOrNull { it.id == id && it.phase == JobPhase.SCHEDULED } ?: return
+            if (startAt == null) job.phase = JobPhase.QUEUED
+            job.scheduledAt = startAt ?: job.scheduledAt
+            job.updatedAt = System.currentTimeMillis()
+        }
+        ScheduleAlarm.cancel(appContext, id)
+        startWaiting(appContext)
     }
 
     /** With [WifiOnlyPreference] and no Wi-Fi, downloads stop and keep what they have loaded; with it, they line up again. */
@@ -510,6 +553,7 @@ object DownloadQueue {
             // Only a running one has processes; one that has not started yet is stopped by cancelling its coroutine.
             if (job.id in running) stopProcesses(job.id)
             synchronized(lock) { coroutines.remove(job.id) }?.cancel()
+            storeContext?.let { ScheduleAlarm.cancel(it, job.id) }
             // Of a paused one no run is left that would clean up.
             storeContext?.let { deletePartialFiles(it, job) }
         }

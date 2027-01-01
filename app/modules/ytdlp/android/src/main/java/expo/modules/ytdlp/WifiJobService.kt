@@ -12,13 +12,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private const val WIFI_JOB_ID = 4713
+internal const val WIFI_JOB_ID = 4713
 
 /**
  * Android starts this once there is Wi-Fi, also after it has closed the app, so that the waiting downloads go on.
  * It keeps the app alive while they run; how long is up to Android, which then starts it again later.
  */
-class WifiJobService : JobService() {
+open class WifiJobService : JobService() {
     private var watching: Job? = null
 
     override fun onStartJob(params: JobParameters?): Boolean {

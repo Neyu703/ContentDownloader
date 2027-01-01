@@ -59,8 +59,8 @@ const BASE_JOB: JobState = {
 function noop() {}
 
 /** With what hardly any of the tests is about. */
-function Card(props: Omit<ComponentProps<typeof JobCard>, "onOpen" | "onDismiss"> & Partial<ComponentProps<typeof JobCard>>) {
-  return <JobCard onOpen={noop} onDismiss={noop} {...props} />;
+function Card(props: Omit<ComponentProps<typeof JobCard>, "onOpen" | "onDismiss" | "onSchedule"> & Partial<ComponentProps<typeof JobCard>>) {
+  return <JobCard onOpen={noop} onDismiss={noop} onSchedule={noop} {...props} />;
 }
 async function noopAsync() {}
 
@@ -769,5 +769,66 @@ describe("JobCard — music tags", () => {
   it("has none to offer for a video", async () => {
     await open({ ...BASE_JOB, phase: "done", format: "video", ext: "mp4", result: "/a.mp4" });
     expect(screen.queryByText("Titel, Künstler und Album ändern")).toBeNull();
+  });
+});
+
+describe("JobCard — scheduled", () => {
+  const onSchedule = jest.fn();
+  const startAt = new Date(2027, 0, 2, 3, 0).getTime();
+  const now = new Date(2027, 0, 1, 20, 0).getTime();
+  const card = (change: Partial<JobState> = {}) => (
+    <Card
+      job={{ ...BASE_JOB, phase: "scheduled", progress: null, startAt, ...change }}
+      now={now}
+      onCancel={noop}
+      onPause={noop}
+      onResume={noop}
+      onRetry={noop}
+      onShare={noop}
+      onSchedule={onSchedule}
+      isSharing={false}
+    />
+  );
+
+  beforeEach(() => onSchedule.mockClear());
+
+  it("says when it starts and starts it now on demand", async () => {
+    await render(card());
+    expect(screen.getByText("Startet morgen um 03:00")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Jetzt starten: My Song"));
+    expect(onSchedule).toHaveBeenCalledWith(null);
+  });
+
+  it("changes the time, and only to a valid one", async () => {
+    await render(card());
+    await fireEvent.press(screen.getByLabelText("Zeit ändern: My Song"));
+    const field = screen.getByLabelText("Uhrzeit");
+    expect(field.props.value).toBe("03:00");
+    await fireEvent.changeText(field, "99");
+    expect(screen.getByText("Gib eine Uhrzeit ein, zum Beispiel 03:00.")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Übernehmen"));
+    expect(onSchedule).not.toHaveBeenCalled();
+    await fireEvent.changeText(field, "");
+    await fireEvent.changeText(field, "04:30");
+    await fireEvent.press(screen.getByText("Übernehmen"));
+    expect(new Date(onSchedule.mock.calls[0][0]).getHours()).toBe(4);
+    expect(screen.queryByLabelText("Uhrzeit")).toBeNull();
+  });
+
+  it("closes the sheet without a change", async () => {
+    await render(card());
+    await fireEvent.press(screen.getByLabelText("Zeit ändern: My Song"));
+    await fireEvent.press(screen.getByLabelText("Schließen"));
+    expect(screen.queryByLabelText("Uhrzeit")).toBeNull();
+  });
+
+  it("says that a late one was due earlier", async () => {
+    await render(card({ phase: "downloading", isLate: true, startAt: new Date(2027, 0, 1, 3, 0).getTime() }));
+    expect(screen.getByText("Geplant war heute um 03:00, der Start kam verspätet.")).toBeTruthy();
+  });
+
+  it("copes with a job without a time", async () => {
+    await render(card({ phase: "queued", startAt: null }));
+    expect(screen.queryByText(/^Startet/)).toBeNull();
   });
 });
