@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 
-internal const val PREFS_NAME = "ytdlp_prefs"
 private const val KEY_DOWNLOADS_FOLDER_URI = "downloadsFolderUri"
 
 /**
@@ -13,10 +12,10 @@ private const val KEY_DOWNLOADS_FOLDER_URI = "downloadsFolderUri"
  */
 object DownloadsFolderPreference {
     fun get(context: Context): String? =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_DOWNLOADS_FOLDER_URI, null)
+        context.prefs.getString(KEY_DOWNLOADS_FOLDER_URI, null)
 
     fun set(context: Context, treeUri: String?) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().apply {
+        context.prefs.edit().apply {
             if (treeUri == null) remove(KEY_DOWNLOADS_FOLDER_URI) else putString(KEY_DOWNLOADS_FOLDER_URI, treeUri)
         }.apply()
     }
