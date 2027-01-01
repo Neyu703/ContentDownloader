@@ -79,11 +79,28 @@ private fun isOnlySponsorBlockMissing(error: YoutubeDLException): Boolean {
 private const val MAX_ATTEMPTS = 3
 private const val RETRY_DELAY_MS = 2000L
 private const val CONNECTION_TIMEOUT_MS = 5000
+private const val HTTP_PORT = 80
 private const val HTTPS_PORT = 443
+/** Asked for updates of yt-dlp anyway, so it tells whether the phone is online at all. */
+private const val REFERENCE_HOST = "github.com"
 
-/** Whether the site behind [url] can be reached, which Android itself does not know. */
-internal fun canReach(url: String): Boolean =
-    runCatching { Socket().use { it.connect(InetSocketAddress(URI(url).host, HTTPS_PORT), CONNECTION_TIMEOUT_MS) } }.isSuccess
+/** Whether a connection to this port can be opened. Faked by tests. */
+internal var connects: (host: String, port: Int) -> Boolean = { host, port ->
+    runCatching { Socket().use { it.connect(InetSocketAddress(host, port), CONNECTION_TIMEOUT_MS) } }.isSuccess
+}
+
+/**
+ * Whether the site behind [url] can be reached or the phone is online at all, which Android itself does not know.
+ * A site that does not answer while others do is no reason to wait. Mirrors canReach() in server/connection.ts.
+ */
+internal fun canReach(url: String): Boolean {
+    val isSiteThere = runCatching {
+        val address = URI(url)
+        val defaultPort = if (address.scheme.equals("http", ignoreCase = true)) HTTP_PORT else HTTPS_PORT
+        connects(address.host, if (address.port == -1) defaultPort else address.port)
+    }.getOrDefault(false)
+    return isSiteThere || connects(REFERENCE_HOST, HTTPS_PORT)
+}
 
 /**
  * Owns every download, independent of whether any UI is attached. Lives in the application process,
@@ -605,7 +622,7 @@ object DownloadQueue {
     private fun isStop(error: Throwable): Boolean = error is YoutubeDL.CanceledException || error is CancellationException
 
     /**
-     * Runs [attempt]. If it fails while the site can't be reached, it waits until that is over and tries again,
+     * Runs [attempt]. If it fails while the phone is offline, it waits until that is over and tries again,
      * however long that takes.
      */
     private suspend fun <T> whenOnline(job: DownloadJob, attempt: suspend () -> T): T {

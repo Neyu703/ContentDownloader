@@ -548,9 +548,40 @@ class DownloadQueueTest {
         assertEquals("errors.noConnection", runCatching { DownloadQueue.getVideoInfo(context, "https://youtu.be/x", "r") }.exceptionOrNull()?.message)
     }
 
+    /** Asks canReach about [url] while only [reachable] answer, and returns who was asked. */
+    private fun askedFor(url: String, vararg reachable: String, expected: Boolean): List<String> {
+        val original = connects
+        val asked = mutableListOf<String>()
+        connects = { host, port -> "$host:$port".also(asked::add) in reachable }
+        try {
+            assertEquals(expected, canReach(url))
+        } finally {
+            connects = original
+        }
+        return asked
+    }
+
     @Test
-    fun `canReach is false for a site that does not answer`() {
-        assertFalse(canReach("https://no-such-site.invalid/x"))
+    fun `canReach asks the port of the link, or the one of its scheme`() {
+        assertEquals(listOf("a.example:443"), askedFor("https://a.example/x", "a.example:443", expected = true))
+        assertEquals(listOf("a.example:80"), askedFor("HTTP://a.example/x", "a.example:80", expected = true))
+        assertEquals(listOf("a.example:8080"), askedFor("http://a.example:8080/x", "a.example:8080", expected = true))
+    }
+
+    @Test
+    fun `canReach is only false when the phone is offline`() {
+        assertEquals(listOf("a.example:443", "github.com:443"), askedFor("https://a.example/x", "github.com:443", expected = true))
+        assertEquals(listOf("a.example:443", "github.com:443"), askedFor("https://a.example/x", expected = false))
+        assertEquals(listOf("github.com:443"), askedFor("no link at all", expected = false))
+    }
+
+    @Test
+    fun `a port that nothing listens on does not connect`() {
+        val port = java.net.ServerSocket(0).use { server ->
+            assertTrue(connects("127.0.0.1", server.localPort))
+            server.localPort
+        }
+        assertFalse(connects("127.0.0.1", port))
     }
 
     // --- restore() ---
