@@ -41,6 +41,7 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Without a connection a download waits and goes on by itself, instead of failing
 - Cancel all downloads at once (with undo) or retry all failed ones
 - Web: a finished file can be downloaded again for six hours, until you remove the job
+- Web: save a playlist as one ZIP, send a page to Reaper with a bookmark, and install the web app like a program
 - YouTube cookie import (paste, upload, or drag-and-drop a `cookies.txt`) for age-restricted or login-only videos
 - Settings: language (de/en), 18 colour themes in light and dark, sizes, and (Android) the Downloads save folder
 - Nine app icons to choose from; on Android the launcher shows the chosen one, in the browser the tab
@@ -87,8 +88,10 @@ app/                    Expo React Native app + its own backend (single pnpm wor
   android/              committed native Android project (Gradle wrapper lives here)
   server/               Node http API used by the web build (own tsconfig, ESM, run via tsx)
     index.ts              entry point
+    launcher.ts           starts it as the installed Windows program
     app.ts                routing; also serves server/public/ (exported web build) for non-API GETs
     platforms/            one class per supported platform (YouTube, TikTok, ...)
+  windows/              setup for Windows with server, web app, Node.js, yt-dlp and ffmpeg (build.sh, NSIS)
 docker-compose.yml      single dev container: backend (tsx watch) + Expo web dev server, hot reload
 control-panel.js        local dashboard (http://localhost:4321) to start/stop app + server (Windows dev convenience)
 ```
@@ -122,9 +125,17 @@ On Windows, `start.bat` / `stop.bat` launch and stop both dev processes hidden i
 
 ## Use it in the browser
 
-The web app is hosted at <https://neyu703.github.io/Reaper/app/>. GitHub Pages only serves the interface; the downloads run through this repo's server **on your own computer**.
+The downloads of the web app run through this repo's server **on your own computer**.
 
-You need [Git](https://git-scm.com/), [Node.js](https://nodejs.org/), [pnpm](https://pnpm.io/), and [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org/) on `PATH`. On start the server upgrades yt-dlp with `pip3 install --user --upgrade --pre "yt-dlp[default]"`, so Python with `pip3` keeps it current.
+### Windows
+
+Download [Reaper-Setup.exe](https://github.com/Neyu703/Reaper/releases/latest/download/Reaper-Setup.exe) and run it. It brings everything that is needed, asks for no administrator and can start together with Windows. Reaper then opens in your browser; quit it with **Quit Reaper** in the start menu. To update, run a newer setup: settings and downloads stay.
+
+The setup is not signed, so Windows may warn about an unknown publisher: **More info → Run anyway**.
+
+### Everything else
+
+The web app is hosted at <https://neyu703.github.io/Reaper/app/>; GitHub Pages only serves the interface. You need [Git](https://git-scm.com/), [Node.js](https://nodejs.org/), [pnpm](https://pnpm.io/), and [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org/) on `PATH`. On start the server upgrades yt-dlp with `pip3 install --user --upgrade --pre "yt-dlp[default]"`, so Python with `pip3` keeps it current.
 
 ```bash
 git clone https://github.com/Neyu703/Reaper.git

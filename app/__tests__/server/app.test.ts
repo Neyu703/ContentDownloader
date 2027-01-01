@@ -2,6 +2,7 @@ import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { waitFor } from "@testing-library/react-native";
+import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import request from "supertest";
@@ -82,6 +83,26 @@ describe("GET /api/ping", () => {
     const res = await request(app).get("/api/ping");
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: true, service: "content-downloader-server", access: "unmanaged" });
+  });
+});
+
+describe("POST /api/quit", () => {
+  afterEach(() => delete process.env.REAPER_PACKAGED);
+
+  it("ends the server of the Windows program once the answer is out", async () => {
+    process.env.REAPER_PACKAGED = "1";
+    const emit = jest.spyOn(process, "emit").mockReturnValue(true);
+    const res = await request(app).post("/api/quit");
+    expect(res.status).toBe(200);
+    await waitFor(() => expect(emit).toHaveBeenCalledWith("SIGTERM", "SIGTERM"));
+    emit.mockRestore();
+  });
+
+  it("is unknown to a server that was started by hand", async () => {
+    const emit = jest.spyOn(process, "emit");
+    expect((await request(app).post("/api/quit")).status).toBe(404);
+    expect(emit).not.toHaveBeenCalledWith("SIGTERM", "SIGTERM");
+    emit.mockRestore();
   });
 });
 
@@ -944,16 +965,21 @@ describe("CORS preflight (OPTIONS)", () => {
 });
 
 describe("static web build", () => {
-  const PUBLIC_DIR = path.join(process.cwd(), "public");
+  // Never the real folder: `public` next to this package is part of the source.
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "static-"));
+  const PUBLIC_DIR = path.join(root, "public");
 
   beforeEach(() => {
+    jest.spyOn(process, "cwd").mockReturnValue(root);
     fs.mkdirSync(PUBLIC_DIR, { recursive: true });
+    fs.writeFileSync(path.join(root, "package.json"), "{}");
     fs.writeFileSync(path.join(PUBLIC_DIR, "index.html"), "<html>shell</html>");
     fs.writeFileSync(path.join(PUBLIC_DIR, "app.js"), "console.log('hi')");
   });
 
   afterEach(() => {
-    fs.rmSync(PUBLIC_DIR, { recursive: true, force: true });
+    jest.mocked(process.cwd).mockRestore();
+    fs.rmSync(root, { recursive: true, force: true });
   });
 
   it("serves a known asset with the matching content type", async () => {
@@ -1013,7 +1039,7 @@ describe("static web build", () => {
       const res = await request(app).get(requestPath);
       expect(res.status).toBe(404);
       expect(res.body).toEqual({ errorKey: "errors.notFound" });
-      expect(statSpy).not.toHaveBeenCalledWith(path.join(process.cwd(), "package.json"));
+      expect(statSpy).not.toHaveBeenCalledWith(path.join(root, "package.json"));
       statSpy.mockRestore();
     }
   );

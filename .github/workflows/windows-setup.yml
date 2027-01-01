@@ -1,0 +1,75 @@
+name: Windows Setup
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+  pull_request:
+    paths:
+      - app/windows/**
+      - app/server/**
+      - pnpm-lock.yaml
+      - .github/workflows/windows-setup.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Enable pnpm via Corepack
+        run: |
+          corepack enable
+          corepack prepare pnpm@10 --activate
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: sudo apt-get update && sudo apt-get install -y nsis
+
+      - run: app/windows/build.sh dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Reaper-Setup
+          path: dist/Reaper-Setup.exe
+          # It is packed as tightly as it gets.
+          compression-level: 0
+
+  # Nobody builds on Windows, so this is where a broken setup shows.
+  try-out:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: Reaper-Setup
+
+      - run: app/windows/try-out.ps1 -Setup Reaper-Setup.exe
+
+  attach:
+    if: github.event_name == 'release'
+    needs: try-out
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: Reaper-Setup
+
+      - name: Attach the setup to the GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.event.release.tag_name }}" Reaper-Setup.exe --clobber --repo "${{ github.repository }}"

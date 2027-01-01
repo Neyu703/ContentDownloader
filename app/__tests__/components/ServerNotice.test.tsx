@@ -47,3 +47,19 @@ it("links to the README section and the APK", async () => {
     ["https://github.com/Neyu703/Reaper/releases/latest"],
   ]);
 });
+
+it("offers the program only on Windows, where it runs", async () => {
+  const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+  const checkServer = jest.fn().mockResolvedValue(false);
+  const { rerender } = await render(<ServerNotice checkServer={checkServer} />);
+  await screen.findByText(texts.howTo);
+  expect(screen.queryByText(texts.windows)).toBeNull();
+
+  const agent = Object.getOwnPropertyDescriptor(navigator, "userAgent");
+  Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", configurable: true });
+  await rerender(<ServerNotice checkServer={jest.fn().mockResolvedValue(false)} />);
+  await fireEvent.press(await screen.findByText(texts.windows));
+  expect(openURL).toHaveBeenCalledWith("https://github.com/Neyu703/Reaper/releases/latest/download/Reaper-Setup.exe");
+  if (agent) Object.defineProperty(navigator, "userAgent", agent);
+  else delete (navigator as { userAgent?: string }).userAgent;
+});

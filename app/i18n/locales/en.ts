@@ -101,6 +101,7 @@ export const en: typeof de = {
     body: "Downloads run through the Reaper server on this computer. Start it, then check again. If your browser asks whether this site may access apps on your device, allow it. Safari blocks this connection.",
     checkAgain: "Check again",
     checking: "Checking…",
+    windows: "Download the Windows program",
     howTo: "How to start the server",
     apk: "Get the Android app (APK)",
   },

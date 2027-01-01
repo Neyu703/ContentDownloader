@@ -84,6 +84,7 @@
       "!jest-globals.d.ts",
       "!modules/ytdlp/android/**",
       "!server/index.ts",
+      "!server/start.ts",
       "!server/dist/**",
       "!server/public/**",
       "!backgrounds/aeroShards/AeroShards.tsx",

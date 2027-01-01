@@ -13,7 +13,7 @@ import {
   resumeDownload,
   setParallelDownloads,
 } from "./downloadQueue.js";
-import { AUDIO_QUALITIES, DOWNLOADS_DIR, getEngineStatus, SEGMENT_KINDS, updateEngineNow, VIDEO_QUALITIES } from "./environment.js";
+import { AUDIO_QUALITIES, DOWNLOADS_DIR, getEngineStatus, isPackaged, SEGMENT_KINDS, updateEngineNow, VIDEO_QUALITIES } from "./environment.js";
 import { readTags, writeTags, type AudioTags } from "./mediaFile.js";
 import { countJobs, getJob, markPaused, markResumed, removeJob } from "./jobStore.js";
 import { startDownload } from "./jobs.js";
@@ -42,7 +42,8 @@ const JSON_BODY_LIMIT = 512 * 1024;
 const AUDIO_EXTENSIONS = ["mp3", "m4a", "opus", "flac"];
 const MAX_TAG_LENGTH = 500;
 const THUMBNAIL_TIMEOUT_MS = 20_000;
-const PUBLIC_DIR = path.join(process.cwd(), "public");
+/** The exported web app. */
+const publicDir = () => path.join(process.cwd(), "public");
 
 /** Of the files that downloads end up as. */
 const MEDIA_TYPES: Record<string, string> = {
@@ -415,6 +416,13 @@ function getStatus() {
   };
 }
 
+/** The Windows program runs without a window that could be closed. */
+function handleQuit(res: ServerResponse): void {
+  // Ends the same way as on a signal from outside, see index.ts.
+  res.on("finish", () => process.emit("SIGTERM", "SIGTERM"));
+  sendJson(res, 200, { ok: true });
+}
+
 async function handlePostQueue(req: IncomingMessage, res: ServerResponse): Promise<void> {
   await withJsonBody(req, res, (body) => {
     if (setParallelDownloads(body?.parallel)) sendJson(res, 200, { parallel: getParallelDownloads() });
@@ -601,13 +609,13 @@ function statFileOrNull(filePath: string): fs.Stats | null {
   return stats?.isFile() ? stats : null;
 }
 
-/** Serves the exported web build from PUBLIC_DIR, falling back to index.html for SPA navigation paths. */
+/** Serves the exported web build from publicDir(), falling back to index.html for SPA navigation paths. */
 function serveStatic(res: ServerResponse, pathname: string): void {
-  const requested = resolveStaticPath(PUBLIC_DIR, pathname === "/" ? "/index.html" : pathname);
+  const requested = resolveStaticPath(publicDir(), pathname === "/" ? "/index.html" : pathname);
   const hasExtension = path.extname(pathname) !== "";
 
   const requestedStats = hasExtension && requested ? statFileOrNull(requested) : null;
-  const target = requestedStats ? requested : hasExtension ? null : path.join(PUBLIC_DIR, "index.html");
+  const target = requestedStats ? requested : hasExtension ? null : path.join(publicDir(), "index.html");
   const targetStats = requestedStats ?? (target ? statFileOrNull(target) : null);
 
   if (!target || !targetStats) {
@@ -645,9 +653,9 @@ function isAllowed(req: IncomingMessage, res: ServerResponse, pathname: string, 
   return false;
 }
 
-/** What only this computer may do: open the access to others, change the stored login or the queue, and update yt-dlp. */
+/** What only this computer may do: open the access to others, change the stored login or the queue, update yt-dlp and end the server. */
 function isManagement(method: string | undefined, pathname: string): boolean {
-  return pathname.startsWith("/api/wifi") || (["/api/cookies", "/api/engine", "/api/queue"].includes(pathname) && method !== "GET");
+  return pathname.startsWith("/api/wifi") || (["/api/cookies", "/api/engine", "/api/queue", "/api/quit"].includes(pathname) && method !== "GET");
 }
 
 const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
@@ -688,6 +696,8 @@ const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: Ser
     if (method === "GET" && pathname === "/api/status") return sendJson(res, 200, getStatus());
     if (method === "GET" && pathname === "/api/engine") return sendJson(res, 200, getEngineStatus());
     if (method === "POST" && pathname === "/api/engine") return sendJson(res, 200, await updateEngineNow());
+
+    if (method === "POST" && pathname === "/api/quit" && isPackaged()) return handleQuit(res);
 
     if (method === "GET" && pathname === "/api/queue") return sendJson(res, 200, { parallel: getParallelDownloads() });
     if (method === "POST" && pathname === "/api/queue") return await handlePostQueue(req, res);

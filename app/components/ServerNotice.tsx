@@ -5,7 +5,10 @@ import { Button, ExternalLink, Fold, Notice } from "@neyu703/react-lib/native";
 import { useStyles } from "../styles/useStyles";
 
 const SERVER_HELP_URL = "https://github.com/Neyu703/Reaper#use-it-in-the-browser";
+const SETUP_URL = "https://github.com/Neyu703/Reaper/releases/latest/download/Reaper-Setup.exe";
 const APK_URL = "https://github.com/Neyu703/Reaper/releases/latest";
+
+const isOnWindows = () => /Windows/.test(navigator.userAgent);
 
 /** Tells the user to start the local server while it doesn't answer; renders no text otherwise. */
 export function ServerNotice({ checkServer }: { checkServer: () => Promise<boolean> }) {
@@ -36,6 +39,7 @@ export function ServerNotice({ checkServer }: { checkServer: () => Promise<boole
               <Button onClick={() => void check()} loading={isChecking}>
                 {translate(isChecking ? "serverNotice.checking" : "serverNotice.checkAgain")}
               </Button>
+              {isOnWindows() && <ExternalLink href={SETUP_URL}>{translate("serverNotice.windows")}</ExternalLink>}
               <ExternalLink href={SERVER_HELP_URL}>{translate("serverNotice.howTo")}</ExternalLink>
               <ExternalLink href={APK_URL}>{translate("serverNotice.apk")}</ExternalLink>
             </View>

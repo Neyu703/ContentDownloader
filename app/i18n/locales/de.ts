@@ -102,6 +102,7 @@ export const de = {
     body: "Die Downloads laufen über den Reaper-Server auf diesem Computer. Starte ihn und prüfe dann erneut. Fragt der Browser, ob die Seite auf Apps auf deinem Gerät zugreifen darf, erlaube es. Safari blockiert diese Verbindung.",
     checkAgain: "Erneut prüfen",
     checking: "Wird geprüft…",
+    windows: "Programm für Windows herunterladen",
     howTo: "So startest du den Server",
     apk: "Android-App (APK) herunterladen",
   },

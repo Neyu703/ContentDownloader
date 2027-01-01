@@ -269,3 +269,13 @@ Names and logos of the supported platforms belong to their respective owners.
 | [Opus](https://opus-codec.org/license/) | 1.5.2 | BSD 3-Clause |
 | [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) | 3.6.8 | Apache 2.0 |
 | [libxml2](https://gitlab.gnome.org/GNOME/libxml2) | 2.14.6 | MIT |
+
+## Programs in the Windows setup
+
+`Reaper-Setup.exe` carries unmodified programs that Reaper only starts. [app/windows/build.sh](app/windows/build.sh) names the versions; the license texts are installed in the folder `licences`.
+
+| Part | License | Source |
+| --- | --- | --- |
+| [Node.js](https://nodejs.org) | MIT and others | <https://github.com/nodejs/node> |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Unlicense; the packed program [GPL 3.0 or later](https://github.com/yt-dlp/yt-dlp/blob/master/THIRD_PARTY_LICENSES.txt) | <https://github.com/yt-dlp/yt-dlp> |
+| [ffmpeg](https://ffmpeg.org), [build by gyan.dev](https://www.gyan.dev/ffmpeg/builds/) | [GPL 3.0](https://www.gnu.org/licenses/gpl-3.0.html) | <https://github.com/FFmpeg/FFmpeg>, `licences/ffmpeg-build.txt` lists all parts |

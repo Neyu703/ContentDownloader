@@ -72,6 +72,25 @@ async function failAllButLastAttempt(attempts: FailingAttempt[]) {
   }
 }
 
+describe("the installed Windows program", () => {
+  afterEach(() => delete process.env.REAPER_PACKAGED);
+
+  it("lets its yt-dlp update itself, as pip knows nothing about it", async () => {
+    process.env.REAPER_PACKAGED = "1";
+    jest.mocked(spawn).mockReset();
+    const update = createFakeChild();
+    const version = createFakeChild();
+    mockNextSpawn(update);
+    mockNextSpawn(version);
+    const done = updateEngineNow();
+    await resolveSpawn(update, "");
+    await waitFor(() => expect(spawn).toHaveBeenCalledTimes(2));
+    await resolveSpawn(version, "2027.01.01");
+    await done;
+    expect(jest.mocked(spawn).mock.calls[0].slice(0, 2)).toEqual(["yt-dlp", ["--update-to", "nightly"]]);
+  });
+});
+
 beforeEach(() => {
   jest.mocked(fs.existsSync).mockReturnValue(true);
 });

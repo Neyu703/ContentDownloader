@@ -12,6 +12,7 @@ const EDGE =
   process.env.EDGE_PATH ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const source = fileURLToPath(new URL(".", import.meta.url));
 const assets = join(source, "..");
+const windows = join(assets, "..", "windows");
 const webRoot = join(assets, "..", "public");
 const res = join(assets, "..", "android", "app", "src", "main", "res");
 const moduleRes = join(assets, "..", "modules", "ytdlp", "android", "src", "main", "res");
@@ -72,6 +73,25 @@ const png = (rgba, size, alpha) => {
     chunk("IDAT", deflateSync(rows, { level: 9 })),
     chunk("IEND", Buffer.alloc(0)),
   ]);
+};
+
+/** Packs PNGs of several sizes into one icon for Windows. */
+const ico = (pictures) => {
+  const directory = Buffer.alloc(6 + pictures.length * 16);
+  directory.writeUInt16LE(1, 2);
+  directory.writeUInt16LE(pictures.length, 4);
+  let offset = directory.length;
+  pictures.forEach(({ data, size }, index) => {
+    const at = 6 + index * 16;
+    // 256 does not fit into the byte and is written as 0.
+    directory.set([size % 256, size % 256], at);
+    directory.writeUInt16LE(1, at + 4);
+    directory.writeUInt16LE(32, at + 6);
+    directory.writeUInt32LE(data.length, at + 8);
+    directory.writeUInt32LE(offset, at + 12);
+    offset += data.length;
+  });
+  return Buffer.concat([directory, ...pictures.map(({ data }) => data)]);
 };
 
 /** Writes the launcher icons and the splash logo, all of them vectors. */
@@ -177,12 +197,17 @@ writeVectors();
 const browser = await startBrowser();
 try {
   const list = targets(process.argv[2]);
-  for (const { file, markup, size, mask = "", share = 1, alpha = true } of list) {
+  const render = async ({ markup, size, mask = "", share = 1, alpha = true }) => {
     const pixels = await browser.evaluate(
       `(${draw})(${JSON.stringify(markup)}, ${size}, ${JSON.stringify(mask)}, ${share})`,
     );
-    writeFileSync(file, png(Buffer.from(pixels, "base64"), size, alpha));
-  }
+    return png(Buffer.from(pixels, "base64"), size, alpha);
+  };
+  for (const target of list) writeFileSync(target.file, await render(target));
+  const markup = toSvg(standard.art, { background: standard.background, scale: standard.scale, view: VISIBLE });
+  const sizes = [];
+  for (const size of [16, 24, 32, 48, 64, 256]) sizes.push({ size, data: await render({ markup, size, mask: "square" }) });
+  writeFileSync(join(windows, "reaper.ico"), ico(sizes));
   console.log(`${list.length} pictures and ${ICONS.length} launcher icons written`);
 } finally {
   await browser.close();

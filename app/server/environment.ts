@@ -37,6 +37,9 @@ export interface EngineStatus {
   hasYoutubeToken: boolean;
 }
 
+/** Whether this is the installed Windows program, which brings its own tools (see launcher.ts). */
+export const isPackaged = (): boolean => process.env.REAPER_PACKAGED === "1";
+
 let lastUpdate: Omit<EngineStatus, "version" | "hasFfmpeg" | "hasYoutubeToken"> = { updatedAt: null };
 let runningUpgrade: Promise<void> | null = null;
 
@@ -46,7 +49,7 @@ export function getEngineStatus(): EngineStatus {
 
 /** One try, shared by everyone who asks for it meanwhile: two pips at once would get in each other's way. */
 function upgradeYtDlp(): Promise<void> {
-  runningUpgrade ??= upgradeYtDlpViaPip()
+  runningUpgrade ??= upgradeYtDlpFiles()
     .then(() => {
       log.info("engine.update", "yt-dlp ist auf dem neuesten Stand");
       lastUpdate = { updatedAt: Date.now() };
@@ -105,7 +108,9 @@ export function startPeriodicYtDlpUpdates(): void {
 // stable — has to go through pip instead. Same install command and --break-system-packages
 // fallback as the initial install (Dockerfile / session-start.sh), just with --upgrade added. The
 // [default] extras bring mutagen, which writes the cover into Opus and FLAC files.
-async function upgradeYtDlpViaPip(): Promise<string> {
+async function upgradeYtDlpFiles(): Promise<string> {
+  // The Windows program brings a yt-dlp.exe of its own, which pip knows nothing about.
+  if (isPackaged()) return await spawnForOutput("yt-dlp", ["--update-to", "nightly"]);
   try {
     return await spawnForOutput("pip3", ["install", "--user", "--upgrade", "--pre", "yt-dlp[default]"]);
   } catch {
