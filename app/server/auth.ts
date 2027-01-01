@@ -1,15 +1,12 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
+import { sha256 } from "./utils.js";
 
 export const SERVER_KEY_HEADER = "x-api-key";
 
 /** The key every API request has to carry, or "" while the server is open (the default). */
 export function getServerKey(): string {
   return process.env.SERVER_KEY?.trim() ?? "";
-}
-
-function digest(value: string): Buffer {
-  return createHash("sha256").update(value).digest();
 }
 
 /** Clients percent-encode the key, because an HTTP header can't carry every character. */
@@ -26,5 +23,5 @@ export function hasValidKey(req: IncomingMessage): boolean {
   if (!key) return true;
   const sent = req.headers[SERVER_KEY_HEADER];
   // Hashed first, so that the comparison takes the same time whatever the length of the guess.
-  return typeof sent === "string" && timingSafeEqual(digest(decodeHeader(sent)), digest(key));
+  return typeof sent === "string" && timingSafeEqual(sha256(decodeHeader(sent)), sha256(key));
 }

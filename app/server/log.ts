@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import { dataFile } from "./dataFiles.js";
 
-export const SERVER_LOG_FILE = path.join(process.cwd(), "data", "server.log");
+export const SERVER_LOG_FILE = dataFile("server.log");
 /** Then it becomes server.old.log and a new one begins, so together they never take up more than twice that. */
 const MAX_LOG_BYTES = 1024 * 1024;
 

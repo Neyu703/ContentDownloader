@@ -32,10 +32,19 @@ export function deleteDownloadFiles(id: string): void {
   }
 }
 
+/** The first file of a download that `accept` lets through, or null. */
+export function findDownloadFile(id: string, accept: (name: string) => boolean = () => true): string | null {
+  const name = fs.readdirSync(DOWNLOADS_DIR).find((candidate) => candidate.startsWith(`${id}.`) && accept(candidate));
+  return name ? path.join(DOWNLOADS_DIR, name) : null;
+}
+
 /** What yt-dlp has loaded of a download that it did not finish, or null. */
 export function findPartialFile(id: string): string | null {
-  const name = listDownloadFiles().find((candidate) => candidate.startsWith(`${id}.`) && candidate.endsWith(".part"));
-  return name ? path.join(DOWNLOADS_DIR, name) : null;
+  try {
+    return findDownloadFile(id, (name) => name.endsWith(".part"));
+  } catch {
+    return null;
+  }
 }
 
 function isExpired(name: string): boolean {

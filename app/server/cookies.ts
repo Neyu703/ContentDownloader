@@ -2,9 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { cookieSites, mergeCookies, withoutNewSites, withoutSite } from "./cookieSites.js";
+import { dataFile, writeDataFile } from "./dataFiles.js";
 import { clearInfoCache } from "./infoCache.js";
 
-export const COOKIES_FILE = path.join(process.cwd(), "data", "cookies.txt");
+export const COOKIES_FILE = dataFile("cookies.txt");
 const COPY_NAME = /^cookies-.+\.txt$/;
 
 /**
@@ -14,12 +15,11 @@ const COPY_NAME = /^cookies-.+\.txt$/;
  * explicitly afterwards to also cover the overwrite case.
  */
 export function saveCookies(text: string): void {
-  write(mergeCookies(readIfPresent(COOKIES_FILE) ?? "", text));
+  write(mergeCookies(readStoredCookies(), text));
 }
 
 function write(text: string): void {
-  fs.mkdirSync(path.dirname(COOKIES_FILE), { recursive: true });
-  fs.writeFileSync(COOKIES_FILE, text, { encoding: "utf-8", mode: 0o600 });
+  writeDataFile(COOKIES_FILE, text, { encoding: "utf-8", mode: 0o600 });
   fs.chmodSync(COOKIES_FILE, 0o600);
   // What yt-dlp can see of a link depends on the login.
   clearInfoCache();
@@ -28,6 +28,9 @@ function write(text: string): void {
 function readIfPresent(file: string): string | null {
   return fs.existsSync(file) ? fs.readFileSync(file, "utf-8") : null;
 }
+
+/** The stored cookies.txt, empty if there is none. */
+export const readStoredCookies = (): string => readIfPresent(COOKIES_FILE) ?? "";
 
 /**
  * Calls `run` with the stored cookies in `args` swapped for a copy of their own. yt-dlp rewrites its cookies
@@ -67,7 +70,7 @@ export function deleteCookies(): void {
 
 /** Removes the login for one site; with the last one the file goes too. */
 export function deleteSiteCookies(site: string): void {
-  const rest = withoutSite(readIfPresent(COOKIES_FILE) ?? "", site);
+  const rest = withoutSite(readStoredCookies(), site);
   if (cookieSites(rest).length === 0) deleteCookies();
   else write(rest);
 }
@@ -84,7 +87,7 @@ export function getCookiesStatus(): CookiesStatus {
 }
 
 /** What there is a login for, such as "youtube.com". */
-export const getCookieSites = (): string[] => cookieSites(readIfPresent(COOKIES_FILE) ?? "");
+export const getCookieSites = (): string[] => cookieSites(readStoredCookies());
 
 /** The `--cookies <file>` yt-dlp flag if cookies are stored, otherwise no flag at all. */
 export function cookiesArgs(): string[] {

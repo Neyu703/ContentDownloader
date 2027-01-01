@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import path from "node:path";
+import { dataFile, writeDataFile } from "./dataFiles.js";
 import { DOWNLOAD_TTL_MS } from "./downloadFiles.js";
 import { log } from "./log.js";
 import type { Track } from "./mediaFile.js";
@@ -7,7 +7,7 @@ import type { DownloadOptions, MediaFormat } from "./platforms/Platform.js";
 import type { ProgressUpdate } from "./progress.js";
 import { errorMessage } from "./utils.js";
 
-const JOBS_FILE = path.join(process.cwd(), "data", "jobs.json");
+const JOBS_FILE = dataFile("jobs.json");
 /** So that a long playlist writes the list once and not once per entry. */
 const SAVE_DELAY_MS = 200;
 
@@ -48,8 +48,7 @@ let saveTimer: NodeJS.Timeout | null = null;
 export function saveJobs(): void {
   saveTimer = null;
   try {
-    fs.mkdirSync(path.dirname(JOBS_FILE), { recursive: true });
-    fs.writeFileSync(`${JOBS_FILE}.new`, JSON.stringify([...jobs]), "utf-8");
+    writeDataFile(`${JOBS_FILE}.new`, JSON.stringify([...jobs]), "utf-8");
     fs.renameSync(`${JOBS_FILE}.new`, JOBS_FILE);
   } catch (err) {
     log.warn("jobs.save", "Die Liste der Downloads lässt sich nicht speichern", { error: errorMessage(err) });

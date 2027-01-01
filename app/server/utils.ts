@@ -1,7 +1,12 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 
 export function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+export function sha256(value: string): Buffer {
+  return createHash("sha256").update(value).digest();
 }
 
 /** Resolves after `ms` milliseconds — used to space out retries. Aborting `signal` rejects with its reason. */

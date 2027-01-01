@@ -1,7 +1,7 @@
 import fs from "node:fs";
-import path from "node:path";
+import { dataFile, writeDataFile } from "./dataFiles.js";
 
-const SETTINGS_FILE = path.join(process.cwd(), "data", "download-queue.json");
+const SETTINGS_FILE = dataFile("download-queue.json");
 
 /** How many downloads may run at the same time; mirrored by ParallelPreference.kt and PARALLEL_CHOICES in downloader/types.ts. */
 const DEFAULT_PARALLEL = 2;
@@ -27,8 +27,7 @@ export function getParallelDownloads(): number {
 export function setParallelDownloads(next: unknown): boolean {
   if (!isParallel(next)) return false;
   parallel = next;
-  fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true });
-  fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ parallel }), "utf-8");
+  writeDataFile(SETTINGS_FILE, JSON.stringify({ parallel }), "utf-8");
   startNext();
   return true;
 }

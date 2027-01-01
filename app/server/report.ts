@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { getServerKey } from "./auth.js";
-import { COOKIES_FILE } from "./cookies.js";
+import { readStoredCookies } from "./cookies.js";
 import { LOGS_DIR } from "./downloadLog.js";
 
 /** Shorter values, such as "1" or "en", are no secret and would tear holes into every line. */
@@ -10,8 +10,7 @@ const MIN_SECRET_LENGTH = 8;
 const COOKIE_VALUE_COLUMN = 6;
 
 function storedCookieValues(): string[] {
-  if (!fs.existsSync(COOKIES_FILE)) return [];
-  const values = fs.readFileSync(COOKIES_FILE, "utf-8").split(/\r?\n/).map((line) => line.split("\t")[COOKIE_VALUE_COLUMN] ?? "");
+  const values = readStoredCookies().split(/\r?\n/).map((line) => line.split("\t")[COOKIE_VALUE_COLUMN] ?? "");
   return values.filter((value) => value.length >= MIN_SECRET_LENGTH);
 }
 

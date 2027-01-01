@@ -1,9 +1,10 @@
 import fs from "node:fs";
-import path from "node:path";
-import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
+import { dataFile, writeDataFile } from "../dataFiles.js";
+import { sha256 } from "../utils.js";
 
-const STATE_FILE = path.join(process.cwd(), "data", "paired-devices.json");
+const STATE_FILE = dataFile("paired-devices.json");
 const COOKIE_NAME = "reaper_device";
 const COOKIE_MAX_AGE_SECONDS = 180 * 24 * 60 * 60;
 // Without characters that look alike: 31 of them in 8 places make about 850 billion codes.
@@ -39,10 +40,6 @@ function newCode(): string {
   return Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
 }
 
-function digest(value: string): Buffer {
-  return createHash("sha256").update(value).digest();
-}
-
 function load(): State {
   if (state) return state;
   try {
@@ -57,8 +54,7 @@ function load(): State {
 
 function save(next: State): void {
   state = next;
-  fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
-  fs.writeFileSync(STATE_FILE, JSON.stringify(next, null, 2), { encoding: "utf-8", mode: 0o600 });
+  writeDataFile(STATE_FILE, JSON.stringify(next, null, 2), { encoding: "utf-8", mode: 0o600 });
 }
 
 export function isWifiAccessOn(): boolean {
@@ -114,7 +110,7 @@ export function pairDevice(entered: string, userAgent?: string): PairingResult {
   const now = Date.now();
   wrongCodeTimes = wrongCodeTimes.filter((time) => now - time < WRONG_CODES_WINDOW_MS);
   if (wrongCodeTimes.length >= MAX_WRONG_CODES) return { errorKey: "errors.tooManyCodes" };
-  if (!timingSafeEqual(digest(entered.toUpperCase().replace(/[^A-Z0-9]/g, "")), digest(code))) {
+  if (!timingSafeEqual(sha256(entered.toUpperCase().replace(/[^A-Z0-9]/g, "")), sha256(code))) {
     wrongCodeTimes.push(now);
     return { errorKey: "errors.wrongCode" };
   }
@@ -122,7 +118,7 @@ export function pairDevice(entered: string, userAgent?: string): PairingResult {
   code = newCode();
   const token = randomBytes(32).toString("base64url");
   const pairedAt = new Date(now).toISOString();
-  const device = { id: randomUUID(), name: deviceName(userAgent), tokenHash: digest(token).toString("hex"), pairedAt, lastSeenAt: pairedAt };
+  const device = { id: randomUUID(), name: deviceName(userAgent), tokenHash: sha256(token).toString("hex"), pairedAt, lastSeenAt: pairedAt };
   save({ ...load(), devices: [...load().devices, device] });
   // Not "Secure": the home network has no certificate, and the browser would drop the cookie.
   return { cookie: `${COOKIE_NAME}=${token}; Path=/; Max-Age=${COOKIE_MAX_AGE_SECONDS}; HttpOnly; SameSite=Strict` };
@@ -137,7 +133,7 @@ function sentToken(req: IncomingMessage): string | null {
 export function isPaired(req: IncomingMessage): boolean {
   const token = sentToken(req);
   if (!token) return false;
-  const tokenHash = digest(token).toString("hex");
+  const tokenHash = sha256(token).toString("hex");
   const current = load();
   const device = current.devices.find((candidate) => candidate.tokenHash === tokenHash);
   if (!device) return false;

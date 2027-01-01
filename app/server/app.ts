@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { hasValidKey } from "./auth.js";
 import { deleteCookies, deleteSiteCookies, getCookieSites, getCookiesStatus, saveCookies } from "./cookies.js";
-import { deleteDownloadFiles, getStorage } from "./downloadFiles.js";
+import { deleteDownloadFiles, findDownloadFile, getStorage } from "./downloadFiles.js";
 import {
   cancelDownload,
   getParallelDownloads,
@@ -523,8 +523,7 @@ async function handlePostZip(req: IncomingMessage, res: ServerResponse): Promise
 function findFinishedFile(id: string): string | null {
   // The id becomes part of a file name.
   if (!DOWNLOAD_ID_PATTERN.test(id)) return null;
-  const name = fs.readdirSync(DOWNLOADS_DIR).find((file) => file.startsWith(`${id}.`) && path.extname(file) in MEDIA_TYPES);
-  return name ? path.join(DOWNLOADS_DIR, name) : null;
+  return findDownloadFile(id, (name) => path.extname(name) in MEDIA_TYPES);
 }
 
 /** The part of a file that a player asks for when it jumps; null for the whole file, or if the request makes no sense. */
@@ -557,13 +556,12 @@ async function handleDownload(
     return;
   }
 
-  const match = fs.readdirSync(DOWNLOADS_DIR).find((f) => f.startsWith(`${id}.`));
-  if (!match) {
+  const filePath = findDownloadFile(id);
+  if (!filePath) {
     sendJson(res, 404, { errorKey: "errors.fileNotFound" });
     return;
   }
-  const filePath = path.join(DOWNLOADS_DIR, match);
-  const ext = path.extname(match);
+  const ext = path.extname(filePath);
   const { size } = fs.statSync(filePath);
 
   const downloadName = sanitizeFilename(query.get("name") ?? "download") + ext;
