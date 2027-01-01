@@ -10,11 +10,7 @@ describe("errorMessage", () => {
     expect(errorMessage(new Error("boom"))).toBe("boom");
   });
 
-  it("returns the given fallback for a non-Error with a fallback", () => {
-    expect(errorMessage("boom", "fallback")).toBe("fallback");
-  });
-
-  it("stringifies a non-Error without a fallback", () => {
+  it("stringifies a non-Error", () => {
     expect(errorMessage("boom")).toBe("boom");
     expect(errorMessage(42)).toBe("42");
   });

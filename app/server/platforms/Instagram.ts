@@ -17,9 +17,7 @@ export class Instagram extends BasePlatform {
     return !Instagram.isSlideshowError(err) && super.isRetryableError(err);
   }
 
-  override describeError(err: unknown, fallbackRaw?: string): UserFacingError {
-    return Instagram.isSlideshowError(err, fallbackRaw)
-      ? { key: "errors.instagramSlideshowNotSupported" }
-      : super.describeError(err, fallbackRaw);
+  override describeError(err: unknown): UserFacingError {
+    return Instagram.isSlideshowError(err) ? { key: "errors.instagramSlideshowNotSupported" } : super.describeError(err);
   }
 }

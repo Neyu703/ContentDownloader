@@ -133,7 +133,7 @@ export interface Platform {
   fetchSubtitles(language: string): Promise<string | null>;
   /** Whether a failed download attempt is worth retrying, or is a known-permanent failure. */
   isRetryableError(err: unknown): boolean;
-  describeError(err: unknown, fallbackRaw?: string): UserFacingError;
+  describeError(err: unknown): UserFacingError;
 }
 
 /** A platform that can also list a playlist's entries — not every platform has this concept. */

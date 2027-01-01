@@ -1,4 +1,3 @@
-import { isHttpOrHttps } from "../utils.js";
 import { normalizeUrl } from "../url.js";
 import { Bandcamp } from "./Bandcamp.js";
 import { Facebook } from "./Facebook.js";
@@ -34,9 +33,7 @@ export function detectPlatform(rawUrl: string): Platform | null {
   const normalizedUrl = normalizeUrl(rawUrl);
   let hostname: string;
   try {
-    const parsedUrl = new URL(normalizedUrl);
-    if (!isHttpOrHttps(parsedUrl)) return null;
-    hostname = parsedUrl.hostname;
+    hostname = new URL(normalizedUrl).hostname;
   } catch {
     return null;
   }

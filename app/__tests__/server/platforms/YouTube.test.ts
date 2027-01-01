@@ -79,10 +79,10 @@ describe("describeError", () => {
     });
   });
 
-  it("uses the fallback as the raw param when err isn't an Error instance", () => {
-    expect(youtube().describeError("boom", "fallback")).toEqual({
+  it("stringifies err into the raw param when it isn't an Error instance", () => {
+    expect(youtube().describeError("boom")).toEqual({
       key: "errors.raw",
-      params: { raw: "fallback" },
+      params: { raw: "boom" },
     });
   });
 });

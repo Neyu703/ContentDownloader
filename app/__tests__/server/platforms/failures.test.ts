@@ -33,7 +33,7 @@ describe("describeFailure", () => {
 
   it("leaves unknown failures alone", () => {
     expect(describeFailure(new Error("Requested format is available but broken"))).toBeNull();
-    expect(describeFailure("boom", "fallback")).toBeNull();
+    expect(describeFailure("boom")).toBeNull();
   });
 
   it("blames stored cookies when a login is asked for all the same", () => {

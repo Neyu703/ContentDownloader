@@ -43,8 +43,8 @@ export function isPermanentFailure(err: unknown): boolean {
 }
 
 /** The message for a known failure, with yt-dlp's own words as `raw`; null for an unknown one. */
-export function describeFailure(err: unknown, fallbackRaw?: string): UserFacingError | null {
-  const raw = errorMessage(err, fallbackRaw);
+export function describeFailure(err: unknown): UserFacingError | null {
+  const raw = errorMessage(err);
   const failure = findFailure(raw);
   if (!failure) return null;
   const isRefused = failure.needsLogin && cookiesArgs().length > 0;

@@ -459,6 +459,9 @@ describe("download / parseProgressLine / buildFormatArgs (via download)", () => 
 
   it("logs the result as unknown size when the finished file doesn't exist on disk", async () => {
     jest.mocked(fs.existsSync).mockReturnValue(false);
+    jest.mocked(fs.statSync).mockImplementation(() => {
+      throw new Error("ENOENT");
+    });
     const infoChild = createFakeChild();
     const downloadChild = createFakeChild();
     mockNextSpawn(infoChild);

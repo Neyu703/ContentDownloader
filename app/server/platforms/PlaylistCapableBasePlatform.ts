@@ -49,30 +49,28 @@ export abstract class PlaylistCapableBasePlatform extends BasePlatform implement
       `${start}-${start + count - 1}`,
       this.listingUrl(),
     ]);
-    const entries: PlaylistEntry[] = [];
-    let title = "Playlist";
-    let totalCount: number | null = null;
-    let sawFirstLine = false;
-
-    for (const line of stdout.split("\n")) {
-      if (!line.trim()) continue;
-      const data = JSON.parse(line);
-      if (!sawFirstLine) {
-        sawFirstLine = true;
-        title = data.playlist_title ?? data.playlist ?? "Playlist";
-        totalCount = typeof data.playlist_count === "number" ? data.playlist_count : null;
-      }
+    const items = stdout
+      .split("\n")
+      .filter((line) => line.trim())
+      .map((line) => JSON.parse(line));
+    // Every line names the playlist it belongs to.
+    const [first] = items;
+    const entries: PlaylistEntry[] = items.map((data) => {
       const url = data.webpage_url ?? data.url;
-      entries.push({
+      return {
         id: data.id,
         url,
         title: data.title ?? this.defaultTitle(data.id, url ?? ""),
         thumbnail: pickThumbnail(data.thumbnails) ?? (data.id ? this.defaultThumbnail(data.id) : null),
         duration: data.duration ?? null,
         uploader: data.uploader ?? data.channel ?? null,
-      });
-    }
+      };
+    });
 
-    return { title, entries, totalCount };
+    return {
+      title: first?.playlist_title ?? first?.playlist ?? "Playlist",
+      entries,
+      totalCount: typeof first?.playlist_count === "number" ? first.playlist_count : null,
+    };
   }
 }

@@ -71,6 +71,9 @@ function audioExt(quality: string): "mp3" | "m4a" | "opus" | "flac" {
   return quality === "m4a" || quality === "opus" || quality === "flac" ? quality : "mp3";
 }
 
+/** A file of one download: all of them are named after its id. */
+const downloadPath = (id: string, ext: string): string => path.join(DOWNLOADS_DIR, `${id}.${ext}`);
+
 /**
  * Generic yt-dlp behavior shared by every platform: metadata lookup, format-arg selection, and a
  * retrying download. Concrete platforms only override what actually differs (see YouTube).
@@ -135,14 +138,15 @@ export abstract class BasePlatform implements Platform {
 
   buildFormatArgs(format: MediaFormat, quality: string, { playsEverywhere, trackNumber, audioLanguage }: DownloadOptions = STANDARD_OPTIONS): string[] {
     if (format === "audio") {
+      const codec = audioExt(quality);
       return [
         "-f",
         inLanguage(AUDIO_SOURCES[quality] ?? "bestaudio/best", audioLanguage),
         "-x",
         "--audio-format",
-        audioExt(quality),
+        codec,
         "--audio-quality",
-        audioExt(quality) === "mp3" ? `${quality}K` : "0",
+        codec === "mp3" ? `${quality}K` : "0",
         "--embed-thumbnail",
         "--embed-metadata",
         ...(trackNumber ? ["--parse-metadata", `${trackNumber}:%(meta_track)s`] : []),
@@ -180,10 +184,10 @@ export abstract class BasePlatform implements Platform {
         "--skip-download", "--no-playlist", "--no-warnings", "--ignore-no-formats-error",
         ...subtitleArgs(language), "--convert-subs", "srt",
         ...this.siteArgs(), ...cookiesArgs(),
-        "-o", path.join(DOWNLOADS_DIR, `${id}.%(ext)s`),
+        "-o", downloadPath(id, "%(ext)s"),
         this.url,
       ]);
-      const filePath = path.join(DOWNLOADS_DIR, `${id}.${language}.srt`);
+      const filePath = downloadPath(id, `${language}.srt`);
       return fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf-8") : null;
     } finally {
       deleteDownloadFiles(id);
@@ -194,9 +198,9 @@ export abstract class BasePlatform implements Platform {
     return !isPermanentFailure(err);
   }
 
-  describeError(err: unknown, fallbackRaw?: string): UserFacingError {
+  describeError(err: unknown): UserFacingError {
     if (err instanceof YtDlpTimeoutError) return { key: "errors.lookupTimedOut" };
-    return describeFailure(err, fallbackRaw) ?? { key: "errors.raw", params: { raw: errorMessage(err, fallbackRaw) } };
+    return describeFailure(err) ?? { key: "errors.raw", params: { raw: errorMessage(err) } };
   }
 
   /**
@@ -204,8 +208,8 @@ export abstract class BasePlatform implements Platform {
    * yt-dlp error (e.g. an Instagram slideshow, YouTube's sign-in gate) without each re-implementing
    * the same match-against-errorMessage boilerplate.
    */
-  protected static permanentFailureMatcher(pattern: RegExp): (err: unknown, fallbackRaw?: string) => boolean {
-    return (err, fallbackRaw) => pattern.test(errorMessage(err, fallbackRaw));
+  protected static permanentFailureMatcher(pattern: RegExp): (err: unknown) => boolean {
+    return (err) => pattern.test(errorMessage(err));
   }
 
   /** Formats an elapsed duration since `startedAt` (ms epoch) as e.g. "1.8s". */
@@ -216,7 +220,7 @@ export abstract class BasePlatform implements Platform {
   /** Best-effort file size in MB for the RESULT log line; "unknown" if the file can't be stat'd. */
   private static fileSizeMB(filePath: string): string {
     try {
-      return fs.existsSync(filePath) ? (fs.statSync(filePath).size / (1024 * 1024)).toFixed(2) : "unknown";
+      return (fs.statSync(filePath).size / (1024 * 1024)).toFixed(2);
     } catch {
       return "unknown";
     }
@@ -251,10 +255,9 @@ export abstract class BasePlatform implements Platform {
         `title="${info.title}" uploader=${info.uploader ?? "null"} uploadDate=${info.uploadDate ?? "null"} id=${info.videoId ?? "null"} duration=${info.duration}`
       );
 
-      const outputTemplate = path.join(DOWNLOADS_DIR, `${id}.%(ext)s`);
       const loadedExt = format === "audio" ? audioExt(quality) : "mp4";
       const ext: ConvertResult["ext"] = options.asGif ? "gif" : loadedExt;
-      const chaptersPath = path.join(DOWNLOADS_DIR, `${id}.chapters.json`);
+      const chaptersPath = downloadPath(id, "chapters.json");
       const downloadArgs = [
         ...this.buildFormatArgs(format, quality, options),
         ...this.segmentArgs(options),
@@ -266,12 +269,12 @@ export abstract class BasePlatform implements Platform {
         ...this.siteArgs(),
         ...cookiesArgs(),
         "-o",
-        outputTemplate,
+        downloadPath(id, "%(ext)s"),
         this.url,
       ];
 
-      const loadedPath = path.join(DOWNLOADS_DIR, `${id}.${loadedExt}`);
-      const filePath = path.join(DOWNLOADS_DIR, `${id}.${ext}`);
+      const loadedPath = downloadPath(id, loadedExt);
+      const filePath = downloadPath(id, ext);
       if (info.isLive) await this.recordStream(id, downloadArgs, loadedPath, quality, onProgress, logger, signal);
       else await this.downloadWithRetry(downloadArgs, loadedPath, format, options, info.title, onProgress, logger, signal);
       if (options.asGif) {

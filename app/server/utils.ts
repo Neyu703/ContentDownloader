@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 
-export function errorMessage(err: unknown, fallback?: string): string {
-  return err instanceof Error ? err.message : (fallback ?? String(err));
+export function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }
 
 /** Resolves after `ms` milliseconds — used to space out retries. Aborting `signal` rejects with its reason. */
