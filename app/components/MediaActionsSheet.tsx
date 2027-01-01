@@ -7,6 +7,7 @@ import { downloader } from "../downloader";
 import { FORMAT_OPTIONS, QUALITY_OPTIONS } from "../downloader/mediaOptions";
 import type { ClipRange, MediaFormat } from "../downloader/types";
 import { normalizeUrl } from "../lib/platformDetection";
+import { reusableUploader } from "../lib/redownload";
 import { displayTitle } from "../lib/title";
 import { useStyles } from "../styles/useStyles";
 
@@ -17,6 +18,7 @@ export interface MediaItem {
   quality: string;
   title: string | null;
   uploader?: string | null;
+  isLive?: boolean;
   thumbnail?: string | null;
   isPrivate?: boolean;
   clip?: ClipRange | null;
@@ -68,8 +70,8 @@ export function MediaActionsSheet({
     setError(null);
     setIsStarting(true);
     try {
-      const { url, title, uploader, thumbnail, isPrivate, clip } = media;
-      await downloader.enqueue({ url, format, quality, title, uploader, thumbnail, isPrivate, clip });
+      const { url, title, thumbnail, isPrivate, clip } = media;
+      await downloader.enqueue({ url, format, quality, title, uploader: reusableUploader(media), thumbnail, isPrivate, clip });
       onClose();
       onStarted?.();
     } catch (err) {

@@ -118,6 +118,8 @@ export interface JobState {
   clip?: ClipRange | null;
   /** Language tag of the subtitles inside the video. */
   subtitleLanguage?: string | null;
+  /** Is a live stream. Only Android says so. */
+  isLive?: boolean;
   /** When the recording of a live stream began (ms epoch), for as long as it runs. */
   recordingSince?: number | null;
   /** Ends up as a GIF instead of a video. */

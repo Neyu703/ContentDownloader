@@ -47,6 +47,11 @@ export function startHistoryRecording(): () => void {
         result: job.result,
         ext: job.ext,
         clip: job.clip ?? undefined,
+        asGif: job.asGif || undefined,
+        splitChapters: job.splitChapters || undefined,
+        audioLanguage: job.audioLanguage ?? undefined,
+        subtitleLanguage: job.subtitleLanguage ?? undefined,
+        isLive: job.isLive || undefined,
         createdAt: job.createdAt,
         completedAt: job.updatedAt,
       }));

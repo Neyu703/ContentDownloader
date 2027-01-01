@@ -15,6 +15,7 @@ import { appendHistoryEntries, loadHistory, removeHistoryEntries, setHistoryEntr
 import { errorText } from "../lib/errorText";
 import { filterHistory, NO_FILTER, sitesOf, siteName } from "../lib/historyFilter";
 import { searchHistory } from "../lib/historySearch";
+import { reusableUploader } from "../lib/redownload";
 import { Enter } from "../motion/Enter";
 import type { RootTabParamList } from "../navigation/types";
 import { MAX_TITLE_SCALE } from "../styles/settings";
@@ -136,9 +137,13 @@ export function HistoryScreen() {
           format: entry.format,
           quality: entry.quality,
           title: entry.title,
-          uploader: entry.uploader,
+          uploader: reusableUploader(entry),
           thumbnail: entry.thumbnail,
           clip: entry.clip,
+          asGif: entry.asGif,
+          splitChapters: entry.splitChapters,
+          audioLanguage: entry.audioLanguage,
+          subtitleLanguage: entry.subtitleLanguage,
         });
         setSelectedIds((ids) => ids && new Set([...ids].filter((id) => id !== entry.id)));
       }

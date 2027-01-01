@@ -22,6 +22,13 @@ export interface HistoryEntry {
   savedUri?: string;
   /** Set if only a part was loaded. */
   clip?: ClipRange;
+  /** The further choices of the download, which downloading it again needs. Missing in older entries. */
+  asGif?: boolean;
+  splitChapters?: boolean;
+  audioLanguage?: string;
+  subtitleLanguage?: string;
+  /** Was a live stream. */
+  isLive?: boolean;
   /** Favourites: listed first, and neither the cap nor "clear history" drops them. */
   pinned?: boolean;
 }
@@ -44,6 +51,8 @@ export function isHistoryEntry(value: unknown): value is HistoryEntry {
     (typeof entry.savedUri === "string" || entry.savedUri === undefined) &&
     (isClipRange(entry.clip) || entry.clip === undefined) &&
     (typeof entry.pinned === "boolean" || entry.pinned === undefined) &&
+    [entry.asGif, entry.splitChapters, entry.isLive].every((flag) => typeof flag === "boolean" || flag === undefined) &&
+    [entry.audioLanguage, entry.subtitleLanguage].every((language) => typeof language === "string" || language === undefined) &&
     typeof entry.createdAt === "number" &&
     typeof entry.completedAt === "number"
   );

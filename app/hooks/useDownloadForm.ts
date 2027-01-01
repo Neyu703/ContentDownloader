@@ -13,6 +13,7 @@ import { addLink, checkLink, findLinks, isPlaylistOnly, parseLinkField, removeLi
 import { nearestQuality, offeredVideoQualities, planMedia } from "../lib/mediaPlan";
 import { isTrack, wholeOf } from "../lib/tracks";
 import { detectPlatformId, siteOfLink } from "../lib/platformDetection";
+import { reusableUploader } from "../lib/redownload";
 import { useStoredSetting } from "../lib/restoredSettings";
 import { useMediaExtras } from "./useMediaExtras";
 import { useMediaSearch } from "./useMediaSearch";
@@ -275,7 +276,9 @@ export function useDownloadForm({
     if (retryingIds.current.has(job.id)) return false;
     retryingIds.current.add(job.id);
     setError(null);
-    const isAccepted = (await submit(job.url, job.format, job.quality, wholeOf(job))) !== null;
+    const source = wholeOf(job);
+    const info = { ...source, uploader: reusableUploader(source), isLive: undefined };
+    const isAccepted = (await submit(job.url, job.format, job.quality, info)) !== null;
     if (isAccepted) downloader.removeJob(job.id);
     retryingIds.current.delete(job.id);
     return isAccepted;

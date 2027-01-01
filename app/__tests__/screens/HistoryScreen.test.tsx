@@ -127,6 +127,18 @@ describe("HistoryScreen", () => {
     await waitFor(() => expect(screen.getByText("Home Screen Placeholder")).toBeTruthy());
   });
 
+  it("downloads again with the same extras, and has a live stream looked up anew", async () => {
+    const extras = { asGif: true, splitChapters: true, audioLanguage: "de", subtitleLanguage: "en" };
+    (loadHistory as jest.Mock).mockResolvedValue([makeEntry({ title: "Foo", uploader: "Band", isLive: true, ...extras })]);
+    await renderHistoryScreen();
+    await waitFor(() => expect(screen.getByText("Foo")).toBeTruthy());
+
+    await fireEvent.press(screen.getByText("Erneut laden"));
+
+    expect(downloader.enqueue).toHaveBeenCalledWith(expect.objectContaining(extras));
+    expect(jest.mocked(downloader.enqueue).mock.calls[0][0].uploader).toBeUndefined();
+  });
+
   describe("downloading again", () => {
     async function renderWithEntry() {
       (loadHistory as jest.Mock).mockResolvedValue([makeEntry({ title: "Foo" })]);

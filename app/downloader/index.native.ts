@@ -49,6 +49,7 @@ function toJobState(job: NativeJob): JobState {
     clip: job.options.clip,
     subtitleLanguage: job.options.subtitleLanguage,
     asGif: job.options.asGif,
+    isLive: job.isLive,
     recordingSince: job.isLive && job.phase === "downloading" ? job.startedAt : null,
   };
 }

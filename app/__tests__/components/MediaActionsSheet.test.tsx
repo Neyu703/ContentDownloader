@@ -43,6 +43,13 @@ it("starts the download in the chosen format", async () => {
   expect(onClose).toHaveBeenCalled();
 });
 
+it("has a live stream looked up again for another format", async () => {
+  await render(<MediaActionsSheet item={{ ...item, isLive: true }} onClose={onClose} />);
+  await fireEvent.press(screen.getByText("In anderem Format laden"));
+  await fireEvent.press(screen.getByText("720p"));
+  expect(jest.mocked(downloader.enqueue).mock.calls[0][0].uploader).toBeUndefined();
+});
+
 it.each([
   [new Error("Server weg"), "Server weg"],
   ["boom", "Herunterladen fehlgeschlagen."],

@@ -107,6 +107,13 @@ describe("startHistoryRecording", () => {
     ]);
   });
 
+  it("records the extras that downloading it again needs", () => {
+    startHistoryRecording();
+    const extras = { asGif: true, splitChapters: true, audioLanguage: "de", subtitleLanguage: "en", isLive: true };
+    mockDownloader.push([makeJob({ phase: "done", ...extras })]);
+    expect(appendHistoryEntries).toHaveBeenCalledWith([expect.objectContaining(extras)]);
+  });
+
   it("records several jobs that finish in the same notification as one batched call", () => {
     startHistoryRecording();
     mockDownloader.push([

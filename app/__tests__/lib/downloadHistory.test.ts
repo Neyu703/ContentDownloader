@@ -68,6 +68,11 @@ describe("loadHistory", () => {
     ["result", { result: 42 }],
     ["ext", { ext: "wav" }],
     ["clip", { clip: { start: 5 } }],
+    ["asGif", { asGif: "yes" }],
+    ["splitChapters", { splitChapters: 1 }],
+    ["audioLanguage", { audioLanguage: 42 }],
+    ["subtitleLanguage", { subtitleLanguage: 42 }],
+    ["isLive", { isLive: "no" }],
     ["createdAt", { createdAt: "not a number" }],
     ["completedAt", { completedAt: "not a number" }],
   ])("rejects an entry with an invalid %s field", async (_field, overrides) => {

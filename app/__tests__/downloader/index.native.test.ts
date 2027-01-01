@@ -157,6 +157,7 @@ describe("subscribe", () => {
           asGif: false,
           recordingSince: null,
           subfolder: null,
+          isLive: false,
         },
       ],
       { phase: "ready", message: "up to date" }

@@ -1528,6 +1528,16 @@ describe("retry", () => {
     expect(mockDownloader.enqueue).toHaveBeenCalledWith(expect.objectContaining({ subfolder: "Auto" }));
   });
 
+  it("has a live stream looked up again, as it may be over", async () => {
+    await render(<HomeScreen />);
+    await mockDownloader.push([makeJob({ id: "a", phase: "error", title: "Live", uploader: "Band", isLive: true })]);
+    await fireEvent.press(screen.getByText("Erneut versuchen"));
+    const [[request]] = mockDownloader.enqueue.mock.calls;
+    expect(request).toMatchObject({ title: "Live" });
+    expect(request.uploader).toBeUndefined();
+    expect(request.isLive).toBeUndefined();
+  });
+
   it("keeps the card and shows why when the server is unreachable, and can be tried again", async () => {
     mockDownloader = makeDownloader({ enqueue: jest.fn().mockRejectedValue(new Error("Server weg")) });
     await render(<HomeScreen />);
