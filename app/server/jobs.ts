@@ -6,6 +6,10 @@ import type { Platform } from "./platforms/Platform.js";
 import { detectPlatform } from "./platforms/registry.js";
 import type { ProgressUpdate } from "./progress.js";
 
+function fail(jobId: string, errorKey: string, errorParams?: Record<string, string | number>): void {
+  finishJob(jobId, { stage: "error", messageKey: "job.conversionFailed", progress: null, errorKey, errorParams });
+}
+
 async function run(jobId: string, platform: Platform, { format, quality, options }: JobRequest, signal: AbortSignal): Promise<void> {
   // A resumed download goes through the lookup and the first messages again, but it has not lost anything.
   let lastProgress = getJob(jobId)?.progress ?? null;
@@ -31,20 +35,18 @@ async function run(jobId: string, platform: Platform, { format, quality, options
       throw err;
     }
     const { key, params } = platform.describeError(err);
-    finishJob(jobId, {
-      stage: "error",
-      messageKey: "job.conversionFailed",
-      progress: null,
-      errorKey: key,
-      errorParams: params,
-    });
+    fail(jobId, key, params);
   }
+}
+
+function enqueue(jobId: string, platform: Platform, request: JobRequest, isPaused?: boolean): void {
+  enqueueDownload(jobId, (signal) => run(jobId, platform, request, signal), isPaused);
 }
 
 /** Lines a download up under a new id. */
 export function startDownload(jobId: string, request: JobRequest, platform: Platform): void {
   createJob(jobId, request);
-  enqueueDownload(jobId, (signal) => run(jobId, platform, request, signal));
+  enqueue(jobId, platform, request);
 }
 
 /** Goes on with what a stop of the server has interrupted; yt-dlp picks up what it had already loaded. */
@@ -53,8 +55,8 @@ export function continueDownloads(): void {
   for (const { id, request, isPaused } of unfinished) {
     const platform = detectPlatform(request.url);
     // A newer Reaper may have given a site up.
-    if (!platform) finishJob(id, { stage: "error", messageKey: "job.conversionFailed", progress: null, errorKey: "errors.invalidUrl" });
-    else enqueueDownload(id, (signal) => run(id, platform, request, signal), isPaused);
+    if (!platform) fail(id, "errors.invalidUrl");
+    else enqueue(id, platform, request, isPaused);
   }
   if (unfinished.length > 0) log.info("jobs.continue", `${unfinished.length} unterbrochene Downloads gehen weiter`);
 }

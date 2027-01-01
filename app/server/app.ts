@@ -153,10 +153,14 @@ function requirePlatform(url: unknown, res: ServerResponse): Platform | null {
   return null;
 }
 
-/** Writes the shared 502 response for a platform error, e.g. a failed lookUpInfo()/fetchPlaylistInfo(). */
-function respondWithPlatformError(res: ServerResponse, platform: Platform, err: unknown): void {
-  const { key, params } = platform.describeError(err);
-  sendJson(res, 502, { errorKey: key, errorParams: params });
+/** Runs `answer`, writing the shared 502 response if the platform fails, e.g. in lookUpInfo(). */
+async function withPlatformErrors(res: ServerResponse, platform: Platform, answer: () => Promise<void>): Promise<void> {
+  try {
+    await answer();
+  } catch (err) {
+    const { key, params } = platform.describeError(err);
+    sendJson(res, 502, { errorKey: key, errorParams: params });
+  }
 }
 
 /**
@@ -175,8 +179,8 @@ function applyCors(req: IncomingMessage, res: ServerResponse, listensTo: Listene
   const { origin } = req.headers;
   if (!origin) return true;
   // The page served from here; nothing else has any business in the home network's access.
-  if (listensTo === "wifi" && origin === `http://${req.headers.host}`) return true;
   if (listensTo === "wifi") {
+    if (origin === `http://${req.headers.host}`) return true;
     sendJson(res, 403, { errorKey: "errors.corsRejected" });
     return false;
   }
@@ -240,12 +244,7 @@ async function handleInfo(res: ServerResponse, query: URLSearchParams): Promise<
   const platform = requirePlatform(query.get("url"), res);
   if (!platform) return;
 
-  try {
-    const info = await platform.lookUpInfo();
-    sendJson(res, 200, info);
-  } catch (err) {
-    respondWithPlatformError(res, platform, err);
-  }
+  await withPlatformErrors(res, platform, async () => sendJson(res, 200, await platform.lookUpInfo()));
 }
 
 /** The video's preview picture, passed on so that the web page can save it (its host sends no CORS headers). */
@@ -253,7 +252,7 @@ async function handleThumbnail(res: ServerResponse, query: URLSearchParams): Pro
   const platform = requirePlatform(query.get("url"), res);
   if (!platform) return;
 
-  try {
+  await withPlatformErrors(res, platform, async () => {
     const { thumbnail } = await platform.lookUpInfo();
     const picture = await fetchPicture(thumbnail);
     if (!picture) {
@@ -262,9 +261,7 @@ async function handleThumbnail(res: ServerResponse, query: URLSearchParams): Pro
     }
     res.writeHead(200, { "Content-Type": picture.type, "Content-Length": picture.data.length });
     res.end(picture.data);
-  } catch (err) {
-    respondWithPlatformError(res, platform, err);
-  }
+  });
 }
 
 /** The subtitles of a video as an SRT file. */
@@ -273,7 +270,7 @@ async function handleSubtitles(res: ServerResponse, query: URLSearchParams): Pro
   if (!platform) return;
 
   const language = parseLanguageTag(query.get("language"));
-  try {
+  await withPlatformErrors(res, platform, async () => {
     const subtitles = language ? await platform.fetchSubtitles(language) : null;
     if (subtitles === null) {
       sendJson(res, 502, { errorKey: "errors.subtitlesFailed" });
@@ -281,9 +278,7 @@ async function handleSubtitles(res: ServerResponse, query: URLSearchParams): Pro
     }
     res.writeHead(200, { "Content-Type": "application/x-subrip; charset=utf-8" });
     res.end(subtitles);
-  } catch (err) {
-    respondWithPlatformError(res, platform, err);
-  }
+  });
 }
 
 /** Null unless `url` answers with a picture. */
@@ -308,12 +303,7 @@ async function handlePlaylistInfo(res: ServerResponse, query: URLSearchParams): 
     return;
   }
 
-  try {
-    const info = await platform.fetchPlaylistInfo(start);
-    sendJson(res, 200, info);
-  } catch (err) {
-    respondWithPlatformError(res, platform, err);
-  }
+  await withPlatformErrors(res, platform, async () => sendJson(res, 200, await platform.fetchPlaylistInfo(start)));
 }
 
 async function handleSearch(res: ServerResponse, query: URLSearchParams): Promise<void> {
@@ -323,11 +313,7 @@ async function handleSearch(res: ServerResponse, query: URLSearchParams): Promis
     sendJson(res, 400, { errorKey: "errors.unknown" });
     return;
   }
-  try {
-    sendJson(res, 200, { entries: (await platform.fetchPlaylistInfo()).entries });
-  } catch (err) {
-    respondWithPlatformError(res, platform, err);
-  }
+  await withPlatformErrors(res, platform, async () => sendJson(res, 200, { entries: (await platform.fetchPlaylistInfo()).entries }));
 }
 
 function parseLanguageTag(value: unknown): string | undefined {
@@ -589,8 +575,7 @@ async function handleDownload(
       res.destroy();
       return;
     }
-    for (const name of ["Content-Length", "Content-Range", "Accept-Ranges"]) res.removeHeader(name);
-    res.removeHeader("Content-Disposition");
+    for (const name of ["Content-Length", "Content-Range", "Accept-Ranges", "Content-Disposition"]) res.removeHeader(name);
     sendJson(res, 500, { errorKey: "errors.unknown" });
   });
   // A client that disconnects would otherwise leave the file open.
@@ -604,22 +589,13 @@ function resolveStaticPath(base: string, requestPath: string): string | null {
   return resolved.startsWith(base + path.sep) ? resolved : null;
 }
 
-/** Returns a file's stats, or null if it doesn't exist or isn't a regular file. */
-function statFileOrNull(filePath: string): fs.Stats | null {
-  const stats = fs.existsSync(filePath) ? fs.statSync(filePath) : null;
-  return stats?.isFile() ? stats : null;
-}
-
 /** Serves the exported web build from publicDir(), falling back to index.html for SPA navigation paths. */
 function serveStatic(res: ServerResponse, pathname: string): void {
-  const requested = resolveStaticPath(publicDir(), pathname === "/" ? "/index.html" : pathname);
-  const hasExtension = path.extname(pathname) !== "";
+  // Also for a path without an extension: one that can't be decoded fails either way.
+  const requested = resolveStaticPath(publicDir(), pathname);
+  const target = path.extname(pathname) === "" ? path.join(publicDir(), "index.html") : requested;
 
-  const requestedStats = hasExtension && requested ? statFileOrNull(requested) : null;
-  const target = requestedStats ? requested : hasExtension ? null : path.join(publicDir(), "index.html");
-  const targetStats = requestedStats ?? (target ? statFileOrNull(target) : null);
-
-  if (!target || !targetStats) {
+  if (!target || !fs.existsSync(target) || !fs.statSync(target).isFile()) {
     sendJson(res, 404, { errorKey: "errors.notFound" });
     return;
   }
@@ -658,6 +634,9 @@ function isAllowed(req: IncomingMessage, res: ServerResponse, pathname: string, 
 function isManagement(method: string | undefined, pathname: string): boolean {
   return pathname.startsWith("/api/wifi") || (["/api/cookies", "/api/engine", "/api/queue", "/api/quit"].includes(pathname) && method !== "GET");
 }
+
+/** The id in the path of a matched route. */
+const idIn = (match: RegExpMatchArray): string => decodeURIComponent(match[1]);
 
 const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
   try {
@@ -707,27 +686,25 @@ const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: Ser
     if (method === "POST" && pathname === "/api/queue") return await handlePostQueue(req, res);
 
     const reportMatch = method === "GET" ? pathname.match(/^\/api\/job\/([^/]+)\/report$/) : null;
-    if (reportMatch) return await handleGetReport(res, decodeURIComponent(reportMatch[1]));
+    if (reportMatch) return await handleGetReport(res, idIn(reportMatch));
 
     const tagsMatch = pathname.match(/^\/api\/job\/([^/]+)\/tags$/);
-    if (tagsMatch && method === "GET") return await handleGetTags(res, decodeURIComponent(tagsMatch[1]));
-    if (tagsMatch && method === "POST") return await handlePostTags(req, res, decodeURIComponent(tagsMatch[1]));
+    if (tagsMatch && method === "GET") return await handleGetTags(res, idIn(tagsMatch));
+    if (tagsMatch && method === "POST") return await handlePostTags(req, res, idIn(tagsMatch));
 
-    const jobMatch = method === "GET" ? pathname.match(/^\/api\/job\/([^/]+)$/) : null;
-    if (jobMatch) return await handleGetJob(res, decodeURIComponent(jobMatch[1]));
-
-    const deleteJobMatch = method === "DELETE" ? pathname.match(/^\/api\/job\/([^/]+)$/) : null;
-    if (deleteJobMatch) return await handleDeleteJob(res, decodeURIComponent(deleteJobMatch[1]));
+    const jobMatch = pathname.match(/^\/api\/job\/([^/]+)$/);
+    if (jobMatch && method === "GET") return await handleGetJob(res, idIn(jobMatch));
+    if (jobMatch && method === "DELETE") return await handleDeleteJob(res, idIn(jobMatch));
 
     const actionMatch = method === "POST" ? pathname.match(/^\/api\/job\/([^/]+)\/(pause|resume|front)$/) : null;
-    if (actionMatch) return await handleJobAction(res, decodeURIComponent(actionMatch[1]), actionMatch[2]);
+    if (actionMatch) return await handleJobAction(res, idIn(actionMatch), actionMatch[2]);
 
     const deviceMatch = method === "DELETE" ? pathname.match(/^\/api\/wifi\/devices\/([^/]+)$/) : null;
-    if (deviceMatch) return await handleDeleteDevice(res, decodeURIComponent(deviceMatch[1]));
+    if (deviceMatch) return await handleDeleteDevice(res, idIn(deviceMatch));
 
     const downloadMatch =
       method === "GET" || method === "HEAD" ? pathname.match(/^\/api\/download\/([^/]+)$/) : null;
-    if (downloadMatch) return await handleDownload(req, res, decodeURIComponent(downloadMatch[1]), searchParams);
+    if (downloadMatch) return await handleDownload(req, res, idIn(downloadMatch), searchParams);
 
     if (method === "GET" && !pathname.startsWith("/api/")) {
       serveStatic(res, pathname);
