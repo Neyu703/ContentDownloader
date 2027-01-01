@@ -11,6 +11,9 @@ import java.io.InputStream
 private const val PREFERENCES = "youtubedl-android"
 private const val INSTALLED_VERSION = "toolsVersion"
 
+/** Where the unpacked Python and ffmpeg are. */
+internal fun packagesDirectory(context: Context): File = File(File(context.noBackupFilesDir, YoutubeDL.baseName), "packages")
+
 /** Puts Python, ffmpeg and yt-dlp where the youtubedl-android library expects them. */
 interface ToolInstaller {
     /** Unpacks the tools after an install or update of the app, otherwise returns at once. */
@@ -27,7 +30,7 @@ class AssetToolInstaller(
 ) : ToolInstaller {
     override fun install(context: Context) {
         val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-        val packages = File(baseDirectory(context), "packages")
+        val packages = packagesDirectory(context)
         val version = openAsset(context, "version").bufferedReader().use { it.readText() }
         if (preferences.getString(INSTALLED_VERSION, null) != version || !packages.isDirectory) {
             packages.deleteRecursively()
