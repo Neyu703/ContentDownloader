@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
-import { createPersistedSetting } from "./persistedSetting";
+import { createJsonSetting } from "./persistedSetting";
 
 const LATEST_RELEASE_URL = "https://api.github.com/repos/Neyu703/Reaper/releases/latest";
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -23,16 +23,9 @@ interface UpdateState {
 
 const NEVER_CHECKED: UpdateState = { isOn: true, checkedAt: 0, latest: null, skippedVersion: null };
 
-const updateSetting = createPersistedSetting<UpdateState>("contentdownloader.updateCheck", {
+const updateSetting = createJsonSetting<UpdateState>("contentdownloader.updateCheck", {
   fallback: NEVER_CHECKED,
-  parse: (raw) => {
-    try {
-      return { ...NEVER_CHECKED, ...(JSON.parse(raw) as Partial<UpdateState>) };
-    } catch {
-      return null;
-    }
-  },
-  serialize: (value) => JSON.stringify(value),
+  parse: (value) => ({ ...NEVER_CHECKED, ...(value as Partial<UpdateState>) }),
 });
 
 export const currentVersion = (): string => Constants.expoConfig?.version ?? "0.0.0";

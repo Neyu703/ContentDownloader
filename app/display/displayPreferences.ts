@@ -1,4 +1,4 @@
-import { createPersistedSetting } from "../lib/persistedSetting";
+import { createJsonSetting } from "../lib/persistedSetting";
 
 export type SizeLevel = "original" | "comfortable" | "spacious";
 
@@ -8,17 +8,9 @@ export const SIZE_SCALE_FACTORS: Record<SizeLevel, number> = {
   spacious: 1.35,
 };
 
-export type DebugFieldId = "progress" | "downloaded" | "estimatedSize" | "speed" | "eta" | "runningSince" | "rawStatus";
+export const DEBUG_FIELD_IDS = ["progress", "downloaded", "estimatedSize", "speed", "eta", "runningSince", "rawStatus"] as const;
 
-export const DEBUG_FIELD_IDS: DebugFieldId[] = [
-  "progress",
-  "downloaded",
-  "estimatedSize",
-  "speed",
-  "eta",
-  "runningSince",
-  "rawStatus",
-];
+export type DebugFieldId = (typeof DEBUG_FIELD_IDS)[number];
 
 export type DebugFieldsVisibility = Record<DebugFieldId, boolean>;
 
@@ -28,15 +20,10 @@ export interface DisplayPreferences {
   debugFields: DebugFieldsVisibility;
 }
 
-export const DEFAULT_DEBUG_FIELDS: DebugFieldsVisibility = {
-  progress: true,
-  downloaded: true,
-  estimatedSize: true,
-  speed: true,
-  eta: true,
-  runningSince: true,
-  rawStatus: true,
-};
+export const allDebugFields = (visible: boolean): DebugFieldsVisibility =>
+  Object.fromEntries(DEBUG_FIELD_IDS.map((id) => [id, visible])) as DebugFieldsVisibility;
+
+export const DEFAULT_DEBUG_FIELDS = allDebugFields(true);
 
 export const DEFAULT_DISPLAY_PREFERENCES: DisplayPreferences = {
   jobCardSize: "original",
@@ -62,23 +49,17 @@ function mergeDebugFields(value: unknown): DebugFieldsVisibility {
   return merged;
 }
 
-const displaySetting = createPersistedSetting<DisplayPreferences>("contentdownloader.displayPreferences", {
+const displaySetting = createJsonSetting<DisplayPreferences>("contentdownloader.displayPreferences", {
   fallback: DEFAULT_DISPLAY_PREFERENCES,
-  parse: (raw) => {
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (typeof parsed !== "object" || parsed === null) return null;
-      const { jobCardSize, formSize, debugFields } = parsed as Record<string, unknown>;
-      return {
-        jobCardSize: isSizeLevel(jobCardSize) ? jobCardSize : DEFAULT_DISPLAY_PREFERENCES.jobCardSize,
-        formSize: isSizeLevel(formSize) ? formSize : DEFAULT_DISPLAY_PREFERENCES.formSize,
-        debugFields: mergeDebugFields(debugFields),
-      };
-    } catch {
-      return null;
-    }
+  parse: (value) => {
+    if (typeof value !== "object" || value === null) return null;
+    const { jobCardSize, formSize, debugFields } = value as Record<string, unknown>;
+    return {
+      jobCardSize: isSizeLevel(jobCardSize) ? jobCardSize : DEFAULT_DISPLAY_PREFERENCES.jobCardSize,
+      formSize: isSizeLevel(formSize) ? formSize : DEFAULT_DISPLAY_PREFERENCES.formSize,
+      debugFields: mergeDebugFields(debugFields),
+    };
   },
-  serialize: (value) => JSON.stringify(value),
 });
 
 /** Reads the user's saved display preferences, defaulting to today's unchanged look/behavior if none were ever saved. */

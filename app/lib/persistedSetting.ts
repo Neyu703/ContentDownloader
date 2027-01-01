@@ -1,5 +1,20 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+/** A setting kept as JSON; whatever is no JSON or makes `parse` throw yields the fallback. */
+export function createJsonSetting<T>(key: string, { fallback, parse }: { fallback: T; parse: (value: unknown) => T | null }) {
+  return createPersistedSetting<T>(key, {
+    fallback,
+    parse: (raw) => {
+      try {
+        return parse(JSON.parse(raw));
+      } catch {
+        return null;
+      }
+    },
+    serialize: (value) => JSON.stringify(value),
+  });
+}
+
 /**
  * Wraps a single AsyncStorage-backed setting: `load()` reads it back, falling back to `fallback`
  * when nothing is stored, `parse` rejects the stored raw string or the browser blocks storage; `save()` writes it, via

@@ -1,5 +1,5 @@
-import { AUDIO_QUALITIES, VIDEO_QUALITIES } from "../lib/format";
-import { createPersistedSetting } from "../lib/persistedSetting";
+import { QUALITIES } from "../lib/format";
+import { createJsonSetting } from "../lib/persistedSetting";
 import type { MediaFormat } from "./types";
 
 export interface FormatPreference {
@@ -13,8 +13,6 @@ export const DEFAULT_FORMAT_PREFERENCE: FormatPreference = {
   qualities: { audio: "320", video: "best" },
 };
 
-const VALID_QUALITIES: Record<MediaFormat, readonly string[]> = { audio: AUDIO_QUALITIES, video: VIDEO_QUALITIES };
-
 function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 }
@@ -26,23 +24,16 @@ function parsePreference(value: unknown): FormatPreference | null {
   const stored = qualities === undefined ? { [format]: quality } : asRecord(qualities);
   const qualityOf = (id: MediaFormat): string => {
     const candidate = stored[id];
-    return typeof candidate === "string" && VALID_QUALITIES[id].includes(candidate)
+    return typeof candidate === "string" && QUALITIES[id].includes(candidate)
       ? candidate
       : DEFAULT_FORMAT_PREFERENCE.qualities[id];
   };
   return { format, qualities: { audio: qualityOf("audio"), video: qualityOf("video") } };
 }
 
-const formatSetting = createPersistedSetting<FormatPreference>("contentdownloader.formatPreference", {
+const formatSetting = createJsonSetting<FormatPreference>("contentdownloader.formatPreference", {
   fallback: DEFAULT_FORMAT_PREFERENCE,
-  parse: (raw) => {
-    try {
-      return parsePreference(JSON.parse(raw));
-    } catch {
-      return null;
-    }
-  },
-  serialize: (value) => JSON.stringify(value),
+  parse: parsePreference,
 });
 
 /** Reads the format and qualities chosen last, the defaults if there are none. */
