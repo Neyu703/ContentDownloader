@@ -39,7 +39,7 @@ function Invitation({ status }: { status: WifiStatus }) {
           accessibilityLabel={translate("wifi.qrCode")}
         />
       </View>
-      <Text style={[styles.cookieImportStep, styles.wifiCentred]}>{translate("wifi.scan")}</Text>
+      <Text style={[styles.bodyText, styles.wifiCentred]}>{translate("wifi.scan")}</Text>
       <Text style={[styles.wifiAddress, styles.wifiCentred]} selectable>
         {status.urls[0]}
       </Text>
@@ -47,9 +47,9 @@ function Invitation({ status }: { status: WifiStatus }) {
         {status.code.replace(/(.{4})(?=.)/, "$1-")}
       </Text>
       {status.urls.length > 1 && (
-        <Text style={[styles.cookieImportStep, styles.wifiCentred]}>{translate("wifi.otherAddresses", { urls: status.urls.slice(1).join(", ") })}</Text>
+        <Text style={[styles.bodyText, styles.wifiCentred]}>{translate("wifi.otherAddresses", { urls: status.urls.slice(1).join(", ") })}</Text>
       )}
-      <Text style={styles.cookieImportStep}>{translate("wifi.hint")}</Text>
+      <Text style={styles.bodyText}>{translate("wifi.hint")}</Text>
     </>
   );
 }
@@ -80,7 +80,7 @@ export function WifiAccessModal({ visible, onClose }: { visible: boolean; onClos
 
   return (
     <Sheet open={visible} onClose={onClose} title={translate("wifi.title")}>
-      <Text style={styles.cookieImportStep}>{translate("wifi.body")}</Text>
+      <Text style={styles.bodyText}>{translate("wifi.body")}</Text>
       {error && <Notice tone="error">{error}</Notice>}
       {status && (
         <>

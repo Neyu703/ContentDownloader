@@ -6,7 +6,7 @@ import type { JobState } from "../downloader/types";
 import { useStyles } from "../styles/useStyles";
 import { CookieImportModal } from "./CookieImportModal";
 import { ReportButton } from "./ReportButton";
-import { StorageSheet } from "./StorageSheet";
+import { StorageButton } from "./StorageButton";
 
 /** Failures that go away with the cookies of an account. */
 const LOGIN_ERRORS = new Set(
@@ -19,7 +19,6 @@ export function JobError({ job }: { job: JobState }) {
   const { t: translate } = useTranslation();
   const [isExpanded, setIsExpanded] = useState(false);
   const [isImportingCookies, setIsImportingCookies] = useState(false);
-  const [isStorageOpen, setIsStorageOpen] = useState(false);
   const errorKey = job.errorKey ?? "errors.unknown";
   const raw = errorKey === "errors.raw" ? undefined : job.errorParams?.raw;
   const needsLogin = LOGIN_ERRORS.has(errorKey);
@@ -37,11 +36,7 @@ export function JobError({ job }: { job: JobState }) {
             {translate("jobCard.importCookies")}
           </Button>
         )}
-        {errorKey === "errors.storageFull" && (
-          <Button variant="plain" icon="pie-chart-outline" onClick={() => setIsStorageOpen(true)}>
-            {translate("home.showStorage")}
-          </Button>
-        )}
+        {errorKey === "errors.storageFull" && <StorageButton />}
         {raw !== undefined && (
           <Button variant="plain" onClick={() => setIsExpanded((expanded) => !expanded)}>
             {translate(isExpanded ? "jobCard.hideErrorDetails" : "jobCard.errorDetails")}
@@ -49,7 +44,6 @@ export function JobError({ job }: { job: JobState }) {
         )}
         <ReportButton jobId={job.id} />
       </View>
-      <StorageSheet isOpen={isStorageOpen} onClose={() => setIsStorageOpen(false)} />
       <CookieImportModal visible={isImportingCookies} onClose={() => setIsImportingCookies(false)} />
     </View>
   );

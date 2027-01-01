@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
-import { createPersistedSetting } from "../lib/persistedSetting";
-import { useStoredSetting } from "../lib/restoredSettings";
+import { createJsonSetting } from "../lib/persistedSetting";
+import { createSharedSetting } from "../lib/sharedSetting";
 
 /** SponsorBlock's names; mirrored by SEGMENT_KINDS in server/environment.ts. */
 export const SEGMENT_KINDS = ["sponsor", "selfpromo", "interaction", "intro", "outro", "preview", "music_offtopic"] as const;
@@ -48,54 +47,38 @@ function knownValues<T extends string>(value: unknown, known: readonly T[], fall
   return [...new Set(value)].filter((item): item is T => known.includes(item));
 }
 
-function parseOptions(raw: string): DownloadOptions | null {
-  try {
-    const stored = JSON.parse(raw) as Partial<Record<keyof DownloadOptions, unknown>> | null;
-    if (typeof stored !== "object" || stored === null) return null;
-    const nameParts = knownValues(stored.nameParts, NAME_PARTS, []);
-    return {
-      playsEverywhere: stored.playsEverywhere === true,
-      isSkippingSegments: stored.isSkippingSegments === true,
-      segmentKinds: knownValues(stored.segmentKinds, SEGMENT_KINDS, DEFAULT_DOWNLOAD_OPTIONS.segmentKinds),
-      nameParts: nameParts.length > 0 ? nameParts : DEFAULT_DOWNLOAD_OPTIONS.nameParts,
-      isNumberingPlaylists: stored.isNumberingPlaylists === true,
-      hasPlaylistFolders: stored.hasPlaylistFolders === true,
-      isPrivate: stored.isPrivate === true,
-      isVibrating: stored.isVibrating !== false,
-      isLoudnessEven: stored.isLoudnessEven === true,
-    };
-  } catch {
-    return null;
-  }
+function parseOptions(value: unknown): DownloadOptions | null {
+  const stored = value as Partial<Record<keyof DownloadOptions, unknown>> | null;
+  if (typeof stored !== "object" || stored === null) return null;
+  const nameParts = knownValues(stored.nameParts, NAME_PARTS, []);
+  return {
+    playsEverywhere: stored.playsEverywhere === true,
+    isSkippingSegments: stored.isSkippingSegments === true,
+    segmentKinds: knownValues(stored.segmentKinds, SEGMENT_KINDS, DEFAULT_DOWNLOAD_OPTIONS.segmentKinds),
+    nameParts: nameParts.length > 0 ? nameParts : DEFAULT_DOWNLOAD_OPTIONS.nameParts,
+    isNumberingPlaylists: stored.isNumberingPlaylists === true,
+    hasPlaylistFolders: stored.hasPlaylistFolders === true,
+    isPrivate: stored.isPrivate === true,
+    isVibrating: stored.isVibrating !== false,
+    isLoudnessEven: stored.isLoudnessEven === true,
+  };
 }
 
-const optionsSetting = createPersistedSetting<DownloadOptions>("contentdownloader.downloadOptions", {
+const optionsSetting = createJsonSetting<DownloadOptions>("contentdownloader.downloadOptions", {
   fallback: DEFAULT_DOWNLOAD_OPTIONS,
   parse: parseOptions,
-  serialize: (value) => JSON.stringify(value),
 });
 
-const listeners = new Set<(options: DownloadOptions) => void>();
+const sharedOptions = createSharedSetting(optionsSetting, DEFAULT_DOWNLOAD_OPTIONS);
 
 export const loadDownloadOptions = optionsSetting.load;
 
 /** Stores the options and shows them wherever they are used. */
-export async function saveDownloadOptions(options: DownloadOptions): Promise<void> {
-  listeners.forEach((listener) => listener(options));
-  await optionsSetting.save(options);
-}
+export const saveDownloadOptions = sharedOptions.save;
 
 /** The kinds to cut out of the next download, none while that is off. */
 export function segmentsToSkip({ isSkippingSegments, segmentKinds }: DownloadOptions): SegmentKind[] {
   return isSkippingSegments ? segmentKinds : [];
 }
 
-export function useDownloadOptions(): DownloadOptions {
-  const [options, setOptions] = useState(DEFAULT_DOWNLOAD_OPTIONS);
-  useStoredSetting(loadDownloadOptions, setOptions);
-  useEffect(() => {
-    listeners.add(setOptions);
-    return () => void listeners.delete(setOptions);
-  }, []);
-  return options;
-}
+export const useDownloadOptions = sharedOptions.useValue;

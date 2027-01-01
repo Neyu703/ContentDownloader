@@ -1,12 +1,11 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { useStoredSetting } from "../lib/restoredSettings";
 import {
-  DEBUG_FIELD_IDS,
+  allDebugFields,
   DEFAULT_DISPLAY_PREFERENCES,
   loadDisplayPreferences,
   saveDisplayPreferences,
   type DebugFieldId,
-  type DebugFieldsVisibility,
   type DisplayPreferences,
   type SizeLevel,
 } from "./displayPreferences";
@@ -55,8 +54,7 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
   }
 
   function setAllDebugFieldsVisible(visible: boolean): void {
-    const debugFields = Object.fromEntries(DEBUG_FIELD_IDS.map((id) => [id, visible])) as DebugFieldsVisibility;
-    persist({ ...preferences, debugFields });
+    persist({ ...preferences, debugFields: allDebugFields(visible) });
   }
 
   const value = useMemo(

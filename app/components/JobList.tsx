@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Button, EmptyState, Fold, UndoBar } from "@neyu703/react-lib/native";
+import { Button, EmptyState, Fold, UndoBar, useNow } from "@neyu703/react-lib/native";
 import { downloader } from "../downloader";
 import type { JobState } from "../downloader/types";
 import type { JobListState } from "../hooks/useJobList";
 import { useColumns } from "../hooks/useColumns";
 import { useIsFirstStart } from "../hooks/useIsFirstStart";
-import { useNow } from "../hooks/useNow";
 import { isActivePhase, isFinishedPhase } from "../lib/format";
 import { useStyles } from "../styles/useStyles";
 import { FirstSteps } from "./FirstSteps";
@@ -52,7 +51,7 @@ export function JobList({
   const unfinishedCount = visibleJobs.filter((job) => !isFinishedPhase(job.phase)).length;
   const failedJobs = visibleJobs.filter((job) => job.phase === "error");
   const nextInLineId = visibleJobs.find((job) => job.phase === "queued")?.id;
-  const now = useNow(visibleJobs.some((job) => isActivePhase(job.phase)));
+  const now = useNow(visibleJobs.some((job) => isActivePhase(job.phase)) ? 1000 : null);
   const stacks = useColumns(
     groupJobs(list.jobs).map((entry) => ({ ...entry, isVisible: entry.jobs.some((job) => !list.dismissedIds.has(job.id)) })),
     columns

@@ -1,8 +1,8 @@
 import { Platform, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
+import { Icon } from "./Icon";
 
 const STEPS = [
   { icon: "link", textKey: Platform.select({ web: "firstSteps.linkWeb", default: "firstSteps.link" }) },
@@ -19,7 +19,7 @@ export function FirstSteps() {
     <View style={styles.firstSteps} role="list">
       {STEPS.map(({ icon, textKey }) => (
         <View key={textKey} style={styles.firstStep} role="listitem">
-          <Ionicons name={icon} size={20} color={colors.accent} />
+          <Icon name={icon} size={20} color={colors.accent} />
           <Text style={styles.firstStepText}>{translate(textKey)}</Text>
         </View>
       ))}

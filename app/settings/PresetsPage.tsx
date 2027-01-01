@@ -8,6 +8,7 @@ import { savePresets, usePresets, withoutPreset, withPreset, type Preset } from 
 import type { MediaFormat } from "../downloader/types";
 import { generateGroupId } from "../lib/format";
 import { useStyles } from "../styles/useStyles";
+import { TILE } from "./SettingsRow";
 
 const MAX_NAME_LENGTH = 24;
 const FIRST_QUALITIES: Record<MediaFormat, string> = { audio: "320", video: "best" };
@@ -60,7 +61,7 @@ export function PresetsPage() {
         <ListRow
           label={translate("presets.add")}
           icon="add"
-          iconColor="#5459e8"
+          iconColor={TILE.indigo}
           onClick={() => open({ id: generateGroupId(), name: "", format: "audio", quality: FIRST_QUALITIES.audio, folder: "" })}
         />
       </ListGroup>

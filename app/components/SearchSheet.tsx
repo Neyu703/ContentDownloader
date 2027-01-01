@@ -1,11 +1,10 @@
 import { FlatList, Image, Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Button, EmptyState, Loading, Notice, Segmented, Sheet, SkeletonGrid } from "@neyu703/react-lib/native";
+import { Button, EmptyState, Loading, Notice, Segmented, Sheet, SkeletonGrid, withFeedback } from "@neyu703/react-lib/native";
 import { SEARCH_SITES, type PlaylistEntry } from "../downloader/types";
 import type { MediaSearch } from "../hooks/useMediaSearch";
 import { formatDuration, hasPositiveDuration } from "../lib/format";
 import { displayTitle } from "../lib/title";
-import { withFeedback } from "../styles/interactive";
 import { useLineLimit } from "../hooks/useLineLimit";
 import { useStyles } from "../styles/useStyles";
 
@@ -15,7 +14,7 @@ function ResultRow({ entry, onPick }: { entry: PlaylistEntry; onPick: () => void
   const details = [entry.uploader, hasPositiveDuration(entry.duration) ? formatDuration(entry.duration) : null].filter(Boolean).join(" · ");
   return (
     <Pressable
-      style={withFeedback(styles, styles.playlistEntryRow)}
+      style={withFeedback(styles.playlistEntryRow)}
       onPress={onPick}
       accessibilityRole="button"
       accessibilityLabel={[displayTitle(entry.title), details].filter(Boolean).join(", ")}

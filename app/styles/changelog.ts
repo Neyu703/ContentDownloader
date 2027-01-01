@@ -23,10 +23,5 @@ export function makeChangelogStyles(colors: ThemeColors) {
       fontWeight: "700",
       fontSize: 15,
     },
-    changelogLine: {
-      color: colors.textSecondary,
-      fontSize: 14,
-      lineHeight: 20,
-    },
   } as const;
 }

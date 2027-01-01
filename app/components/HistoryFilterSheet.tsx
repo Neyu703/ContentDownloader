@@ -1,7 +1,7 @@
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Button, ListRow, Segmented, Sheet } from "@neyu703/react-lib/native";
-import { NO_FILTER, type HistoryFilter, type HistorySort } from "../lib/historyFilter";
+import { NO_FILTER, siteName, type HistoryFilter, type HistorySort } from "../lib/historyFilter";
 import { useStyles } from "../styles/useStyles";
 
 type FormatChoice = "all" | "audio" | "video";
@@ -16,14 +16,12 @@ export function HistoryFilterSheet({
   filter,
   onChange,
   sites,
-  siteName,
 }: {
   visible: boolean;
   onClose: () => void;
   filter: HistoryFilter;
   onChange: (filter: HistoryFilter) => void;
   sites: string[];
-  siteName: (site: string) => string;
 }) {
   const styles = useStyles();
   const { t: translate } = useTranslation();
@@ -62,7 +60,7 @@ export function HistoryFilterSheet({
           <Text style={styles.label}>{translate("history.site")}</Text>
           <View accessibilityRole="radiogroup" accessibilityLabel={translate("history.site")}>
             {siteRow(null, translate("history.allSites"))}
-            {sites.map((site) => siteRow(site, siteName(site)))}
+            {sites.map((site) => siteRow(site, siteName(site, translate)))}
           </View>
         </View>
       )}

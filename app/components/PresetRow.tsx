@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { withFeedback } from "@neyu703/react-lib/native";
 import type { Preset, Presets } from "../downloader/presets";
-import { withFeedback } from "../styles/interactive";
 import { useLineLimit } from "../hooks/useLineLimit";
 import { useStyles } from "../styles/useStyles";
 
@@ -17,7 +17,7 @@ export function PresetRow({ presets, onPick }: { presets: Presets; onPick: (pres
         return (
           <Pressable
             key={preset.id}
-            style={withFeedback(styles, isActive ? [styles.preset, styles.presetActive] : styles.preset)}
+            style={withFeedback(isActive ? [styles.preset, styles.presetActive] : styles.preset)}
             onPress={() => onPick(isActive ? null : preset)}
             hitSlop={4}
             accessibilityRole="button"

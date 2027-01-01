@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
-import { AUDIO_QUALITIES, VIDEO_QUALITIES } from "../lib/format";
-import { createPersistedSetting } from "../lib/persistedSetting";
-import { useStoredSetting } from "../lib/restoredSettings";
+import { QUALITIES } from "../lib/format";
+import { createJsonSetting } from "../lib/persistedSetting";
+import { createSharedSetting } from "../lib/sharedSetting";
 import type { MediaFormat } from "./types";
 
 /** A format, quality and folder that are chosen together with one tap. */
@@ -26,43 +25,23 @@ function isPreset(value: unknown): value is Preset {
   if (typeof value !== "object" || value === null) return false;
   const { id, name, format, quality, folder } = value as Partial<Record<keyof Preset, unknown>>;
   if (typeof id !== "string" || typeof name !== "string" || typeof folder !== "string") return false;
-  const qualities: readonly unknown[] = format === "audio" ? AUDIO_QUALITIES : format === "video" ? VIDEO_QUALITIES : [];
-  return qualities.includes(quality);
+  return (format === "audio" || format === "video") && typeof quality === "string" && QUALITIES[format].includes(quality);
 }
 
-function parsePresets(raw: string): Presets | null {
-  try {
-    const { list, activeId } = JSON.parse(raw) as Partial<Record<keyof Presets, unknown>>;
-    const known = Array.isArray(list) ? list.filter(isPreset) : [];
-    return { list: known, activeId: known.find(({ id }) => id === activeId)?.id ?? null };
-  } catch {
-    return null;
-  }
+function parsePresets(value: unknown): Presets {
+  const { list, activeId } = value as Partial<Record<keyof Presets, unknown>>;
+  const known = Array.isArray(list) ? list.filter(isPreset) : [];
+  return { list: known, activeId: known.find(({ id }) => id === activeId)?.id ?? null };
 }
 
-const presetsSetting = createPersistedSetting<Presets>("contentdownloader.presets", {
-  fallback: NO_PRESETS,
-  parse: parsePresets,
-  serialize: (value) => JSON.stringify(value),
-});
+const presetsSetting = createJsonSetting<Presets>("contentdownloader.presets", { fallback: NO_PRESETS, parse: parsePresets });
 
-const listeners = new Set<(presets: Presets) => void>();
+const sharedPresets = createSharedSetting(presetsSetting, NO_PRESETS);
 
 /** Stores the presets and shows them wherever they are used. */
-export async function savePresets(presets: Presets): Promise<void> {
-  listeners.forEach((listener) => listener(presets));
-  await presetsSetting.save(presets);
-}
+export const savePresets = sharedPresets.save;
 
-export function usePresets(): Presets {
-  const [presets, setPresets] = useState(NO_PRESETS);
-  useStoredSetting(presetsSetting.load, setPresets);
-  useEffect(() => {
-    listeners.add(setPresets);
-    return () => void listeners.delete(setPresets);
-  }, []);
-  return presets;
-}
+export const usePresets = sharedPresets.useValue;
 
 /** With this preset changed, or added if it is new. */
 export function withPreset({ list, activeId }: Presets, preset: Preset): Presets {

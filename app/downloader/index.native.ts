@@ -291,36 +291,17 @@ export const downloader: Downloader = {
     await Ytdlp.saveThumbnail(thumbnail, sanitizeFilename(displayTitle(title) ?? "thumbnail"));
   },
 
-  async getAutoSave() {
-    return Ytdlp.getAutoSave();
-  },
-
-  async setAutoSave(isOn: boolean) {
-    await Ytdlp.setAutoSave(isOn);
-  },
-
-  async pickDownloadsFolder() {
-    return Ytdlp.pickDownloadsFolder();
-  },
-
-  async getDownloadsFolderName() {
-    return Ytdlp.getDownloadsFolderName();
-  },
-
-  async resetDownloadsFolder() {
-    await Ytdlp.resetDownloadsFolder();
-  },
-
-  async importCookies(cookiesText: string) {
-    await Ytdlp.importCookies(cookiesText);
-  },
+  getAutoSave: () => Ytdlp.getAutoSave(),
+  setAutoSave: (isOn: boolean) => Ytdlp.setAutoSave(isOn),
+  pickDownloadsFolder: () => Ytdlp.pickDownloadsFolder(),
+  getDownloadsFolderName: () => Ytdlp.getDownloadsFolderName(),
+  resetDownloadsFolder: () => Ytdlp.resetDownloadsFolder(),
+  importCookies: (cookiesText: string) => Ytdlp.importCookies(cookiesText),
 
   async getCookiesStatus() {
     const sites = await Ytdlp.getCookieSites();
     return { present: sites.length > 0, sites, updatedAt: null };
   },
 
-  async clearCookies(site) {
-    await Ytdlp.clearCookies(site ?? null);
-  },
+  clearCookies: (site) => Ytdlp.clearCookies(site ?? null),
 };

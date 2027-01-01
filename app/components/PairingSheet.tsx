@@ -40,7 +40,7 @@ export function PairingSheet() {
   const isDisabled = isPairing || code.trim() === "";
   return (
     <Sheet open={isOpen} onClose={() => setIsOpen(false)} title={translate("pairing.title")}>
-      <Text style={styles.cookieImportStep}>{translate("pairing.body")}</Text>
+      <Text style={styles.bodyText}>{translate("pairing.body")}</Text>
       <Field>
         {(input) => (
           <TextInput

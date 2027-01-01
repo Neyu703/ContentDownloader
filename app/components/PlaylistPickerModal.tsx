@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FlatList, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Button, Notice, SearchField, Sheet } from "@neyu703/react-lib/native";
@@ -67,9 +67,9 @@ export function PlaylistPickerModal({
     // Not `onLoadMore`: it is a new function with every render.
   }, [isRestWanted, loadedCount]);
 
-  const visibleIndexes = (picker?.info.entries ?? []).flatMap((entry, index) =>
-    fold(displayTitle(entry.title)).includes(fold(query.trim())) ? [index] : []
-  );
+  const foldedTitles = useMemo(() => (picker?.info.entries ?? []).map((entry) => fold(displayTitle(entry.title))), [picker?.info.entries]);
+  const foldedQuery = fold(query.trim());
+  const visibleIndexes = foldedTitles.flatMap((title, index) => (title.includes(foldedQuery) ? [index] : []));
 
   function handleEntryPress(index: number) {
     if (!range) onToggleEntry(index);

@@ -1,4 +1,5 @@
-import { createPersistedSetting } from "./persistedSetting";
+import { createJsonSetting } from "./persistedSetting";
+import { createSerialQueue } from "./serialQueue";
 import { loadHistory, type HistoryEntry } from "./downloadHistory";
 import { siteOf } from "./historyFilter";
 
@@ -19,17 +20,12 @@ type CountedEntry = Pick<HistoryEntry, "id" | "url" | "format" | "quality" | "co
 const isCounts = (value: unknown): value is Counts =>
   typeof value === "object" && value !== null && Object.values(value).every((count) => typeof count === "number");
 
-const setting = createPersistedSetting<Statistics | null>("contentdownloader.statistics", {
+const setting = createJsonSetting<Statistics | null>("contentdownloader.statistics", {
   fallback: null,
-  parse: (raw) => {
-    try {
-      const { since, kinds, sites } = JSON.parse(raw) as Record<string, unknown>;
-      return typeof since === "number" && isCounts(kinds) && isCounts(sites) ? { since, kinds, sites } : null;
-    } catch {
-      return null;
-    }
+  parse: (value) => {
+    const { since, kinds, sites } = value as Record<string, unknown>;
+    return typeof since === "number" && isCounts(kinds) && isCounts(sites) ? { since, kinds, sites } : null;
   },
-  serialize: (value) => JSON.stringify(value),
 });
 
 function add(statistics: Statistics, entries: CountedEntry[]): Statistics {
@@ -53,7 +49,7 @@ export async function loadStatistics(): Promise<Statistics> {
   return (await setting.load()) ?? add(empty(), await loadHistory());
 }
 
-let pendingChange: Promise<void> = Promise.resolve();
+const serialised = createSerialQueue();
 
 /** Counts finished downloads, one call after another, as two at once would overwrite each other. */
 export function countDownloads(entries: CountedEntry[]): Promise<void> {
@@ -65,8 +61,7 @@ export function countDownloads(entries: CountedEntry[]): Promise<void> {
     await setting.save(add(before, entries));
   };
   // A device that is full or a browser that blocks storage costs the count, nothing else.
-  pendingChange = pendingChange.then(count).catch(() => {});
-  return pendingChange;
+  return serialised(count).catch(() => {});
 }
 
 /** Starts again at zero. */

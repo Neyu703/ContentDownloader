@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { Animated, Image, Pressable, Text, TextInput, View } from "react-native";
+import { useRef, useState } from "react";
+import { Image, Pressable, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Button, Fold, IconButton, ListRow, Notice, ProgressBar, useReducedMotion } from "@neyu703/react-lib/native";
+import { Button, Fold, IconButton, ListRow, Notice, ProgressBar, withFeedback } from "@neyu703/react-lib/native";
 import type { JobPhase, JobState } from "../downloader/types";
 import { SIZE_SCALE_FACTORS } from "../display/displayPreferences";
 import { useDisplayPreferences } from "../display/DisplayPreferencesContext";
@@ -19,8 +19,7 @@ import {
 import { displayTitle } from "../lib/title";
 import { wholeOf } from "../lib/tracks";
 import { Pop } from "../motion/Pop";
-import { EASE_OUT, NATIVE_DRIVER, OPEN_MS } from "../motion/tokens";
-import { withFeedback } from "../styles/interactive";
+import { Turn } from "../motion/Turn";
 import { useLineLimit } from "../hooks/useLineLimit";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
@@ -77,7 +76,6 @@ export function JobCard({
   const lines = useLineLimit();
   const { t: translate } = useTranslation();
   const { colors } = useTheme();
-  const isReduced = useReducedMotion();
   const { preferences } = useDisplayPreferences();
   const debugFields = preferences.debugFields;
   const jobScale = SIZE_SCALE_FACTORS[preferences.jobCardSize];
@@ -90,7 +88,6 @@ export function JobCard({
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isTagsOpen, setIsTagsOpen] = useState(false);
-  const chevronTurn = useRef(new Animated.Value(0)).current;
   // Only a download that finishes while it is on screen celebrates; the first state is just shown.
   const startPhase = useRef(job.phase).current;
   const isFinished = isFinishedPhase(job.phase);
@@ -104,60 +101,33 @@ export function JobCard({
   const etaLabel = job.etaSeconds != null && job.etaSeconds > 0 ? formatSecondsShort(job.etaSeconds) : null;
   const extLabel = (job.ext ?? "").toUpperCase();
   const statusText = job.lastLineKey ? translate(job.lastLineKey, job.lastLineParams) : job.lastLine;
-  // One entry per debug field — single source of truth for both "is there anything to show at
-  // all" (hasDebugInfo below) and the actual rendered lines, instead of maintaining the same
-  // per-field visibility conditions in two separate places.
-  const debugLines: { id: string; visible: boolean; text: string; numberOfLines?: number }[] = [
-    {
-      id: "progress",
-      visible: job.progress != null && debugFields.progress,
-      text: translate("jobCard.progressLabel", { percent: job.progress?.toFixed(1) ?? "" }),
-    },
-    {
-      id: "downloaded",
-      visible: job.totalMB != null && debugFields.downloaded,
-      text: translate("jobCard.downloadedLabel", {
-        downloaded: job.downloadedMB != null ? formatMB(job.downloadedMB) : translate("jobCard.downloadedUnknown"),
-        total: job.totalMB != null ? formatMB(job.totalMB) : "",
-      }),
-    },
-    {
-      id: "estimatedSize",
-      visible: estimatedFinalMB != null && debugFields.estimatedSize,
-      text: translate("jobCard.estimatedSizeLabel", { size: estimatedFinalMB != null ? formatMB(estimatedFinalMB) : "" }),
-    },
-    {
-      id: "speed",
-      visible: job.speedMBs != null && debugFields.speed,
-      text: translate("jobCard.speedLabel", { speed: job.speedMBs?.toFixed(2) ?? "" }),
-    },
-    {
-      id: "eta",
-      visible: etaLabel != null && debugFields.eta,
-      text: translate("jobCard.etaLabel", { eta: etaLabel ?? "" }),
-    },
-    {
-      id: "runningSince",
-      visible: debugFields.runningSince,
-      text: translate("jobCard.runningSinceLabel", { elapsed: formatElapsed(now - job.createdAt) }),
-    },
-    { id: "rawStatus", visible: statusText !== "" && debugFields.rawStatus, text: statusText, numberOfLines: 1 },
-  ];
-  // "Running since" alone still isn't informative enough to justify showing the toggle (same
-  // reasoning as before display preferences existed) — excluded here even when enabled, but its
-  // own line above is still gated by the preference once the box is showing for another reason.
-  const hasDebugInfo = debugLines.some((line) => line.id !== "runningSince" && line.visible);
+  // One entry per debug field that is switched on and has something to say, so that the toggle and the box agree.
+  const debugLines = [
+    debugFields.progress && job.progress != null && { id: "progress", text: translate("jobCard.progressLabel", { percent: job.progress.toFixed(1) }) },
+    debugFields.downloaded &&
+      job.totalMB != null && {
+        id: "downloaded",
+        text: translate("jobCard.downloadedLabel", {
+          downloaded: job.downloadedMB != null ? formatMB(job.downloadedMB) : translate("jobCard.downloadedUnknown"),
+          total: formatMB(job.totalMB),
+        }),
+      },
+    debugFields.estimatedSize &&
+      estimatedFinalMB != null && { id: "estimatedSize", text: translate("jobCard.estimatedSizeLabel", { size: formatMB(estimatedFinalMB) }) },
+    debugFields.speed && job.speedMBs != null && { id: "speed", text: translate("jobCard.speedLabel", { speed: job.speedMBs.toFixed(2) }) },
+    debugFields.eta && etaLabel != null && { id: "eta", text: translate("jobCard.etaLabel", { eta: etaLabel }) },
+    debugFields.runningSince && { id: "runningSince", text: translate("jobCard.runningSinceLabel", { elapsed: formatElapsed(now - job.createdAt) }) },
+    debugFields.rawStatus && statusText !== "" && { id: "rawStatus", text: statusText, numberOfLines: 1 },
+  ].filter((line) => line !== false);
+  // "Running since" alone is not informative enough to justify showing the toggle.
+  const hasDebugInfo = debugLines.some((line) => line.id !== "runningSince");
   // Speed and ETA under the bar, whichever the user still has visible.
-  const coreSpeedValue = debugFields.speed && job.speedMBs != null ? job.speedMBs.toFixed(2) : null;
-  const coreEtaValue = debugFields.eta ? etaLabel : null;
-  const coreLineText =
-    coreSpeedValue != null && coreEtaValue != null
-      ? translate("jobCard.coreLineBoth", { speed: coreSpeedValue, eta: coreEtaValue })
-      : coreSpeedValue != null
-        ? translate("jobCard.coreLineSpeedOnly", { speed: coreSpeedValue })
-        : coreEtaValue != null
-          ? translate("jobCard.coreLineEtaOnly", { eta: coreEtaValue })
-          : null;
+  const coreLineText = [
+    debugFields.speed && job.speedMBs != null && translate("jobCard.coreLineSpeedOnly", { speed: job.speedMBs.toFixed(2) }),
+    debugFields.eta && etaLabel != null && translate("jobCard.coreLineEtaOnly", { eta: etaLabel }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   // Several cards have the same buttons, so each one also says which download it belongs to.
   const actionLabel = (action: string): string =>
     translate("jobCard.actionAccessibilityLabel", { action, title: displayTitle(job.title) ?? job.url });
@@ -194,15 +164,6 @@ export function JobCard({
       {job.progress !== null && <Text style={styles.statusPercent}>{Math.round(job.progress)} %</Text>}
     </>
   );
-
-  useEffect(() => {
-    Animated.timing(chevronTurn, {
-      toValue: isDetailsExpanded ? 1 : 0,
-      duration: isReduced ? 0 : OPEN_MS,
-      easing: EASE_OUT,
-      useNativeDriver: NATIVE_DRIVER,
-    }).start();
-  }, [isDetailsExpanded, isReduced, chevronTurn]);
 
   return (
     <View style={styles.jobCard}>
@@ -242,7 +203,7 @@ export function JobCard({
           <View style={styles.jobProgress}>
             {hasDebugInfo ? (
               <Pressable
-                style={withFeedback(styles, styles.statusRow)}
+                style={withFeedback(styles.statusRow)}
                 onPress={() => setIsDetailsExpanded((expanded) => !expanded)}
                 accessibilityLabel={translate(isDetailsExpanded ? "jobCard.detailsCollapse" : "jobCard.detailsExpand")}
                 accessibilityRole="button"
@@ -250,11 +211,9 @@ export function JobCard({
                 hitSlop={10}
               >
                 {statusLine}
-                <Animated.View
-                  style={{ transform: [{ rotate: chevronTurn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "180deg"] }) }] }}
-                >
+                <Turn isTurned={isDetailsExpanded} angle="180deg">
                   <Icon name="chevron-down" size={16} color={colors.textMuted} />
-                </Animated.View>
+                </Turn>
               </Pressable>
             ) : (
               <View style={styles.statusRow}>{statusLine}</View>
@@ -286,13 +245,11 @@ export function JobCard({
             {job.hasStartedOver && <Text style={styles.statusFigures}>{translate("jobCard.startedOver")}</Text>}
             <Fold isOpen={hasDebugInfo && isDetailsExpanded}>
               <View testID="job-debug-box" style={styles.debugBox}>
-                {debugLines
-                  .filter((line) => line.visible)
-                  .map((line) => (
-                    <Text key={line.id} style={styles.debugLine} numberOfLines={line.numberOfLines}>
-                      {line.text}
-                    </Text>
-                  ))}
+                {debugLines.map((line) => (
+                  <Text key={line.id} style={styles.debugLine} numberOfLines={"numberOfLines" in line ? line.numberOfLines : undefined}>
+                    {line.text}
+                  </Text>
+                ))}
               </View>
             </Fold>
           </View>

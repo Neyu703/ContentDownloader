@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { SearchField } from "@neyu703/react-lib/native";
+import { SearchField, withFeedback } from "@neyu703/react-lib/native";
 import { useBackground } from "../backgrounds/BackgroundContext";
 import { Icon } from "../components/Icon";
 import { useAndroidBack } from "../hooks/useAndroidBack";
@@ -11,7 +11,6 @@ import { SettingsGroups } from "../settings/SettingsGroups";
 import { ADVANCED_GROUPS, MAIN_GROUPS, type PageId } from "../settings/settingsLayout";
 import { SettingsResults } from "../settings/SettingsResults";
 import { PAGE_TITLE_KEYS, useSettingsRows } from "../settings/useSettingsRows";
-import { withFeedback } from "../styles/interactive";
 import { MAX_TITLE_SCALE } from "../styles/settings";
 import { useStyles } from "../styles/useStyles";
 import { useTopInset } from "../styles/useInsets";
@@ -124,7 +123,7 @@ export function SettingsScreen() {
             <View style={[styles.settingsColumnContent, { paddingTop: 24 + topInset }]}>
               {hasBack && (
                 <Pressable
-                  style={withFeedback(styles, styles.settingsBack)}
+                  style={withFeedback(styles.settingsBack)}
                   onPress={goBack}
                   accessibilityRole="button"
                   accessibilityLabel={translate("settings.backTo", { page: previous })}

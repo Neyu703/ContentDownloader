@@ -165,7 +165,7 @@ export function CookieImportModal({ visible, onClose }: { visible: boolean; onCl
       )}
       {steps.map((step, index) => (
         <View key={index}>
-          <Text style={styles.cookieImportStep}>
+          <Text style={styles.bodyText}>
             {index + 1}. {step}
           </Text>
           {index === 0 && (
@@ -187,7 +187,7 @@ export function CookieImportModal({ visible, onClose }: { visible: boolean; onCl
         <Text style={styles.cookieImportDropOr}>{translate("cookieImport.dropOr")}</Text>
         <Button onClick={handlePickFile}>{translate("cookieImport.pickFileButton")}</Button>
       </View>
-      <Text style={styles.cookieImportStep}>{translate("cookieImport.manualPasteLabel")}</Text>
+      <Text style={styles.bodyText}>{translate("cookieImport.manualPasteLabel")}</Text>
       <Field>
         {(input) => (
           <>

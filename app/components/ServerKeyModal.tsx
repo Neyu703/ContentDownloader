@@ -37,7 +37,7 @@ export function ServerKeyModal({ visible, onClose }: { visible: boolean; onClose
 
   return (
     <Sheet open={visible} onClose={onClose} title={translate("serverKey.title")}>
-      <Text style={styles.cookieImportStep}>{translate("serverKey.body")}</Text>
+      <Text style={styles.bodyText}>{translate("serverKey.body")}</Text>
       <Field>
         {(input) => (
           <TextInput

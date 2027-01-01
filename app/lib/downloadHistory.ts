@@ -1,4 +1,5 @@
-import { createPersistedSetting } from "./persistedSetting";
+import { createJsonSetting } from "./persistedSetting";
+import { createSerialQueue } from "./serialQueue";
 import type { ClipRange, MediaExt, MediaFormat } from "../downloader/types";
 import { isClipRange } from "./clip";
 import { isMediaExt } from "./format";
@@ -48,32 +49,18 @@ export function isHistoryEntry(value: unknown): value is HistoryEntry {
   );
 }
 
-const historySetting = createPersistedSetting<HistoryEntry[]>("contentdownloader.downloadHistory", {
+const historySetting = createJsonSetting<HistoryEntry[]>("contentdownloader.downloadHistory", {
   fallback: [],
   // Filters out individual corrupt/old-shape entries instead of discarding the whole list on one
   // bad entry — unlike formatPreference's single-object fallback, one bad row shouldn't wipe 199 good ones.
-  parse: (raw) => {
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.filter(isHistoryEntry) : [];
-    } catch {
-      return [];
-    }
-  },
-  serialize: (value) => JSON.stringify(value),
+  parse: (value) => (Array.isArray(value) ? value.filter(isHistoryEntry) : []),
 });
-
-let pendingChange: Promise<unknown> = Promise.resolve();
 
 /**
  * Appending and removing are read-modify-write, so they run one after another; otherwise two jobs
  * finishing together would overwrite each other. A failure rejects for its own caller only.
  */
-function serialised(change: () => Promise<void>): Promise<void> {
-  const result = pendingChange.then(change);
-  pendingChange = result.catch(() => {});
-  return result;
-}
+const serialised = createSerialQueue();
 
 /** Reads the saved download history, oldest first. */
 export const loadHistory = historySetting.load;

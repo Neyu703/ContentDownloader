@@ -279,7 +279,7 @@ export function HistoryScreen() {
             isRestored={restoredIds.has(item.id)}
             isSubmitting={redownloadingId === item.id}
             isLocked={redownloadingId !== null}
-            selection={selectedIds ? (selectedIds.has(item.id) ? "selected" : "unselected") : undefined}
+            isSelected={selectedIds?.has(item.id)}
             actions={rowActions}
           />
         )}
@@ -346,7 +346,6 @@ export function HistoryScreen() {
         filter={filter}
         onChange={setFilter}
         sites={sites}
-        siteName={(site) => siteName(site, translate)}
       />
       <MediaActionsSheet
         item={actionsEntry}

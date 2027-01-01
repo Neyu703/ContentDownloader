@@ -1,4 +1,4 @@
-import { createPersistedSetting } from "../lib/persistedSetting";
+import { createJsonSetting } from "../lib/persistedSetting";
 
 export const NONE_BACKGROUND_ID = "none";
 
@@ -19,19 +19,9 @@ function isBackgroundSetting(value: unknown): value is BackgroundSetting {
   );
 }
 
-const backgroundSetting = createPersistedSetting<BackgroundSetting>("contentdownloader.backgroundSetting", {
+const backgroundSetting = createJsonSetting<BackgroundSetting>("contentdownloader.backgroundSetting", {
   fallback: DEFAULT_SETTING,
-  // JSON.parse can throw on a corrupted stored value, unlike the plain string-union checks other
-  // preferences use — swallow that here so load() still resolves to the fallback instead of rejecting.
-  parse: (raw) => {
-    try {
-      const parsed = JSON.parse(raw);
-      return isBackgroundSetting(parsed) ? parsed : null;
-    } catch {
-      return null;
-    }
-  },
-  serialize: (value) => JSON.stringify(value),
+  parse: (value) => (isBackgroundSetting(value) ? value : null),
 });
 
 /** Reads the user's saved background preference, defaulting to "none" if none was ever saved. */

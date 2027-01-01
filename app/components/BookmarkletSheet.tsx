@@ -15,8 +15,8 @@ export function BookmarkletSheet({ isOpen, onClose }: { isOpen: boolean; onClose
 
   return (
     <Sheet open={isOpen} onClose={onClose} title={translate("bookmarklet.title")}>
-      <Text style={styles.cookieImportStep}>{translate("bookmarklet.body")}</Text>
-      <Text style={styles.cookieImportStep}>{translate("bookmarklet.drag")}</Text>
+      <Text style={styles.bodyText}>{translate("bookmarklet.body")}</Text>
+      <Text style={styles.bodyText}>{translate("bookmarklet.drag")}</Text>
       <View style={styles.bookmarkletRow}>
         <Text
           style={styles.bookmarklet}
@@ -29,7 +29,7 @@ export function BookmarkletSheet({ isOpen, onClose }: { isOpen: boolean; onClose
           {translate("bookmarklet.name")}
         </Text>
       </View>
-      <Text style={styles.cookieImportStep}>{translate("bookmarklet.copyHint")}</Text>
+      <Text style={styles.bodyText}>{translate("bookmarklet.copyHint")}</Text>
       <Button icon="copy-outline" onClick={() => void Clipboard.setStringAsync(bookmarklet).then(setHasCopied)}>
         {translate("bookmarklet.copy")}
       </Button>

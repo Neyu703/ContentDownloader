@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
+import { withFeedback } from "@neyu703/react-lib/native";
 import { Icon } from "../components/Icon";
-import { withFeedback } from "../styles/interactive";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
 
@@ -39,7 +39,7 @@ export function ChoiceCard({
   const { colors } = useTheme();
   return (
     <Pressable
-      style={withFeedback(styles, styles.galleryCard)}
+      style={withFeedback(styles.galleryCard)}
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityLabel={hint ? `${name}, ${hint}` : name}

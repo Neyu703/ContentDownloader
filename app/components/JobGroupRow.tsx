@@ -1,7 +1,7 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import { Animated, Pressable, Text, View } from "react-native";
+import type { ReactNode } from "react";
+import { Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Button, Fold, IconButton, ProgressBar, useReducedMotion } from "@neyu703/react-lib/native";
+import { Button, Fold, IconButton, ProgressBar, withFeedback } from "@neyu703/react-lib/native";
 import { SIZE_SCALE_FACTORS } from "../display/displayPreferences";
 import { useDisplayPreferences } from "../display/DisplayPreferencesContext";
 import { downloader } from "../downloader";
@@ -9,8 +9,7 @@ import type { JobState } from "../downloader/types";
 import { isFinishedPhase } from "../lib/format";
 import { displayTitle } from "../lib/title";
 import { SwipeAway } from "../motion/SwipeAway";
-import { EASE_OUT, NATIVE_DRIVER, OPEN_MS } from "../motion/tokens";
-import { withFeedback } from "../styles/interactive";
+import { Turn } from "../motion/Turn";
 import { useLineLimit } from "../hooks/useLineLimit";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
@@ -61,8 +60,6 @@ export function JobGroupRow({
   const { t: translate } = useTranslation();
   const { preferences } = useDisplayPreferences();
   const scale = SIZE_SCALE_FACTORS[preferences.jobCardSize];
-  const isReduced = useReducedMotion();
-  const turn = useRef(new Animated.Value(isOpen ? 1 : 0)).current;
 
   const title = displayTitle(jobs[0].groupTitle) ?? translate("home.defaultPlaylistTitle");
   const running = jobs.filter((job) => !isFinishedPhase(job.phase));
@@ -81,10 +78,6 @@ export function JobGroupRow({
     hasEnded && done.length > 0 && unsaved.length === 0 && translate("jobGroup.allSaved"),
   ].filter(Boolean);
 
-  useEffect(() => {
-    Animated.timing(turn, { toValue: isOpen ? 1 : 0, duration: isReduced ? 0 : OPEN_MS, easing: EASE_OUT, useNativeDriver: NATIVE_DRIVER }).start();
-  }, [isOpen, isReduced, turn]);
-
   return (
     <Fold isOpen={!isDismissed} startsOpen={startsOpen}>
       {!isFirst && <View style={styles.settingsSeparator} />}
@@ -92,16 +85,16 @@ export function JobGroupRow({
         <View style={styles.jobCard}>
           <View style={styles.jobHeader}>
             <Pressable
-              style={withFeedback(styles, [styles.jobHeader, styles.jobGroupToggle])}
+              style={withFeedback([styles.jobHeader, styles.jobGroupToggle])}
               onPress={onToggle}
               accessibilityRole="button"
               accessibilityLabel={`${title}, ${summary.join(", ")}`}
               accessibilityHint={translate(isOpen ? "jobGroup.close" : "jobGroup.open")}
               aria-expanded={isOpen}
             >
-              <Animated.View style={{ transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "90deg"] }) }] }}>
+              <Turn isTurned={isOpen} angle="90deg">
                 <Icon name="chevron-forward" size={20 * scale} color={colors.textSecondary} />
-              </Animated.View>
+              </Turn>
               <View style={styles.jobHeaderInfo}>
                 <Text style={styles.jobTitle} numberOfLines={lines(2)}>
                   {title}

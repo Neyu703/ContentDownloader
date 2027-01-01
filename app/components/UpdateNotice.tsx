@@ -27,7 +27,7 @@ export function UpdateNotice() {
         {translate("update.title", { version: release.version })}
       </Text>
       {release.notes.slice(0, MAX_NOTES).map((note) => (
-        <Text key={note} style={styles.changelogLine} numberOfLines={2}>
+        <Text key={note} style={styles.bodyText} numberOfLines={2}>
           • {note}
         </Text>
       ))}

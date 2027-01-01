@@ -1,22 +1,22 @@
 import { Image, Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Button, IconButton } from "@neyu703/react-lib/native";
+import { Button, IconButton, withFeedback } from "@neyu703/react-lib/native";
 import { SIZE_SCALE_FACTORS } from "../display/displayPreferences";
 import { useDisplayPreferences } from "../display/DisplayPreferencesContext";
 import type { HistoryEntry } from "../lib/downloadHistory";
 import { displayTitle } from "../lib/title";
 import { Pop } from "../motion/Pop";
-import { withFeedback } from "../styles/interactive";
 import { useLineLimit } from "../hooks/useLineLimit";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
+import { CheckMark } from "./CheckMark";
 import { Icon } from "./Icon";
 
 export function HistoryEntryCard({
   entry,
   isSubmitting,
   isLocked,
-  selection,
+  isSelected,
   onRedownload,
   onTogglePin,
   onRemove,
@@ -29,7 +29,7 @@ export function HistoryEntryCard({
   /** Any download is being started, so no second one may be. */
   isLocked: boolean;
   /** Set while entries are being selected: the card is a checkbox then, without its own buttons. */
-  selection?: "selected" | "unselected";
+  isSelected?: boolean;
   onRedownload: () => void;
   onTogglePin: () => void;
   onRemove: () => void;
@@ -43,7 +43,6 @@ export function HistoryEntryCard({
   const { preferences } = useDisplayPreferences();
   const { t: translate, i18n } = useTranslation();
   const isPinned = Boolean(entry.pinned);
-  const isSelected = selection === "selected";
   const title = displayTitle(entry.title) ?? entry.url;
   const details = [
     isPinned ? translate("history.pinned") : null,
@@ -63,7 +62,7 @@ export function HistoryEntryCard({
     </>
   );
 
-  if (selection) {
+  if (isSelected !== undefined) {
     return (
       <Pressable
         style={[styles.jobCard, styles.historySelectable, isSelected && styles.historySelected]}
@@ -72,11 +71,7 @@ export function HistoryEntryCard({
         accessibilityLabel={title}
         aria-checked={isSelected}
       >
-        <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
-          <Pop isActive={isSelected} startsStill>
-            {isSelected && <Icon name="checkmark" size={18} color={colors.onAccent} />}
-          </Pop>
-        </View>
+        <CheckMark checked={isSelected} />
         {header}
       </Pressable>
     );
@@ -85,7 +80,7 @@ export function HistoryEntryCard({
   return (
     <View style={styles.jobCard}>
       <Pressable
-        style={withFeedback(styles, styles.jobHeader)}
+        style={withFeedback(styles.jobHeader)}
         onPress={onOpenActions}
         onLongPress={onSelect}
         accessibilityRole="button"

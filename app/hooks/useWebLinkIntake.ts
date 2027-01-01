@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { findLinks } from "../lib/links";
+import { useStableActions } from "./useStableActions";
 
 const LINK_TYPES = ["text/uri-list", "text/plain"];
 
@@ -21,8 +22,7 @@ function isDialogOpen(): boolean {
  */
 export function useWebLinkIntake(enabled: boolean, onLinks: (links: string) => void): boolean {
   const [isDragging, setIsDragging] = useState(false);
-  const onLinksRef = useRef(onLinks);
-  onLinksRef.current = onLinks;
+  const actions = useStableActions({ onLinks });
 
   useEffect(() => {
     if (Platform.OS !== "web" || !enabled) return;
@@ -33,7 +33,7 @@ export function useWebLinkIntake(enabled: boolean, onLinks: (links: string) => v
       const links = findLinks(data?.getData("text/uri-list") || data?.getData("text/plain") || "").join("\n");
       if (!links) return;
       event.preventDefault();
-      onLinksRef.current(links);
+      actions.onLinks(links);
     }
 
     function canDrop(event: DragEvent): boolean {
@@ -77,7 +77,7 @@ export function useWebLinkIntake(enabled: boolean, onLinks: (links: string) => v
       entries.forEach(([type, listener]) => document.removeEventListener(type, listener));
       setIsDragging(false);
     };
-  }, [enabled]);
+  }, [enabled, actions]);
 
   return isDragging;
 }
