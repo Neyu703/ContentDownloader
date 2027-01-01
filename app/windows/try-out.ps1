@@ -64,5 +64,9 @@ try {
   Assert (-not (Test-Path $program) -and -not (Test-Path "$folder\data")) 'leaves nothing behind'
 } catch {
   Get-Content "$folder\data\server.log" -ErrorAction SilentlyContinue
+  # Without a log it did not get far enough to write one.
+  Push-Location $folder
+  & "$folder\tools\node.exe" "$folder\server\start.js" '--quit'
+  Pop-Location
   throw
 }

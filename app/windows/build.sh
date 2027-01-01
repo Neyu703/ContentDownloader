@@ -43,7 +43,6 @@ echo "--js-runtimes node" > "$STAGE/tools/yt-dlp.conf"
 cd "$APP"
 pnpm exec tsc -p server/tsconfig.json --outDir "$STAGE/server"
 pnpm exec expo export -p web --output-dir "$STAGE/public"
-echo '{ "type": "module" }' > "$STAGE/package.json"
 # What the server imports, with what that needs itself.
 for name in yazl buffer-crc32 qrcode-generator; do cp -rL "../node_modules/$name" "$STAGE/node_modules/"; done
 cp ../LICENSE "$STAGE/licences/reaper.txt"

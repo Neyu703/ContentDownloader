@@ -44,7 +44,6 @@ LangString StillRunning ${LANG_GERMAN} "Reaper läuft noch und ließ sich nicht 
 ; Removes the program but nothing of the user's.
 !macro RemoveProgram
   Delete "$INSTDIR\Reaper.exe"
-  Delete "$INSTDIR\package.json"
   RMDir /r "$INSTDIR\licences"
   RMDir /r "$INSTDIR\node_modules"
   RMDir /r "$INSTDIR\public"
