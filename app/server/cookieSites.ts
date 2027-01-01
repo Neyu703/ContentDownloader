@@ -5,12 +5,17 @@ const HTTP_ONLY = "#HttpOnly_";
 /** Domains that belong to the login of another one. */
 const ALIASES: Record<string, string> = { "google.com": "youtube.com", "twitter.com": "x.com" };
 
+/** Below a country's two letters these belong to the ending, as in "co.uk". Mirrored in CookieSites.kt. */
+const SECOND_LEVEL = new Set(["com", "co", "org", "net", "ac", "gov", "edu", "or", "ne", "go", "gob"]);
+
 /** The site a line of a cookies.txt belongs to, such as "youtube.com", null if it holds no cookie. */
 function siteOf(line: string): string | null {
   const cookie = line.startsWith(HTTP_ONLY) ? line.slice(HTTP_ONLY.length) : line;
   const columns = cookie.split("\t");
   if (cookie.startsWith("#") || columns.length < COLUMNS) return null;
-  const site = columns[0].toLowerCase().split(".").filter(Boolean).slice(-2).join(".");
+  const labels = columns[0].toLowerCase().split(".").filter(Boolean);
+  const isTwoPartEnding = labels.at(-1)?.length === 2 && SECOND_LEVEL.has(labels.at(-2) ?? "");
+  const site = labels.slice(isTwoPartEnding ? -3 : -2).join(".");
   return ALIASES[site] ?? site;
 }
 

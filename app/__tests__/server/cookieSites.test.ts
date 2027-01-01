@@ -31,3 +31,9 @@ it("withoutNewSites drops what yt-dlp collected from other sites", () => {
   const refreshed = [HEADER, cookie(".x.com", "fresh"), cookie(".vimeo.com")].join("\n");
   expect(withoutNewSites(cookie(".x.com"), refreshed)).toBe([HEADER, cookie(".x.com", "fresh")].join("\n"));
 });
+
+it("keeps three labels for domains below a two-part ending", () => {
+  const line = (domain: string) => `${domain}\tTRUE\t/\tTRUE\t0\tn\tv`;
+  const text = [".www.bbc.co.uk", ".abc.net.au", "shop.example.co.jp", ".globo.com.br", ".bbc.org.uk", ".music.youtube.com", ".bit.ly", ".co.uk"].map(line).join("\n");
+  expect(cookieSites(text)).toEqual(["abc.net.au", "bbc.co.uk", "bbc.org.uk", "bit.ly", "co.uk", "example.co.jp", "globo.com.br", "youtube.com"]);
+});
