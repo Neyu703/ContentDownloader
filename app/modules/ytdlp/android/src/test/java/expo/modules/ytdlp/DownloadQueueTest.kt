@@ -584,6 +584,15 @@ class DownloadQueueTest {
         assertFalse(connects("127.0.0.1", port))
     }
 
+    @Test
+    fun `no change gets lost when several downloads report at once`() {
+        val reports = List(8) { Thread { repeat(20_000) { DownloadQueue.touch() } } }
+        reports.forEach(Thread::start)
+        reports.forEach(Thread::join)
+
+        assertEquals(160_000L, DownloadQueue.revision.value)
+    }
+
     // --- restore() ---
 
     @Test

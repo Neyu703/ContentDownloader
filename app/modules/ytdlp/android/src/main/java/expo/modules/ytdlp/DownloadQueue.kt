@@ -24,6 +24,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -1009,6 +1010,7 @@ object DownloadQueue {
     }
 
     internal fun touch() {
-        _revision.value = _revision.value + 1
+        // Two downloads report at once, and neither change may get lost.
+        _revision.update { it + 1 }
     }
 }
