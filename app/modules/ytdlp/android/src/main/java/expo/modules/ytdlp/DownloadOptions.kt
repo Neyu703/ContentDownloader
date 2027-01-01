@@ -1,5 +1,8 @@
 package expo.modules.ytdlp
 
+import org.json.JSONArray
+import org.json.JSONObject
+
 /** A part of a video, in seconds from its start. */
 data class ClipRange(val start: Double, val end: Double)
 
@@ -44,4 +47,26 @@ data class DownloadOptions(
         "evenLoudness" to evenLoudness,
         "asGif" to asGif
     )
+
+    companion object {
+        /** Reads what [toMap] writes, from a request of the app or the stored list. Lists from older versions lack the later ones. */
+        fun fromJson(json: JSONObject) = DownloadOptions(
+            playsEverywhere = json.getBoolean("playsEverywhere"),
+            skipSegments = json.getJSONArray("skipSegments").texts(),
+            nameParts = json.getJSONArray("nameParts").texts(),
+            position = json.text("position"),
+            subfolder = json.text("subfolder"),
+            audioLanguage = json.text("audioLanguage"),
+            isPrivate = json.optBoolean("isPrivate"),
+            splitChapters = json.optBoolean("splitChapters"),
+            clip = json.optJSONObject("clip")?.let { ClipRange(it.getDouble("start"), it.getDouble("end")) },
+            subtitleLanguage = json.text("subtitleLanguage"),
+            evenLoudness = json.optBoolean("evenLoudness"),
+            asGif = json.optBoolean("asGif")
+        )
+
+        private fun JSONArray.texts(): List<String> = (0 until length()).map(::getString)
+    }
 }
+
+internal fun JSONObject.text(name: String): String? = if (isNull(name)) null else getString(name)

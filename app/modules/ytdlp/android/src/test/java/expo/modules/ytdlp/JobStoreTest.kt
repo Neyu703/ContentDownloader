@@ -64,6 +64,12 @@ class JobStoreTest {
     }
 
     @Test
+    fun `the options are read from the values of a request too, nested and missing ones included`() {
+        val options = DownloadOptions(skipSegments = listOf("sponsor"), nameParts = listOf("title"), position = null, clip = ClipRange(1.0, 2.5))
+        assertEquals(options, DownloadOptions.fromJson(JSONObject(options.toMap())))
+    }
+
+    @Test
     fun `the options and the date survive, also for lists from before there were any`() {
         val options = DownloadOptions(playsEverywhere = true, skipSegments = listOf("sponsor"), nameParts = listOf("date", "title"), position = "03", subfolder = "Mix", audioLanguage = "de", isPrivate = true, splitChapters = true, clip = ClipRange(1.5, 20.0), subtitleLanguage = "de", evenLoudness = true, asGif = true)
         val stored = DownloadJob("a", "https://youtu.be/a", "video", "best", options = options).apply {
