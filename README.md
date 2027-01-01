@@ -55,6 +55,7 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Pick the audio track of videos with several languages
 - Presets that choose format, quality and folder with one tap
 - Only a part of a video, from one time to another, if you like as a GIF
+- Live streams, recorded until you end the recording or the stream ends
 - Subtitles inside the video or on their own as an SRT file, generated ones included
 - All audio files equally loud, if you like
 - Split a mix or album with chapters into numbered tracks; without splitting, the chapters stay in the file as marks

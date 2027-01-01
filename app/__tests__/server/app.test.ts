@@ -34,6 +34,7 @@ import { DOWNLOADS_DIR } from "../../server/environment.js";
 import { readTags, writeTags } from "../../server/mediaFile.js";
 import { readReport } from "../../server/report.js";
 import type { Platform } from "../../server/platforms/Platform.js";
+import { record } from "../../server/recordings.js";
 
 const VALID_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 
@@ -561,6 +562,16 @@ describe("download queue and DELETE /api/job/:jobId", () => {
     expect((await act(jobId, "resume")).body.stage).toBe("starting");
     running[0].onProgress({ stage: "converting", messageKey: "job.convertingAudio", progress: null });
     expect((await act(jobId, "pause")).body.stage).toBe("converting");
+    expect(running[0].signal.aborted).toBe(false);
+  });
+
+  it("ends the recording of a live stream instead of pausing it", async () => {
+    const jobId = await convert();
+    running[0].onProgress({ stage: "downloading", messageKey: "job.recording", progress: null, recordingSince: 1 });
+    await record(jobId, async (end) => {
+      expect((await act(jobId, "pause")).body.stage).toBe("downloading");
+      expect(end.aborted).toBe(true);
+    });
     expect(running[0].signal.aborted).toBe(false);
   });
 

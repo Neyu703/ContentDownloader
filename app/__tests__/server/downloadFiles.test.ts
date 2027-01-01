@@ -9,7 +9,7 @@ jest.mock("../../server/environment.js", () => ({
   },
 }));
 
-import { DOWNLOAD_TTL_MS, deleteDownloadFiles, getStorage, startDownloadSweeps, sweepExpiredDownloads } from "../../server/downloadFiles.js";
+import { DOWNLOAD_TTL_MS, deleteDownloadFiles, findPartialFile, getStorage, startDownloadSweeps, sweepExpiredDownloads } from "../../server/downloadFiles.js";
 
 const ID = "11111111-2222-3333-4444-555555555555";
 const OTHER_ID = "99999999-2222-3333-4444-555555555555";
@@ -54,6 +54,16 @@ describe("getStorage", () => {
     const { usedMB, freeMB } = getStorage();
     expect(usedMB * 1024 * 1024).toBeCloseTo("content".length);
     expect(freeMB).toBeGreaterThan(0);
+  });
+});
+
+describe("findPartialFile", () => {
+  it("finds what was loaded of that download", () => {
+    write(`${ID}.mp3`);
+    write(`${OTHER_ID}.mp4.part`);
+    expect(findPartialFile(ID)).toBeNull();
+    const part = write(`${ID}.mp4.part`);
+    expect(findPartialFile(ID)).toBe(part);
   });
 });
 

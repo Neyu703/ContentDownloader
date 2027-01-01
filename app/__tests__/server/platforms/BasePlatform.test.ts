@@ -24,7 +24,7 @@ jest.mock("../../../server/cookies.js", () => ({
 }));
 
 // Covered by connection.test.ts; here the site can always be reached unless a test says otherwise.
-jest.mock("../../../server/mediaFile.js", () => ({ readResolution: jest.fn().mockResolvedValue(1080), splitByChapters: jest.fn(), convertToGif: jest.fn(), evenOutLoudness: jest.fn() }));
+jest.mock("../../../server/mediaFile.js", () => ({ readResolution: jest.fn().mockResolvedValue(1080), splitByChapters: jest.fn(), convertToGif: jest.fn(), finishRecording: jest.fn(), evenOutLoudness: jest.fn() }));
 jest.mock("../../../server/connection.js", () => ({ whenOnline: jest.fn((_url: string, attempt: () => unknown) => attempt()) }));
 
 import { spawn } from "node:child_process";
@@ -34,7 +34,8 @@ import { DownloadPausedError } from "../../../server/downloadQueue.js";
 import { COOKIES_FILE } from "../../../server/cookies.js";
 import * as environment from "../../../server/environment.js";
 import { clearInfoCache } from "../../../server/infoCache.js";
-import { convertToGif, evenOutLoudness, splitByChapters } from "../../../server/mediaFile.js";
+import { convertToGif, evenOutLoudness, finishRecording, splitByChapters } from "../../../server/mediaFile.js";
+import { endRecording } from "../../../server/recordings.js";
 import type { ProgressUpdate } from "../../../server/progress.js";
 import { STANDARD_OPTIONS, type DownloadOptions } from "../../../server/platforms/Platform.js";
 import { OtherSite } from "../../../server/platforms/OtherSite.js";
@@ -134,6 +135,7 @@ describe("fetchInfo", () => {
       subtitles: [],
       automaticCaptions: [],
       language: null,
+      isLive: false,
     });
   });
 
@@ -153,6 +155,7 @@ describe("fetchInfo", () => {
       subtitles: [],
       automaticCaptions: [],
       language: null,
+      isLive: false,
     });
   });
 
@@ -719,6 +722,68 @@ describe("audio codecs", () => {
     const args = new (require("../../../server/platforms/Vimeo.js").Vimeo)("u").buildFormatArgs("audio", quality);
     expect(args[args.indexOf("--audio-format") + 1]).toBe(codec);
     expect(args[args.indexOf("--audio-quality") + 1]).toBe(audioQuality);
+  });
+});
+
+describe("live streams", () => {
+  const PART = "job-1.mp4.part";
+
+  /** Begins a recording; `files` is what is in the folder when yt-dlp ends, `hasFile` whether it finished its file. */
+  async function startRecording({ files = [], hasFile = false }: { files?: string[]; hasFile?: boolean }) {
+    const infoChild = createFakeChild();
+    const child = Object.assign(createFakeChild(), { kill: jest.fn(), pid: 1 });
+    mockNextSpawn(infoChild);
+    mockNextSpawn(child);
+    const onProgress = jest.fn();
+    const controller = new AbortController();
+    const result = tiktok().download("video", "best", onProgress, controller.signal, "job-1", STANDARD_OPTIONS);
+    result.catch(() => {});
+    await resolveSpawn(infoChild, JSON.stringify({ title: "T", is_live: true }));
+    jest.mocked(fs.readdirSync).mockReturnValue(files as never);
+    jest.mocked(fs.existsSync).mockImplementation((target) => hasFile || !String(target).endsWith(".mp4"));
+    return { result, child, controller, last: () => onProgress.mock.lastCall![0] };
+  }
+
+  it("records until it is ended and keeps the file", async () => {
+    const { result, child, last } = await startRecording({ hasFile: true });
+    expect(last()).toEqual({ stage: "downloading", messageKey: "job.recording", progress: null, recordingSince: expect.any(Number) });
+
+    child.stdout.emit("data", Buffer.from("[download] Destination: x\n"));
+    expect(endRecording("job-1")).toBe(true);
+    expect(last()).toEqual({ stage: "converting", messageKey: "job.finishingRecording", progress: null });
+    child.emit("close", 1);
+
+    await expect(result).resolves.toMatchObject({ id: "job-1", ext: "mp4" });
+    expect(finishRecording).not.toHaveBeenCalled();
+    expect(endRecording("job-1")).toBe(false);
+  });
+
+  it("makes the file of what is there when the stream breaks off, without a second attempt", async () => {
+    const { result, child } = await startRecording({ files: [PART] });
+    child.emit("close", 1);
+    await expect(result).resolves.toMatchObject({ id: "job-1" });
+    expect(finishRecording).toHaveBeenCalledWith(expect.stringContaining(PART), expect.stringContaining("job-1.mp4"), "best");
+    expect(spawn).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails if nothing was recorded", async () => {
+    const { result, child } = await startRecording({});
+    child.emit("close", 1);
+    await expect(result).rejects.toThrow();
+
+    clearInfoCache();
+    const ended = await startRecording({});
+    endRecording("job-1");
+    ended.child.emit("close", 1);
+    await expect(ended.result).rejects.toThrow("Nothing was recorded.");
+  });
+
+  it("keeps nothing of a recording that is cancelled", async () => {
+    const { result, child, controller } = await startRecording({ files: [PART] });
+    controller.abort();
+    child.emit("close", 1);
+    await expect(result).rejects.toThrow();
+    expect(finishRecording).not.toHaveBeenCalled();
   });
 });
 

@@ -58,6 +58,22 @@ class MediaFilesTest {
     }
 
     @Test
+    fun `makes a file of an unfinished recording`() {
+        val part = file("a.mp4.part")
+        val video = File(folder.root, "a.mp4")
+        val song = File(folder.root, "a.mp3")
+        MediaFiles.finishRecording(context, part, video, "best")
+        MediaFiles.finishRecording(context, part, song, "320")
+        assertEquals(
+            listOf(
+                listOf("-i", part.path, "-c", "copy", video.path),
+                listOf("-i", part.path, "-vn", "-c:a", "libmp3lame", "-b:a", "320k", song.path)
+            ),
+            calls
+        )
+    }
+
+    @Test
     fun `reads the chapters of the last attempt, or none`() {
         val noted = file("chapters.json")
         noted.writeText("null\n[{\"title\":\"One\",\"start_time\":0,\"end_time\":10.5}]\n")

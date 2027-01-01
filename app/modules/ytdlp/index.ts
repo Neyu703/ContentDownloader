@@ -54,6 +54,7 @@ export interface NativeJob {
   /** Had already ended when the app was started. */
   isFromLastRun: boolean;
   /** The ones of the request that matter after the download too. */
+  isLive: boolean;
   options: Pick<NativeRequest, "position" | "subfolder" | "audioLanguage" | "isPrivate" | "splitChapters" | "clip" | "subtitleLanguage" | "asGif">;
   createdAt: number;
   startedAt: number | null;
@@ -97,6 +98,8 @@ export interface NativeRequest {
   evenLoudness: boolean;
   /** Turns the finished video into a GIF. */
   asGif: boolean;
+  /** A live stream, as far as the preview says so. */
+  isLive: boolean;
 }
 
 /** `formats` is the JSON of a list of SourceFormat, or null if the source names none. */

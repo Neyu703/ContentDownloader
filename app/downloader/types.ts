@@ -34,6 +34,8 @@ export interface VideoInfo {
   formats?: SourceFormat[];
   /** Servers before 1.22 don't say. */
   chapterCount?: number;
+  /** Is being broadcast right now. Servers before 1.27 don't say. */
+  isLive?: boolean;
   /** Language tags of the subtitles someone has written. Servers before 1.25 don't say. */
   subtitles?: string[];
   /** The same for generated ones, translations included. */
@@ -116,6 +118,8 @@ export interface JobState {
   clip?: ClipRange | null;
   /** Language tag of the subtitles inside the video. */
   subtitleLanguage?: string | null;
+  /** When the recording of a live stream began (ms epoch), for as long as it runs. */
+  recordingSince?: number | null;
   /** Ends up as a GIF instead of a video. */
   asGif?: boolean;
 }
@@ -146,6 +150,8 @@ export interface DownloadRequest {
   clip?: ClipRange | null;
   /** Language tag of the subtitles inside the video. */
   subtitleLanguage?: string | null;
+  /** A live stream, which is recorded until pause() ends it. */
+  isLive?: boolean;
   /** Turns the video into a GIF; only for a part of at most MAX_GIF_SECONDS, see lib/clip.ts. */
   asGif?: boolean;
   /** Native only: the folder inside the chosen one to save into, unless the settings give a playlist its own. */
@@ -214,7 +220,7 @@ export interface Downloader {
   subscribe(listener: (jobs: JobState[], setup: SetupState) => void): () => void;
   enqueue(request: DownloadRequest): Promise<string>;
   cancel(id: string): void;
-  /** Stops a download but keeps what it has loaded. No-op while it is being converted. Rejects if the server can't do it. */
+  /** Stops a download but keeps what it has loaded; of a live stream that is the finished file. No-op while it is being converted. Rejects if the server can't do it. */
   pause(id: string): Promise<void>;
   /** Lines a paused download up again. */
   resume(id: string): Promise<void>;

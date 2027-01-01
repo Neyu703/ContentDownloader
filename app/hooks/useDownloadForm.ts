@@ -146,6 +146,7 @@ export function useDownloadForm({
         clip: info?.clip,
         subtitleLanguage: info?.subtitleLanguage,
         asGif: info?.asGif,
+        isLive: info?.isLive,
         // A repeated download goes where it went before.
         subfolder: info?.subfolder !== undefined ? info.subfolder : activePreset?.folder,
       });

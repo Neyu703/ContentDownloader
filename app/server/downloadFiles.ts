@@ -32,6 +32,12 @@ export function deleteDownloadFiles(id: string): void {
   }
 }
 
+/** What yt-dlp has loaded of a download that it did not finish, or null. */
+export function findPartialFile(id: string): string | null {
+  const name = listDownloadFiles().find((candidate) => candidate.startsWith(`${id}.`) && candidate.endsWith(".part"));
+  return name ? path.join(DOWNLOADS_DIR, name) : null;
+}
+
 function isExpired(name: string): boolean {
   try {
     const stats = fs.statSync(path.join(DOWNLOADS_DIR, name));

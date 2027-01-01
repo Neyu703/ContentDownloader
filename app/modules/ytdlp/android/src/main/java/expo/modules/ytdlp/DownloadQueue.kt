@@ -299,19 +299,32 @@ object DownloadQueue {
 
     /**
      * Stops a download but keeps what it has loaded, and gives its slot to the next one. Converting is left
-     * alone: it would have to start all over.
+     * alone: it would have to start all over. A live stream goes on without us, so what there is of it becomes the file.
      */
     fun pause(id: String) {
         synchronized(lock) {
             val job = jobs.firstOrNull { it.id == id } ?: return
+            if (job.isLive && job.phase == JobPhase.DOWNLOADING) {
+                advance(job, JobPhase.CONVERTING)
+                scope.launch { signalProcessesOf(id, INTERRUPT) }
+                return
+            }
             if (job.phase !in PAUSABLE_PHASES) return
             job.isPauseRequested = job.phase != JobPhase.QUEUED || id in runningIds
             job.phase = JobPhase.PAUSED
             job.etaSeconds = null
         }
-        scope.launch { runCatching { engine.destroyProcessById(id) } }
+        stopProcesses(id)
         persist()
         touch()
+    }
+
+    /** yt-dlp goes first, or it would answer the end of its ffmpeg with another attempt. Alone, ffmpeg would go on loading. */
+    private fun stopProcesses(id: String) {
+        scope.launch {
+            runCatching { engine.destroyProcessById(id) }
+            signalProcessesOf(id, KILL)
+        }
     }
 
     /** Lines a paused download up again; yt-dlp goes on where it stopped if the source allows it. */
@@ -394,7 +407,7 @@ object DownloadQueue {
         if (cancelled.isEmpty()) return
         for (job in cancelled) {
             // Kills the running yt-dlp process; one that has not started yet is stopped by cancelling its coroutine.
-            scope.launch { runCatching { engine.destroyProcessById(job.id) } }
+            stopProcesses(job.id)
             synchronized(lock) { coroutines.remove(job.id) }?.cancel()
             // Of a paused one no run is left that would clean up.
             storeContext?.let { deletePartialFiles(it, job) }
@@ -690,6 +703,7 @@ object DownloadQueue {
         job.uploader = metadata.uploader
         job.duration = metadata.duration
         job.uploadDate = metadata.uploadDate
+        job.isLive = metadata.isLive
     }
 
     /** Title, picture, channel and length of a video before its download; [cancelLookup] ends it early. */
@@ -711,6 +725,7 @@ object DownloadQueue {
             "uploadDate" to metadata.uploadDate,
             "formats" to metadata.formats,
             "chapterCount" to metadata.chapterCount,
+            "isLive" to metadata.isLive,
             "subtitles" to metadata.subtitles,
             "automaticCaptions" to metadata.automaticCaptions,
             "language" to metadata.language
@@ -753,13 +768,20 @@ object DownloadQueue {
         val request = buildRequestFrom(job.url, options)
         DebugLog.add("job ${job.id}: command: yt-dlp ${ShellCommandFormatter.quoteCommand(options, job.url)}")
         val produced = File(outputDir, "${job.id}.$ext")
+        // Ended before anything was recorded, and no second attempt may begin again.
+        if (job.isLive && job.phase == JobPhase.CONVERTING) throw IllegalStateException("errors.noFileProduced")
         try {
             engine.execute(request, job.id, false) { progress, eta, line ->
                 onOutput(job, progress, eta, line)
             }
         } catch (error: YoutubeDLException) {
-            if (!isOnlySponsorBlockMissing(error) || !produced.exists()) throw error
-            DebugLog.add("job ${job.id}: SponsorBlock did not answer, nothing was cut out")
+            if (job.isLive && finishRecording(job, outputDir, produced)) {
+                DebugLog.addError("job ${job.id}: recording broke off, kept what there is", error)
+            } else if (!isOnlySponsorBlockMissing(error) || !produced.exists()) {
+                throw error
+            } else {
+                DebugLog.add("job ${job.id}: SponsorBlock did not answer, nothing was cut out")
+            }
         }
 
         if (!produced.exists()) {
@@ -771,6 +793,16 @@ object DownloadQueue {
         job.filePath = FileNaming.renameToTitledFile(produced, name, ext).absolutePath
         job.progress = 100.0
         job.etaSeconds = 0
+    }
+
+    /** Makes the wanted file of what yt-dlp has left behind of a live stream; false if that is nothing. */
+    private fun finishRecording(job: DownloadJob, outputDir: File, target: File): Boolean {
+        if (job.shouldStop) return false
+        val part = outputDir.listFiles()?.firstOrNull { job.hasStarted(it) && it.extension == "part" } ?: return false
+        advance(job, JobPhase.CONVERTING)
+        MediaFiles.finishRecording(storeContext!!, part, target, job.quality)
+        part.delete()
+        return true
     }
 
     /**

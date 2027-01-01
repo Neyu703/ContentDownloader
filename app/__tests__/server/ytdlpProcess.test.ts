@@ -79,6 +79,20 @@ describe("runYtDlp with an abort signal", () => {
     await expect(promise).rejects.toThrow(/abort/i);
   });
 
+  it.each([["linux", "SIGINT"], ["win32", undefined]] as const)("ends a recording on %s and keeps it, whatever the exit code", async (platform, killSignal) => {
+    onPlatform(platform);
+    const child = createFakeChild();
+    mockNextSpawn(child);
+    mockNextSpawn(new EventEmitter());
+    const end = new AbortController();
+    const promise = runYtDlp(["x"], undefined, undefined, end.signal);
+    end.abort();
+    child.emit("close", 1);
+    await expect(promise).resolves.toBe("");
+    if (killSignal) expect(child.kill).toHaveBeenCalledWith(killSignal);
+    else expect(spawn).toHaveBeenLastCalledWith("taskkill", expect.arrayContaining([String(PID)]), expect.anything());
+  });
+
   it("stops listening once the process has closed", async () => {
     const child = createFakeChild();
     mockNextSpawn(child);

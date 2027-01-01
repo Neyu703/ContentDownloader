@@ -162,6 +162,11 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
           </View>
         </View>
       </Fold>
+      <Fold isOpen={Boolean(preview?.info.isLive)}>
+        <View style={styles.foldedBelow}>
+          <Notice tone="info">{translate("home.isLive")}</Notice>
+        </View>
+      </Fold>
       <Fold isOpen={Boolean(plan?.isConverted || plan?.isReduced)}>
         {plan && (
           <View style={styles.foldedBelow}>

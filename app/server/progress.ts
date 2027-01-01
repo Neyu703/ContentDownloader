@@ -10,6 +10,8 @@ export interface ProgressUpdate {
   totalMB?: number;
   speedMBs?: number;
   eta?: string;
+  /** When the recording of a live stream began (ms epoch), for as long as it runs. */
+  recordingSince?: number;
   /** The source could not go on where the download had stopped. */
   hasStartedOver?: boolean;
 }

@@ -9,6 +9,20 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.27.0",
+    date: "2027-01-01",
+    notes: {
+      de: [
+        "Livestreams aufnehmen: Reaper nimmt ab dem Start auf, bis du die Aufnahme beendest oder der Stream endet. Bricht er ab, bleibt das Aufgenommene erhalten.",
+        "Android: Wenn ein Download keine Datei ergibt, steht jetzt eine verständliche Meldung da.",
+      ],
+      en: [
+        "Record live streams: Reaper records from the start until you end the recording or the stream ends. If it breaks off, what was recorded is kept.",
+        "Android: a download that produces no file now shows an understandable message.",
+      ],
+    },
+  },
+  {
     version: "1.26.0",
     date: "2027-01-01",
     notes: {

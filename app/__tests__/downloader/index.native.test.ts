@@ -55,6 +55,7 @@ function nativeJob(overrides: Partial<NativeJob> = {}): NativeJob {
     saveError: null,
     saveErrorParams: null,
     isFromLastRun: false,
+    isLive: false,
     options: { position: null, subfolder: null, audioLanguage: null, isPrivate: false, splitChapters: false, clip: null, subtitleLanguage: null, asGif: false },
     createdAt: 0,
     startedAt: null,
@@ -154,6 +155,7 @@ describe("subscribe", () => {
           clip: null,
           subtitleLanguage: null,
           asGif: false,
+          recordingSince: null,
           subfolder: null,
         },
       ],
@@ -252,6 +254,19 @@ describe("subscribe", () => {
   });
 });
 
+describe("live streams", () => {
+  it.each([["downloading", 5], ["converting", null]] as const)("while %s, the recording runs since %s", async (phase, recordingSince) => {
+    mockYtdlp.getState.mockResolvedValueOnce({
+      setup: { phase: "ready", message: "", messageParams: null, ytdlpVersion: null },
+      jobs: [nativeJob({ id: "a", phase, isLive: true, startedAt: 5 })],
+    });
+    const listener = jest.fn();
+    freshDownloader().subscribe(listener);
+    await flushPromises();
+    expect(listener.mock.lastCall![0][0].recordingSince).toBe(recordingSince);
+  });
+});
+
 describe("enqueue", () => {
   it("initializes then forwards the request, defaulting missing fields to null", async () => {
     const downloader = freshDownloader();
@@ -281,6 +296,7 @@ describe("enqueue", () => {
       subtitleLanguage: null,
       evenLoudness: false,
       asGif: false,
+      isLive: false,
     });
     expect(id).toBe("native-job-id");
   });
@@ -314,6 +330,7 @@ describe("enqueue", () => {
       subtitleLanguage: null,
       evenLoudness: false,
       asGif: false,
+      isLive: false,
       url: "u",
       format: "audio",
       quality: "320",

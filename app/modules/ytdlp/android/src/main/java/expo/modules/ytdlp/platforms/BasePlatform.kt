@@ -15,7 +15,7 @@ import expo.modules.ytdlp.toJsonObjectOrNull
 import java.io.File
 
 /** Lines from a single lightweight yt-dlp call: what the video is, and what the source offers. */
-private const val METADATA_TEMPLATE = "%(.{id,title,description,thumbnail,uploader,duration,upload_date,chapters,language})j"
+private const val METADATA_TEMPLATE = "%(.{id,title,description,thumbnail,uploader,duration,upload_date,chapters,language,is_live})j"
 private const val FORMATS_TEMPLATE = "%(formats.:.{ext,vcodec,acodec,width,height,filesize,filesize_approx,tbr,language,language_preference})j"
 
 /** Only their languages: with all addresses they would take up more than everything else. */
@@ -117,6 +117,7 @@ abstract class BasePlatform(protected val url: String) : Platform {
             uploadDate = source.uploadDate,
             formats = lines.lastOrNull { it.startsWith("[{") },
             chapterCount = json.optJSONArray("chapters")?.length() ?: 0,
+            isLive = json.optBoolean("is_live"),
             subtitles = languagesAfter(SUBTITLES_MARK),
             automaticCaptions = languagesAfter(CAPTIONS_MARK),
             language = json.textOrNull("language")

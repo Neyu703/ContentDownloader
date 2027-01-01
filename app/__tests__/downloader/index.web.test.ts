@@ -398,11 +398,11 @@ describe("pollJob (driven via enqueue + fake timers)", () => {
 
     jest
       .mocked(fetch)
-      .mockResolvedValueOnce(jsonResponse({ stage: "downloading", message: "…", progress: 10, eta: "1:05" }));
+      .mockResolvedValueOnce(jsonResponse({ stage: "downloading", message: "…", progress: 10, eta: "1:05", recordingSince: 7 }));
     await jest.advanceTimersByTimeAsync(600);
 
     const [jobsArg] = listener.mock.calls.at(-1)!;
-    expect(jobsArg[0]).toMatchObject({ phase: "downloading", progress: 10, etaSeconds: 65 });
+    expect(jobsArg[0]).toMatchObject({ phase: "downloading", progress: 10, etaSeconds: 65, recordingSince: 7 });
   });
 
   it("sets etaSeconds to null when eta is absent", async () => {

@@ -50,7 +50,7 @@ nach Aufwand sortiert, klein → groß.
   Playlist-Link lädt nur das erste Video. Auswahl "ganze Playlist" vs. "nur dieses Video" +
   Batch-Fortschritt (Job pro Video) wäre ein natürlicher nächster Schritt. **Aufwand: mittel–groß**
   (UI für Job-Gruppen, Server-seitige Queue).
-- [ ] **[1-8] Live-Stream-Mitschnitt** — yt-dlp kann laufende Livestreams von Beginn des Anschauens an
+- [x] **[1-8] Live-Stream-Mitschnitt** — yt-dlp kann laufende Livestreams von Beginn des Anschauens an
   aufzeichnen (`--live-from-start`); eigener Job-Typ ohne bekannte Gesamtlänge/Fortschritt.
   **Aufwand: mittel–groß**.
 - [x] **[1-9] YouTube-Cookie-Authentifizierung gegen "Sign in to confirm"-Gate** — YouTube verlangt bei

@@ -1,3 +1,4 @@
+import { endRecording } from "./recordings.js";
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -498,6 +499,8 @@ async function handlePostTags(req: IncomingMessage, res: ServerResponse, jobId: 
 /** What can be done to a job; whatever does not fit its state leaves it as it is. */
 const JOB_ACTIONS: Record<string, (jobId: string) => void> = {
   pause: (jobId) => {
+    // A live stream goes on without us, so what there is of it becomes the file.
+    if (endRecording(jobId)) return;
     if (markPaused(jobId)) pauseDownload(jobId);
   },
   resume: (jobId) => {

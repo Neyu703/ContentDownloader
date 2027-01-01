@@ -40,6 +40,15 @@ export class YtDlpTimeoutError extends Error {
   }
 }
 
+/**
+ * Ends the recording of a live stream. On an interrupt yt-dlp finishes the file as if the stream had ended. Windows
+ * has none, so there the unfinished file stays behind.
+ */
+function endRecording(child: ChildProcess): void {
+  if (process.platform === "win32") stopProcess(child);
+  else child.kill("SIGINT");
+}
+
 /** Stops a running yt-dlp together with whatever it started (ffmpeg). */
 function stopProcess(child: ChildProcess): void {
   if (process.platform !== "win32") {
@@ -57,12 +66,13 @@ function stopProcess(child: ChildProcess): void {
 /**
  * Runs yt-dlp with the given CLI args, resolving with stdout on exit code 0, rejecting with stderr otherwise.
  * Aborting `signal` stops the process; the promise then rejects once it has exited, so its files are free.
+ * Aborting `recordingEnd` keeps what was recorded of a live stream; the promise then resolves.
  */
-export function runYtDlp(args: string[], onLine?: (line: string) => void, signal?: AbortSignal): Promise<string> {
-  return withCookiesCopy(args, (ownArgs) => spawnYtDlp(ownArgs, onLine, signal));
+export function runYtDlp(args: string[], onLine?: (line: string) => void, signal?: AbortSignal, recordingEnd?: AbortSignal): Promise<string> {
+  return withCookiesCopy(args, (ownArgs) => spawnYtDlp(ownArgs, onLine, signal, recordingEnd));
 }
 
-function spawnYtDlp(args: string[], onLine?: (line: string) => void, signal?: AbortSignal): Promise<string> {
+function spawnYtDlp(args: string[], onLine?: (line: string) => void, signal?: AbortSignal, recordingEnd?: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
     const child = spawn("yt-dlp", onLine ? [...args, "--newline", "--no-color"] : args, { windowsHide: true });
@@ -76,6 +86,8 @@ function spawnYtDlp(args: string[], onLine?: (line: string) => void, signal?: Ab
 
     const onAbort = () => stopProcess(child);
     signal?.addEventListener("abort", onAbort, { once: true });
+    const onRecordingEnd = () => endRecording(child);
+    recordingEnd?.addEventListener("abort", onRecordingEnd, { once: true });
 
     child.on("error", (err) => reject(err));
     child.on("close", (code) => {
@@ -83,7 +95,7 @@ function spawnYtDlp(args: string[], onLine?: (line: string) => void, signal?: Ab
       stderrHandler.flush();
       signal?.removeEventListener("abort", onAbort);
       if (signal?.aborted) reject(signal.reason);
-      else if (code === 0) resolve(stdout);
+      else if (code === 0 || recordingEnd?.aborted) resolve(stdout);
       else reject(new Error(stderr.trim() || `yt-dlp exited with code ${code}`));
     });
   });

@@ -59,6 +59,8 @@ export interface VideoInfo {
   /** What the source offers, worst first; left out where it names nothing. Reduced by the app, see lib/mediaPlan.ts. */
   formats?: SourceFormat[];
   chapterCount?: number;
+  /** Is being broadcast right now, so it has no length and is recorded until someone stops it. */
+  isLive?: boolean;
   /** Language tags of the subtitles someone has written. */
   subtitles?: string[];
   /** The same for generated ones, translations included. */

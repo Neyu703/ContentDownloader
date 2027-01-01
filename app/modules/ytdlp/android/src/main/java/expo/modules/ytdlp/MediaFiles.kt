@@ -88,9 +88,17 @@ object MediaFiles {
         val measuring = listOf("-v", "info", "-hide_banner", "-i", file.path, "-map", "0:a:0", "-af", "loudnorm=print_format=json", "-f", "null", "-")
         val gain = loudnessGain(runFfmpeg(context, measuring))
         if (gain == 0.0) return gain
-        val encoder = SOUND_ENCODERS[file.extension] ?: listOf("-c:a", "libmp3lame", "-b:a", "${quality}k")
+        val encoder = encoderFor(file.extension, quality)
         rewrite(file) { copyWithTags(context, file, it, emptyMap(), soundArguments = encoder + listOf("-af", "volume=${gain}dB")) }
         return gain
+    }
+
+    private fun encoderFor(ext: String, quality: String) = SOUND_ENCODERS[ext] ?: listOf("-c:a", "libmp3lame", "-b:a", "${quality}k")
+
+    /** Makes the wanted file of an unfinished recording. */
+    fun finishRecording(context: Context, part: File, target: File, quality: String) {
+        val sound = if (target.extension == "mp4") listOf("-c", "copy") else listOf("-vn") + encoderFor(target.extension, quality)
+        runFfmpeg(context, listOf("-i", part.path) + sound + target.path)
     }
 
     /** Turns a video into a GIF, in colours picked from the video itself. */

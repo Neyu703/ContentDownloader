@@ -223,6 +223,19 @@ describe("JobCard — phase-specific body", () => {
   });
 });
 
+describe("JobCard — recording a live stream", () => {
+  it("shows for how long it runs, and ends it instead of pausing", async () => {
+    const onPause = jest.fn();
+    const now = Date.now();
+    const job = { ...BASE_JOB, progress: null, recordingSince: now - 65000, updatedAt: now - 60000 };
+    await render(<Card job={job} now={now} onCancel={noop} onPause={onPause} onResume={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    expect(screen.getByText("Nimmt auf · 1:05")).toBeTruthy();
+    expect(screen.queryByLabelText(/^Pausieren/)).toBeNull();
+    await fireEvent.press(screen.getByLabelText(/^Aufnahme beenden/));
+    expect(onPause).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("JobCard — stalled hint", () => {
   it("appends the stalled hint when idle for over the threshold", async () => {
     const staleJob = { ...BASE_JOB, updatedAt: Date.now() - 25_000 };

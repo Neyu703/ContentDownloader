@@ -45,6 +45,7 @@ interface ServerJob {
   speedMBs?: number;
   eta?: string;
   hasStartedOver?: boolean;
+  recordingSince?: number;
   resultId?: string;
   title?: string;
   ext?: string;
@@ -313,6 +314,7 @@ async function applyAnswer(id: string, res: Response): Promise<void> {
     lastLineKey: job.messageKey,
     lastLineParams: job.messageParams,
     hasStartedOver: job.hasStartedOver,
+    recordingSince: job.recordingSince,
   });
 }
 

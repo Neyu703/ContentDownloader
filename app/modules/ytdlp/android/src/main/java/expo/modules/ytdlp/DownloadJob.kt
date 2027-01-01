@@ -30,6 +30,8 @@ data class JobMetadata(
     /** JSON of what the source offers, handed on to the app as it is. */
     val formats: String? = null,
     val chapterCount: Int = 0,
+    /** Is being broadcast right now, so it has no length and is recorded until someone stops it. */
+    val isLive: Boolean = false,
     /** Language tags of the subtitles someone has written. */
     val subtitles: List<String> = emptyList(),
     /** The same for generated ones, translations included. */
@@ -76,6 +78,9 @@ class DownloadJob(
     /** YYYYMMDD. */
     @Volatile
     var uploadDate: String? = null
+
+    @Volatile
+    var isLive: Boolean = false
 
     /** Percent 0..100, or null while unknown. */
     @Volatile
@@ -157,6 +162,7 @@ class DownloadJob(
         "uploader" to uploader,
         "duration" to duration,
         "uploadDate" to uploadDate,
+        "isLive" to isLive,
         "options" to options.toMap(),
         "progress" to progress,
         "etaSeconds" to etaSeconds?.toDouble(),

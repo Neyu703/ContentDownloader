@@ -61,7 +61,8 @@ internal fun describeFailure(error: Throwable, hasCookies: Boolean): Pair<String
     val raw = describeErrorRaw(error)
     val failure = findFailure(raw)
     val key = when {
-        failure == null -> "errors.raw"
+        // Our own failures already are a key.
+        failure == null -> if (raw.startsWith("errors.")) raw else "errors.raw"
         failure.needsLogin && hasCookies -> "errors.cookiesRefused"
         else -> failure.key
     }

@@ -16,6 +16,7 @@ export const en: typeof de = {
     noSubtitles: "None",
     saveSubtitles: "Save as an SRT file",
     subtitlesSaved: "SRT file saved",
+    isLive: "This is a live stream. Once started, Reaper records it until you end the recording or the stream ends.",
     clip: "Only load a part",
     asGif: "As a GIF, without sound",
     gifTooLong: "A GIF can be {{seconds}} seconds long at most. Shorten the part.",
@@ -95,6 +96,8 @@ export const en: typeof de = {
     apk: "Get the Android app (APK)",
   },
   jobCard: {
+    recording: "Recording · {{time}}",
+    endRecording: "End recording",
     dismiss: "Remove from the list",
     waitingForSetup: "Waiting until yt-dlp is ready",
     errorDetails: "More about the error",
@@ -533,6 +536,8 @@ export const en: typeof de = {
     ready: "yt-dlp {{version}} ready",
   },
   job: {
+    recording: "Recording…",
+    finishingRecording: "Finishing the recording…",
     makingGif: "Making the GIF…",
     eveningLoudness: "Evening out the loudness…",
     starting: "Starting…",

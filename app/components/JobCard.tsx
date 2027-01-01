@@ -89,7 +89,9 @@ export function JobCard({
   // Only a download that finishes while it is on screen celebrates; the first state is just shown.
   const startPhase = useRef(job.phase).current;
   const isFinished = isFinishedPhase(job.phase);
-  const isStalled = isActivePhase(job.phase) && !SILENT_PHASES.includes(job.phase) && now - job.updatedAt > STALL_HINT_MS;
+  // An end brings it to a good file, so there is nothing to pause.
+  const recordingSince = job.phase === "downloading" ? job.recordingSince : null;
+  const isStalled = recordingSince == null && isActivePhase(job.phase) && !SILENT_PHASES.includes(job.phase) && now - job.updatedAt > STALL_HINT_MS;
   const estimatedFinalMB =
     job.format === "audio" && Number.isFinite(Number(job.quality)) && hasPositiveDuration(job.duration)
       ? estimateAudioSizeMB(job.duration, parseInt(job.quality, 10))
@@ -154,12 +156,19 @@ export function JobCard({
   // Several cards have the same buttons, so each one also says which download it belongs to.
   const actionLabel = (action: string): string =>
     translate("jobCard.actionAccessibilityLabel", { action, title: displayTitle(job.title) ?? job.url });
-  const phaseLabel = isPreparing && job.phase === "queued" ? translate("jobCard.waitingForSetup") : translate(`phase.${job.phase}`);
+  const phaseLabel =
+    isPreparing && job.phase === "queued"
+      ? translate("jobCard.waitingForSetup")
+      : recordingSince != null
+        ? translate("jobCard.recording", { time: formatDuration(Math.max(0, now - recordingSince) / 1000) })
+        : translate(`phase.${job.phase}`);
   const isPaused = job.phase === "paused";
   // The one thing to do with it besides cancelling; nothing while it is being converted.
   const progressAction: { icon: IconName; label: string; onPress: () => void } | null = isPaused
     ? { icon: "play", label: translate("jobCard.resume"), onPress: onResume }
-    : PAUSABLE_PHASES.includes(job.phase)
+    : recordingSince != null
+      ? { icon: "stop", label: translate("jobCard.endRecording"), onPress: onPause }
+      : PAUSABLE_PHASES.includes(job.phase)
       ? { icon: "pause", label: translate("jobCard.pause"), onPress: onPause }
       : onMoveToFront
         ? { icon: "arrow-up", label: translate("jobCard.moveToFront"), onPress: onMoveToFront }

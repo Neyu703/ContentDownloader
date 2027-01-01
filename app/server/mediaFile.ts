@@ -143,6 +143,8 @@ const SOUND_ENCODERS: Record<string, string[]> = {
   ".flac": ["-c:a", "flac"],
 };
 
+const encoderFor = (ext: string, quality: string): string[] => SOUND_ENCODERS[ext] ?? ["-c:a", "libmp3lame", "-b:a", `${quality}k`];
+
 /** The change in dB that `report`, as ffmpeg's loudnorm filter writes it, asks for; 0 for silence and for next to nothing. */
 export function loudnessGain(report: string): number {
   const measured = (name: string) => Number(new RegExp(`"${name}"\\s*:\\s*"([^"]+)"`).exec(report)?.[1]);
@@ -162,11 +164,19 @@ export async function evenOutLoudness(filePath: string, quality: string): Promis
   );
   const gain = loudnessGain(report);
   if (gain === 0) return 0;
-  const encoder = SOUND_ENCODERS[path.extname(filePath)] ?? ["-c:a", "libmp3lame", "-b:a", `${quality}k`];
+  const encoder = encoderFor(path.extname(filePath), quality);
   await rewrite(filePath, (changedPath, coverPath) =>
     copyWithTags(filePath, changedPath, {}, coverPath, undefined, [...encoder, "-af", `volume=${gain}dB`])
   );
   return gain;
+}
+
+/** Makes the wanted file of an unfinished recording. Mirrored in MediaFiles.kt. */
+export async function finishRecording(partPath: string, filePath: string, quality: string): Promise<void> {
+  const ext = path.extname(filePath);
+  const sound = ext === ".mp4" ? ["-c", "copy"] : ["-vn", ...encoderFor(ext, quality)];
+  await spawnForOutput("ffmpeg", ["-v", "error", "-nostdin", "-y", "-i", partPath, ...sound, filePath]);
+  fs.rmSync(partPath, { force: true });
 }
 
 /** Fits into a square of this many pixels, or keeps its size if it is smaller. */

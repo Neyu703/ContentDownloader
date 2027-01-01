@@ -22,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -34,6 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
@@ -41,6 +43,7 @@ class DownloadQueueTest {
     private lateinit var context: Context
     private lateinit var engine: YtdlpEngine
     private lateinit var tools: ToolInstaller
+    private val originalSendSignal = sendSignal
 
     @Before
     fun setUp() {
@@ -52,6 +55,12 @@ class DownloadQueueTest {
         DownloadQueue.isOnline = { true }
         DownloadQueue.connectionCheckDelayMs = 1L
         resetDownloadQueueState()
+    }
+
+    @After
+    fun tearDown() {
+        processFolder = File("/proc")
+        sendSignal = originalSendSignal
     }
 
     /** [DownloadQueue] is a process-wide singleton; each test needs a clean slate. */
@@ -231,6 +240,57 @@ class DownloadQueueTest {
 
         DownloadQueue.cancel("p")
         assertFalse(part.exists())
+    }
+
+    /** Records a live stream; [whileRunning] stands for yt-dlp and gets the unfinished file. */
+    private suspend fun runRecording(whileRunning: (File) -> Unit): DownloadJob {
+        File(context.cacheDir, "ytdlp").deleteRecursively()
+        DownloadQueue.restore(context)
+        DownloadQueue.removeIfFinished("id-1")
+        val job = DownloadJob("id-1", "https://youtu.be/x", "video", "best").apply { title = "T"; uploader = "U"; isLive = true }
+        seedJob(job)
+        every { engine.execute(any(), any(), any(), any()) } answers {
+            whileRunning(File(firstArg<YoutubeDLRequest>().getOption("-o")!!.replace("%(ext)s", "mp4.part")))
+            throw YoutubeDLException("HTTP Error 403")
+        }
+        val ffmpeg = MediaFiles.runFfmpeg
+        MediaFiles.runFfmpeg = { _, arguments -> "".also { File(arguments.last()).writeText("recording") } }
+        try {
+            DownloadQueue.runJob(context, job)
+        } finally {
+            MediaFiles.runFfmpeg = ffmpeg
+        }
+        return job
+    }
+
+    @Test
+    fun `pausing ends the recording of a live stream and keeps it`() = runTest {
+        val signals = LinkedBlockingQueue<Pair<Int, Int>>()
+        val processes = File(context.cacheDir, "proc")
+        File(processes, "41").mkdirs()
+        File(processes, "41/cmdline").writeText("yt-dlp -o id-1.mp4")
+        processFolder = processes
+        sendSignal = { processId, signal -> signals.add(processId to signal) }
+
+        val job = runRecording { part ->
+            part.writeText("x")
+            DownloadQueue.pause("id-1")
+            DownloadQueue.pause("id-1")
+            assertEquals(mapOf<Any?, Any?>("id-1" to "converting"), phasesById())
+            assertEquals(41 to INTERRUPT, signals.poll(5, TimeUnit.SECONDS))
+        }
+
+        assertEquals(JobPhase.DONE, job.phase)
+        assertEquals("recording", File(job.filePath!!).readText())
+        assertEquals(1, splitFiles().size)
+        assertNull(signals.poll(100, TimeUnit.MILLISECONDS))
+    }
+
+    @Test
+    fun `a recording without anything in it is an error, and one that is cancelled stays so`() = runTest {
+        assertEquals(JobPhase.ERROR, runRecording { }.phase)
+        assertEquals("errors.noFileProduced", runRecording { DownloadQueue.pause("id-1") }.error)
+        assertEquals(JobPhase.CANCELLED, runRecording { it.writeText("x"); DownloadQueue.cancel("id-1") }.phase)
     }
 
     @Test
@@ -1078,7 +1138,7 @@ class DownloadQueueTest {
             YoutubeDLResponse(emptyList(), 0, 0L, """{"title":"Song","thumbnail":"https://i/t.jpg","uploader":"Band","duration":61.5,"language":"en","chapters":[{},{}]}""" + "\nsubtitles:de, en\ncaptions:en-orig", "")
 
         assertEquals(
-            mapOf("title" to "Song", "thumbnail" to "https://i/t.jpg", "uploader" to "Band", "duration" to 61.5, "uploadDate" to null, "formats" to null, "chapterCount" to 2,
+            mapOf("title" to "Song", "thumbnail" to "https://i/t.jpg", "uploader" to "Band", "duration" to 61.5, "uploadDate" to null, "formats" to null, "chapterCount" to 2, "isLive" to false,
                 "subtitles" to listOf("de", "en"), "automaticCaptions" to listOf("en-orig"), "language" to "en"),
             DownloadQueue.getVideoInfo(context, "https://youtu.be/x", "preview-1")
         )
@@ -1299,8 +1359,7 @@ class DownloadQueueTest {
         DownloadQueue.runJob(context, job)
 
         assertEquals(JobPhase.ERROR, job.phase)
-        assertEquals("errors.raw", job.error)
-        assertEquals(mapOf("raw" to "errors.noFileProduced"), job.errorParams)
+        assertEquals("errors.noFileProduced", job.error)
         // Not the sign-in gate, so this is treated as transient and retried MAX_ATTEMPTS times.
         verify(exactly = 3) { engine.execute(any(), any(), any(), isNull(inverse = true)) }
     }

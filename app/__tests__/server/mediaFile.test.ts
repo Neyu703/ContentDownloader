@@ -3,7 +3,7 @@ jest.mock("../../server/utils.js", () => ({ spawnForOutput: jest.fn() }));
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { convertToGif, evenOutLoudness, loudnessGain, readResolution, readTags, splitByChapters, writeTags } from "../../server/mediaFile.js";
+import { convertToGif, evenOutLoudness, finishRecording, loudnessGain, readResolution, readTags, splitByChapters, writeTags } from "../../server/mediaFile.js";
 import { spawnForOutput } from "../../server/utils.js";
 
 it.each([
@@ -107,6 +107,16 @@ describe("tags and chapters", () => {
     jest.mocked(spawnForOutput).mockResolvedValueOnce(loudnessReport("-14.00", "-3.00"));
     await expect(evenOutLoudness(song, "192")).resolves.toBe(0);
     expect(calls).toEqual([]);
+  });
+
+  it.each([
+    ["a.mp4", "-c copy"],
+    ["a.mp3", "-vn -c:a libmp3lame -b:a 320k"],
+  ])("makes %s of an unfinished recording", async (name, encoder) => {
+    const part = file("a.mp4.part");
+    await finishRecording(part, path.join(folder, name), "320");
+    expect(calls[0].join(" ")).toBe(`-i ${part} ${encoder} ${path.join(folder, name)}`);
+    expect(fs.readdirSync(folder)).toEqual([name]);
   });
 
   it("puts a GIF in the place of a video", async () => {

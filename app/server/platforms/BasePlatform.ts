@@ -4,12 +4,13 @@ import { randomUUID } from "node:crypto";
 import { delay, errorMessage, isHttpOrHttps } from "../utils.js";
 import { whenOnline } from "../connection.js";
 import { cookiesArgs } from "../cookies.js";
-import { deleteDownloadFiles } from "../downloadFiles.js";
+import { deleteDownloadFiles, findPartialFile } from "../downloadFiles.js";
 import { DownloadPausedError } from "../downloadQueue.js";
 import { DownloadLogger } from "../downloadLog.js";
 import { cachedInfo, hasCachedInfo } from "../infoCache.js";
 import { DOWNLOADS_DIR, getYtDlpVersion, isFfmpegAvailable } from "../environment.js";
-import { convertToGif, evenOutLoudness, readResolution, splitByChapters, type Chapter, type Track } from "../mediaFile.js";
+import { convertToGif, evenOutLoudness, finishRecording, readResolution, splitByChapters, type Chapter, type Track } from "../mediaFile.js";
+import { record } from "../recordings.js";
 import { runYtDlp, runYtDlpQuery, YtDlpTimeoutError } from "../ytdlpProcess.js";
 import { parseClipProgress, parseProgressLine, type ProgressUpdate } from "../progress.js";
 import { describeFailure, isPermanentFailure } from "./failures.js";
@@ -123,6 +124,7 @@ export abstract class BasePlatform implements Platform {
       subtitles: Object.keys(data.subtitles ?? {}),
       automaticCaptions: Object.keys(data.automatic_captions ?? {}),
       language: data.language ?? null,
+      isLive: data.is_live === true,
     };
   }
 
@@ -270,7 +272,8 @@ export abstract class BasePlatform implements Platform {
 
       const loadedPath = path.join(DOWNLOADS_DIR, `${id}.${loadedExt}`);
       const filePath = path.join(DOWNLOADS_DIR, `${id}.${ext}`);
-      await this.downloadWithRetry(downloadArgs, loadedPath, format, options, info.title, onProgress, logger, signal);
+      if (info.isLive) await this.recordStream(id, downloadArgs, loadedPath, quality, onProgress, logger, signal);
+      else await this.downloadWithRetry(downloadArgs, loadedPath, format, options, info.title, onProgress, logger, signal);
       if (options.asGif) {
         onProgress({ stage: "converting", messageKey: "job.makingGif", progress: null });
         await convertToGif(loadedPath, filePath);
@@ -295,6 +298,36 @@ export abstract class BasePlatform implements Platform {
       logger.line(`FAILED after ${BasePlatform.elapsedSince(startedAt)} total: ${errorMessage(err)}`);
       throw err;
     }
+  }
+
+  /** Records a live stream until it ends or is ended. There is no second attempt: that would begin again, over what is there. */
+  private async recordStream(
+    id: string,
+    downloadArgs: string[],
+    filePath: string,
+    quality: string,
+    onProgress: (update: ProgressUpdate) => void,
+    logger: DownloadLogger,
+    signal?: AbortSignal
+  ): Promise<void> {
+    logger.section("RECORDING");
+    logger.command(downloadArgs);
+    onProgress({ stage: "downloading", messageKey: "job.recording", progress: null, recordingSince: Date.now() });
+    const finishing: ProgressUpdate = { stage: "converting", messageKey: "job.finishingRecording", progress: null };
+    await record(id, async (end) => {
+      end.addEventListener("abort", () => onProgress(finishing), { once: true });
+      try {
+        await runYtDlp(downloadArgs, (line) => logger.line(line), signal, end);
+      } catch (err) {
+        if (signal?.aborted || !findPartialFile(id)) throw err;
+        logger.line(`recording broke off: ${errorMessage(err)}`);
+      }
+    });
+    if (fs.existsSync(filePath)) return;
+    const partPath = findPartialFile(id);
+    if (!partPath) throw new Error("Nothing was recorded.");
+    onProgress(finishing);
+    await finishRecording(partPath, filePath, quality);
   }
 
   /** The file is good without it too, so a failure is only noted down. */

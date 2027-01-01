@@ -69,9 +69,11 @@ class JobStoreTest {
         val stored = DownloadJob("a", "https://youtu.be/a", "video", "best", options = options).apply {
             phase = JobPhase.PAUSED
             uploadDate = "20261224"
+            isLive = true
         }
         val job = reload(stored).single()
         assertEquals(options to "20261224", job.options to job.uploadDate)
+        assertTrue(job.isLive)
 
         val old = JSONArray(storeFile.readText()).apply { getJSONObject(0).remove("options") }
         storeFile.writeText(old.toString())

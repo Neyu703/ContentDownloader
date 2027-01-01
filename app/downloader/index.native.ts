@@ -49,6 +49,7 @@ function toJobState(job: NativeJob): JobState {
     clip: job.options.clip,
     subtitleLanguage: job.options.subtitleLanguage,
     asGif: job.options.asGif,
+    recordingSince: job.isLive && job.phase === "downloading" ? job.startedAt : null,
   };
 }
 
@@ -176,6 +177,7 @@ export const downloader: Downloader = {
       subtitleLanguage: request.subtitleLanguage ?? null,
       evenLoudness: options.isLoudnessEven,
       asGif: request.asGif ?? false,
+      isLive: request.isLive ?? false,
     });
   },
 
