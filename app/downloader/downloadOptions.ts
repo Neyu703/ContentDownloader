@@ -24,6 +24,8 @@ export interface DownloadOptions {
   hasPlaylistFolders: boolean;
   /** Keeps downloads out of the history and their names out of notifications. */
   isPrivate: boolean;
+  /** Native only: a short vibration when a download ends while the app is open. */
+  isVibrating: boolean;
 }
 
 export const DEFAULT_DOWNLOAD_OPTIONS: DownloadOptions = {
@@ -34,6 +36,7 @@ export const DEFAULT_DOWNLOAD_OPTIONS: DownloadOptions = {
   isNumberingPlaylists: false,
   hasPlaylistFolders: false,
   isPrivate: false,
+  isVibrating: true,
 };
 
 /** The known values of a stored list, each once, or `fallback` if it is none. */
@@ -55,6 +58,7 @@ function parseOptions(raw: string): DownloadOptions | null {
       isNumberingPlaylists: stored.isNumberingPlaylists === true,
       hasPlaylistFolders: stored.hasPlaylistFolders === true,
       isPrivate: stored.isPrivate === true,
+      isVibrating: stored.isVibrating !== false,
     };
   } catch {
     return null;

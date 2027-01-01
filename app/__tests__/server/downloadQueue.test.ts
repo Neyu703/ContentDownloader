@@ -1,4 +1,5 @@
-import { cancelDownload, DownloadPausedError, enqueueDownload, moveDownloadToFront, pauseDownload, resumeDownload } from "../../server/downloadQueue.js";
+import fs from "node:fs";
+import { cancelDownload, DownloadPausedError, enqueueDownload, moveDownloadToFront, pauseDownload, resumeDownload, setParallelDownloads } from "../../server/downloadQueue.js";
 
 /** Every start of a download, with what ends it. */
 let started: { id: string; signal: AbortSignal; end: () => void; stop: () => void }[];
@@ -111,4 +112,51 @@ it("ignores downloads it does not know", () => {
   resumeDownload("unknown");
   cancelDownload("unknown");
   expect(started).toHaveLength(0);
+});
+
+describe("how many run at once", () => {
+  const stored = jest.spyOn(fs, "readFileSync");
+  const write = jest.spyOn(fs, "writeFileSync").mockImplementation(() => {});
+  jest.spyOn(fs, "mkdirSync").mockImplementation(() => undefined);
+  afterAll(() => jest.restoreAllMocks());
+
+  const freshQueue = (content: string | Error) => {
+    stored.mockImplementationOnce(() => {
+      if (content instanceof Error) throw content;
+      return content;
+    });
+    let count!: number;
+    jest.isolateModules(() => {
+      const queue = require("../../server/downloadQueue.js") as typeof import("../../server/downloadQueue.js");
+      count = queue.getParallelDownloads();
+    });
+    return count;
+  };
+
+  it("is what was stored, or two", () => {
+    expect(freshQueue('{"parallel":3}')).toBe(3);
+    expect(freshQueue('{"parallel":99}')).toBe(2);
+    expect(freshQueue(new Error("ENOENT"))).toBe(2);
+  });
+
+  it("starts more at once, and lets the running ones end after choosing fewer", async () => {
+    ["a", "b", "c", "d"].forEach(add);
+    expect(setParallelDownloads(3)).toBe(true);
+    expect(startedIds()).toEqual(["a", "b", "c"]);
+    expect(write).toHaveBeenCalledWith(expect.stringContaining("download-queue.json"), '{"parallel":3}', "utf-8");
+
+    setParallelDownloads(1);
+    started[0].end();
+    await flush();
+    expect(startedIds()).toEqual(["a", "b", "c"]);
+    started[1].end();
+    started[2].end();
+    await flush();
+    expect(startedIds()).toEqual(["a", "b", "c", "d"]);
+    expect(setParallelDownloads(2)).toBe(true);
+  });
+
+  it.each([0, 5, 1.5, "2", null, undefined])("refuses %p", (count) => {
+    expect(setParallelDownloads(count)).toBe(false);
+  });
 });

@@ -13,7 +13,7 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 
 ## Features
 
-- Paste a link from any supported platform, choose **audio (MP3 up to 320 kbps, or M4A, Opus and FLAC)** or **video (MP4, up to 1080p / best available)**
+- Paste a link from any supported platform, choose **audio (MP3 up to 320 kbps, or M4A, Opus and FLAC)** or **video (MP4, up to 4K)**; once the preview is there, only what the video really has is offered
 - Video preview (thumbnail, title, channel, duration, resolution and expected size) before starting a download
 - File names put together from title, channel, date and quality
 - Optionally cuts sponsors, intros and outros out of YouTube downloads (asks [SponsorBlock](https://sponsor.ajay.app/), off by default)
@@ -30,7 +30,11 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - A failed download says why and what helps, with yt-dlp's own words on request
 - Android: save, share or play a finished download from its notification
 - Cancel a running job (yt-dlp is stopped and its partial files are removed), clear finished jobs (with undo); edit a finished download's title before saving or sharing
-- At most two downloads run at once; the others wait in a queue, and any of them can be moved to the front
+- Two downloads run at once, or one to four if you choose so; the others wait in a queue, and any of them can be moved to the front
+- A playlist is one entry with its overall progress, which opens to show the single downloads; save all, cancel the rest or retry the failed ones from there
+- Swipe a finished download off the list (with undo)
+- Play a finished file right from the list, on Android from the history too
+- Android: a link you have copied is offered when you open the app
 - Pause a download and resume it later from where it stopped (if the source allows it), on Android from the notification too
 - Without a connection a download waits and goes on by itself, instead of failing
 - Cancel all downloads at once (with undo) or retry all failed ones
@@ -51,7 +55,8 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Correct title, artist and album of a finished audio file, with a suggestion for titles like "Artist - Song"
 - See how much space the downloads take, and a warning before one no longer fits
 - Downloads that stay out of the history and are not named in notifications
-- Keyboard/screen-reader accessible controls (hover/press feedback, ARIA roles and state)
+- Keyboard/screen-reader accessible controls (hover/press feedback, ARIA roles and state); starts and ends of downloads are announced, and Android phones vibrate (can be switched off)
+- Tablets in landscape and split screen: form and downloads side by side, and turning keeps what is open
 
 > iOS is not currently supported — the native yt-dlp module only targets Android (see `app/modules/ytdlp/expo-module.config.json`).
 

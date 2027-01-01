@@ -46,9 +46,9 @@ export interface NativeJob {
   /** A translation key (e.g. "errors.signInRequired"), not display text, once set. */
   error: string | null;
   errorParams: Record<string, unknown> | null;
-  /** Set once the file was saved without a tap; `folder` is null for the public Downloads folder. */
-  savedTo: { folder: string | null } | null;
-  /** Why saving it without a tap failed, as a translation key. */
+  /** Set once the file was saved; `folder` is null for the public Downloads folder. `uri` is missing in ones saved before 1.23. */
+  savedTo: { folder: string | null; uri?: string } | null;
+  /** Why saving it failed, as a translation key. */
   saveError: string | null;
   saveErrorParams: Record<string, unknown> | null;
   /** Had already ended when the app was started. */
@@ -141,11 +141,20 @@ declare class NativeYtdlp extends NativeModule<YtdlpEvents> {
   requestNotificationPermission(): Promise<boolean>;
   /** Copies a cache file into the public Downloads collection (or the picked folder, if any); returns the resulting content URI. */
   saveToDownloads(filePath: string, filename: string, mimeType: string, subfolder: string | null): Promise<string>;
+  /** Saves a finished download like that, under `filename` if given. Its job says where to, or why not. */
+  saveJob(id: string, filename: string | null): Promise<void>;
+  /** Opens a file in another app: a path in the app's cache, or the content URI of a saved copy. */
+  openFile(source: string, mimeType: string): Promise<void>;
+  /** When a text with a link was copied (ms epoch), null without one. Does not count as reading the clipboard. */
+  getLinkCopiedAt(): Promise<number | null>;
   /** Downloads a picture and saves it like saveToDownloads(), named `baseName` plus the matching extension. */
   saveThumbnail(imageUrl: string, baseName: string): Promise<string>;
   /** Whether finished files are saved like saveToDownloads() without a tap. */
   getAutoSave(): Promise<boolean>;
   setAutoSave(isOn: boolean): Promise<void>;
+  /** How many downloads run at the same time, 1 to 4. */
+  getParallelDownloads(): Promise<number>;
+  setParallelDownloads(count: number): Promise<void>;
   /** Opens the Storage Access Framework folder picker; returns the picked folder's display name, or null if cancelled. */
   pickDownloadsFolder(): Promise<string | null>;
   /** The currently picked folder's display name, or null when using the default public Downloads folder. */

@@ -8,7 +8,7 @@ import { runYtDlp } from "./ytdlpProcess.js";
 export const DOWNLOADS_DIR = path.join(process.cwd(), "downloads");
 
 export const AUDIO_QUALITIES = ["128", "192", "320", "m4a", "opus", "flac"] as const;
-export const VIDEO_QUALITIES = ["360", "480", "720", "1080", "best"] as const;
+export const VIDEO_QUALITIES = ["360", "480", "720", "1080", "1440", "2160", "best"] as const;
 
 /** SponsorBlock's kinds of segments that can be cut out; mirrored by SEGMENT_KINDS in app/downloader/downloadOptions.ts. */
 export const SEGMENT_KINDS = ["sponsor", "selfpromo", "interaction", "intro", "outro", "preview", "music_offtopic"] as const;

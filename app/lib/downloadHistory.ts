@@ -16,6 +16,8 @@ export interface HistoryEntry {
   ext: MediaExt | null;
   createdAt: number;
   completedAt: number;
+  /** Android only: the copy that was saved, which the app can open. */
+  savedUri?: string;
   /** Favourites: listed first, and neither the cap nor "clear history" drops them. */
   pinned?: boolean;
 }
@@ -35,6 +37,7 @@ export function isHistoryEntry(value: unknown): value is HistoryEntry {
     (typeof entry.uploader === "string" || entry.uploader === null || entry.uploader === undefined) &&
     (typeof entry.result === "string" || entry.result === null) &&
     (isMediaExt(entry.ext) || entry.ext === null) &&
+    (typeof entry.savedUri === "string" || entry.savedUri === undefined) &&
     (typeof entry.pinned === "boolean" || entry.pinned === undefined) &&
     typeof entry.createdAt === "number" &&
     typeof entry.completedAt === "number"
@@ -108,6 +111,14 @@ export function setHistoryEntriesPinned(ids: string[], pinned: boolean): Promise
   return serialised(async () => {
     const current = await historySetting.load();
     await historySetting.save(current.map((entry) => (idsToChange.has(entry.id) ? { ...entry, pinned } : entry)));
+  });
+}
+
+/** Notes where the files of entries were saved, by entry id; unknown ids are left alone. */
+export function setHistorySavedUris(uris: ReadonlyMap<string, string>): Promise<void> {
+  return serialised(async () => {
+    const current = await historySetting.load();
+    await historySetting.save(current.map((entry) => (uris.has(entry.id) ? { ...entry, savedUri: uris.get(entry.id) } : entry)));
   });
 }
 

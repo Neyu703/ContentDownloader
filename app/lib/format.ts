@@ -3,7 +3,7 @@ import type { JobPhase, MediaExt, MediaFormat, PlaylistInfo, SetupPhase } from "
 
 // The numbers are MP3 bitrates in kbps, the names are codecs that are kept at their best quality.
 export const AUDIO_QUALITIES = ["128", "192", "320", "m4a", "opus", "flac"] as const;
-export const VIDEO_QUALITIES = ["360", "480", "720", "1080", "best"] as const;
+export const VIDEO_QUALITIES = ["360", "480", "720", "1080", "1440", "2160", "best"] as const;
 
 /** Splits multi-line pasted input (batch-queue) into individual trimmed, non-empty URL candidates. */
 export function parseUrlLines(input: string): string[] {

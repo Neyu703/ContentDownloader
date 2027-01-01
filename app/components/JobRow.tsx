@@ -2,7 +2,8 @@ import { memo } from "react";
 import { View } from "react-native";
 import { Fold } from "@neyu703/react-lib/native";
 import type { JobState } from "../downloader/types";
-import { isActivePhase } from "../lib/format";
+import { isActivePhase, isFinishedPhase } from "../lib/format";
+import { SwipeAway } from "../motion/SwipeAway";
 import { useStyles } from "../styles/useStyles";
 import { JobCard } from "./JobCard";
 
@@ -13,6 +14,8 @@ export type JobRowActions = {
   onMoveToFront: (job: JobState) => void;
   onRetry: (job: JobState) => void;
   onShare: (job: JobState, filenameOverride?: string) => void;
+  onOpen: (job: JobState) => void;
+  onDismiss: (job: JobState) => void;
   onSave: (job: JobState, filenameOverride?: string) => Promise<void>;
 };
 
@@ -39,19 +42,23 @@ function JobRowContent({ job, now, isFirst, canMoveToFront, isDismissed, startsO
   return (
     <Fold isOpen={!isDismissed} startsOpen={startsOpen}>
       {!isFirst && <View style={styles.settingsSeparator} />}
-      <JobCard
-        job={job}
-        now={now}
-        onCancel={() => actions.onCancel(job)}
-        onPause={() => actions.onPause(job)}
-        onResume={() => actions.onResume(job)}
-        onMoveToFront={canMoveToFront ? () => actions.onMoveToFront(job) : undefined}
-        onRetry={() => actions.onRetry(job)}
-        onShare={(filenameOverride) => actions.onShare(job, filenameOverride)}
-        isSharing={isSharing}
-        isPreparing={isPreparing}
-        onSave={canSave ? (filenameOverride) => actions.onSave(job, filenameOverride) : undefined}
-      />
+      <SwipeAway isEnabled={isFinishedPhase(job.phase)} isAway={isDismissed} onAway={() => actions.onDismiss(job)}>
+        <JobCard
+          job={job}
+          now={now}
+          onCancel={() => actions.onCancel(job)}
+          onPause={() => actions.onPause(job)}
+          onResume={() => actions.onResume(job)}
+          onMoveToFront={canMoveToFront ? () => actions.onMoveToFront(job) : undefined}
+          onRetry={() => actions.onRetry(job)}
+          onShare={(filenameOverride) => actions.onShare(job, filenameOverride)}
+          isSharing={isSharing}
+          isPreparing={isPreparing}
+          onOpen={() => actions.onOpen(job)}
+          onDismiss={() => actions.onDismiss(job)}
+          onSave={canSave ? (filenameOverride) => actions.onSave(job, filenameOverride) : undefined}
+        />
+      </SwipeAway>
     </Fold>
   );
 }

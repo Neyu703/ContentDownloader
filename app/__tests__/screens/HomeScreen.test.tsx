@@ -1,4 +1,4 @@
-import { Animated, AppState, Dimensions, Platform, StyleSheet } from "react-native";
+import { Animated, AppState, Dimensions, PanResponder, Platform, StyleSheet, type PanResponderCallbacks } from "react-native";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Clipboard from "expo-clipboard";
@@ -79,6 +79,8 @@ function makeDownloader(overrides: Record<string, unknown> = {}) {
     removeJob: jest.fn(),
     getPlaylistInfo: jest.fn(),
     getStorage: jest.fn().mockResolvedValue({ usedMB: 0, freeMB: 50_000 }),
+    openFile: jest.fn().mockResolvedValue(undefined),
+    saveAll: jest.fn().mockResolvedValue(undefined),
     getLanguageName: jest.fn((tag: string) => `Sprache ${tag}`),
     ...overrides,
   };
@@ -1308,21 +1310,6 @@ describe("job list rendering", () => {
     expect(screen.queryByText("Fertige entfernen")).toBeNull();
   });
 
-  it("shows a group header with a done/total tally for playlist jobs", async () => {
-    await render(<HomeScreen />);
-    await mockDownloader.push([
-      makeJob({ id: "a", groupId: "g1", groupTitle: "My Playlist", phase: "done" }),
-      makeJob({ id: "b", groupId: "g1", groupTitle: "My Playlist", phase: "downloading" }),
-    ]);
-    expect(screen.getByText("My Playlist — 1/2 fertig")).toBeTruthy();
-  });
-
-  it("falls back to a generic group label when groupTitle is missing", async () => {
-    await render(<HomeScreen />);
-    await mockDownloader.push([makeJob({ id: "a", groupId: "g1", groupTitle: null, phase: "downloading" })]);
-    expect(screen.getByText("Playlist — 0/1 fertig")).toBeTruthy();
-  });
-
   it("renders ungrouped jobs without a group header", async () => {
     await render(<HomeScreen />);
     await mockDownloader.push([makeJob({ id: "a" })]);
@@ -1419,6 +1406,120 @@ describe("retry", () => {
 
     expect(mockDownloader.removeJob).not.toHaveBeenCalled();
     await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("a playlist as one entry", () => {
+  const entry = (id: string, phase: JobState["phase"], overrides: Partial<JobState> = {}) =>
+    makeJob({ id, phase, title: `Song ${id}`, groupId: "g1", groupTitle: "My Playlist", ...overrides });
+  const header = () => screen.getByLabelText(/^(My Playlist|Playlist), /);
+
+  it("says how far it is, and opens to show the single downloads", async () => {
+    await render(<HomeScreen />);
+    await mockDownloader.push([entry("a", "done"), makeJob({ id: "x", title: "Other" }), entry("b", "queued", { progress: null })]);
+    expect(header().props.accessibilityLabel).toBe("My Playlist, 1 von 2 fertig");
+    expect(header().props.accessibilityHint).toBe("Zeigt die einzelnen Downloads");
+    expect(screen.queryByText("Song b")).toBeNull();
+    expect(screen.getByText("Other")).toBeTruthy();
+    expect(screen.getByLabelText("My Playlist")).toHaveProp("aria-valuenow", 50);
+
+    await fireEvent.press(header());
+    expect(screen.getByText("Song b")).toBeTruthy();
+    expect(header().props.accessibilityHint).toBe("Blendet die einzelnen Downloads aus");
+    await fireEvent.press(header());
+    expect(header().props.accessibilityHint).toBe("Zeigt die einzelnen Downloads");
+  });
+
+  it("does not need a title", async () => {
+    await render(<HomeScreen />);
+    await mockDownloader.push([entry("a", "downloading", { groupTitle: null })]);
+    expect(header().props.accessibilityLabel).toBe("Playlist, 0 von 1 fertig");
+  });
+
+  it("cancels what is still running, and can be dismissed once it has ended", async () => {
+    await render(<HomeScreen />);
+    await mockDownloader.push([entry("a", "done"), entry("b", "downloading")]);
+    await fireEvent.press(screen.getByLabelText("Abbrechen: My Playlist"));
+    expect(screen.getByText("1 Download abgebrochen")).toBeTruthy();
+    expect(header().props.accessibilityLabel).toBe("My Playlist, 1 von 1 fertig");
+
+    await fireEvent.press(screen.getByLabelText("Aus der Liste entfernen: My Playlist"));
+    expect(screen.getByText("1 Eintrag entfernt")).toBeTruthy();
+    expect(screen.queryByLabelText(/^My Playlist, /)).toBeNull();
+    expect(screen.getByText("Noch keine Downloads")).toBeTruthy();
+  });
+
+  it("saves all that is not saved yet, and tries the failed ones again", async () => {
+    let finish!: () => void;
+    mockDownloader = makeDownloader({ saveToDownloads: jest.fn(), saveAll: jest.fn(() => new Promise<void>((resolve) => (finish = resolve))) });
+    await render(<HomeScreen />);
+    const saved = { savedTo: { folder: null } };
+    await mockDownloader.push([entry("a", "done", { saveErrorKey: "errors.unknown" }), entry("b", "done"), entry("c", "done", saved), entry("d", "error")]);
+    expect(header().props.accessibilityLabel).toBe("My Playlist, 3 von 4 fertig, 1 fehlgeschlagen, 1 nicht gespeichert");
+    await fireEvent.press(screen.getByLabelText("Alle 2 speichern: My Playlist"));
+    expect(mockDownloader.saveAll).toHaveBeenCalledWith([expect.objectContaining({ id: "a" }), expect.objectContaining({ id: "b" })]);
+    await act(async () => finish());
+
+    await fireEvent.press(screen.getByLabelText("1 wiederholen: My Playlist"));
+    await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledTimes(1));
+
+    await mockDownloader.push([entry("a", "done", saved), entry("b", "done", saved)]);
+    expect(header().props.accessibilityLabel).toBe("My Playlist, 2 von 2 fertig, gespeichert");
+  });
+
+  it("downloads from the server in a browser", async () => {
+    await render(<HomeScreen />);
+    await mockDownloader.push([entry("a", "done")]);
+    expect(screen.getByLabelText("1 Datei herunterladen: My Playlist")).toBeTruthy();
+  });
+
+  it("can be swiped away", async () => {
+    const callbacks: PanResponderCallbacks[] = [];
+    const create = PanResponder.create;
+    const spy = jest.spyOn(PanResponder, "create").mockImplementation((given) => create((callbacks[callbacks.length] = given)));
+    await render(<HomeScreen />);
+    await mockDownloader.push([entry("a", "done"), makeJob({ id: "x", title: "Other", phase: "done" })]);
+    for (const { onPanResponderRelease } of callbacks) {
+      await act(async () => {
+        onPanResponderRelease!({} as never, { dx: 5000, vx: 0 } as never);
+        await new Promise((resolve) => setTimeout(resolve, 600));
+      });
+    }
+    expect(screen.getByText("2 Einträge entfernt")).toBeTruthy();
+    spy.mockRestore();
+  });
+});
+
+describe("a finished download", () => {
+  async function pressInMenu(action: string) {
+    await render(<HomeScreen />);
+    await mockDownloader.push([makeJob({ id: "a", phase: "done", result: "/a.mp3", ext: "mp3" })]);
+    await fireEvent.press(screen.getByLabelText("Mehr: My Song"));
+    await fireEvent.press(screen.getByText(action));
+  }
+
+  it("can be listened to, and says why if not", async () => {
+    mockDownloader = makeDownloader({ openFile: jest.fn().mockRejectedValue(new Error("Keine App")) });
+    await pressInMenu("Anhören");
+    expect(mockDownloader.openFile).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }));
+    expect(await screen.findByText("Keine App")).toBeTruthy();
+  });
+
+  it("can be taken off the list", async () => {
+    await pressInMenu("Aus der Liste entfernen");
+    expect(screen.getByText("1 Eintrag entfernt")).toBeTruthy();
+  });
+});
+
+describe("a link in the clipboard", () => {
+  it("is offered, and pasted on a tap", async () => {
+    jest.mocked(Clipboard.getStringAsync).mockResolvedValue("https://youtu.be/copied");
+    mockDownloader = makeDownloader({ getLinkCopiedAt: jest.fn().mockResolvedValue(Date.now()) });
+    await render(<HomeScreen />);
+    expect(await screen.findByText("Du hast einen Link kopiert.")).toBeTruthy();
+    await fireEvent.press(screen.getAllByText("Einfügen").at(-1)!);
+    expect(await screen.findByDisplayValue("https://youtu.be/copied")).toBeTruthy();
+    expect(screen.queryByText("Du hast einen Link kopiert.")).toBeNull();
   });
 });
 
@@ -1596,16 +1697,16 @@ describe("layout", () => {
   it("puts them side by side on wide windows, before the first download too", async () => {
     setWindowWidth(900);
     await render(<HomeScreen />);
-    const isInRow = (text: string) => {
-      for (let node = screen.getByText(text).parent; node; node = node.parent) {
-        const style = StyleSheet.flatten(node.props.style) ?? {};
-        if (style.flexDirection === "row" && style.flex === 1 && style.justifyContent === "center") return true;
-      }
-      return false;
+    const pageContent = () => {
+      let node = screen.getByText("Noch keine Downloads").parent;
+      while (node && StyleSheet.flatten(node.props.contentContainerStyle)?.flexDirection !== "row") node = node.parent;
+      return node;
     };
-    expect(isInRow("Noch keine Downloads")).toBe(true);
-    await mockDownloader.push([makeJob({ id: "a", phase: "done" })]);
-    expect(isInRow("Fertige entfernen")).toBe(true);
+    expect(pageContent()).toBeTruthy();
+    await screen.unmount();
+    setWindowWidth(400);
+    await render(<HomeScreen />);
+    expect(pageContent()).toBeNull();
   });
 
   it("gives the link field a line per link on the web, up to five", async () => {

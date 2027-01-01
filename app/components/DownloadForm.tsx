@@ -8,6 +8,7 @@ import { FORMAT_OPTIONS, QUALITY_OPTIONS, type MediaOption } from "../downloader
 import { SIZE_SCALE_FACTORS } from "../display/displayPreferences";
 import { useDisplayPreferences } from "../display/DisplayPreferencesContext";
 import type { DownloadFormState } from "../hooks/useDownloadForm";
+import { useClipboardLink } from "../hooks/useClipboardLink";
 import { shortenLanguageTag } from "../lib/audioLanguages";
 import { formatDuration, formatMB, hasPositiveDuration } from "../lib/format";
 import { displayTitle } from "../lib/title";
@@ -41,6 +42,7 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
   const qualityId = useId();
   const languageId = useId();
   const downloadOptions = useDownloadOptions();
+  const clipboardLink = useClipboardLink(form.url === "");
   const [isStorageOpen, setIsStorageOpen] = useState(false);
   const languageOptions = form.audioLanguages.map((tag, index) => {
     const language = downloader.getLanguageName(shortenLanguageTag(tag, form.audioLanguages));
@@ -48,6 +50,19 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
   });
   const translated = <T extends string>(options: MediaOption<T>[]) =>
     options.map(({ value, labelKey }) => [value, translate(labelKey)] as const);
+
+  const { qualities: offeredQualities, best } = form.offeredVideo;
+  const qualityOptions =
+    form.format === "audio"
+      ? translated(QUALITY_OPTIONS.audio)
+      : translated(QUALITY_OPTIONS.video.filter(({ value }) => offeredQualities.includes(value))).map(([value, label]) =>
+          value === "best" && best ? ([value, translate("home.videoQualityBestKnown", { resolution: best })] as const) : ([value, label] as const)
+        );
+
+  function pasteOfferedLink() {
+    clipboardLink.dismiss();
+    void form.pasteUrl();
+  }
 
   function handleUrlKeyPress(event: NativeSyntheticEvent<TextInputKeyPressEventData>) {
     if (!isSubmitKeyPress(event)) return;
@@ -85,6 +100,18 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
         )}
       </Field>
 
+      <Fold isOpen={clipboardLink.isOffered}>
+        <View style={styles.foldedBelow}>
+          <Notice
+            tone="info"
+            action={{ label: translate("home.pasteAccessibilityLabel"), onClick: pasteOfferedLink }}
+            onDismiss={clipboardLink.dismiss}
+            dismissLabel={translate("home.dismissClipboardLink")}
+          >
+            {translate("home.clipboardLink")}
+          </Notice>
+        </View>
+      </Fold>
       <Fold isOpen={urlValidation !== null}>
         {urlValidation && (
           <View style={styles.foldedBelow}>
@@ -174,8 +201,8 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
         <Select
           id={qualityId}
           label={translate("home.qualityLabel")}
-          options={translated(QUALITY_OPTIONS[form.format])}
-          value={form.qualities[form.format]}
+          options={qualityOptions}
+          value={form.quality}
           onChange={form.changeQuality}
           scale={formScale}
         />

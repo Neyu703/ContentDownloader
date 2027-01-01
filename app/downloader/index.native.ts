@@ -2,7 +2,7 @@ import { AppState } from "react-native";
 import i18n from "../i18n";
 import Ytdlp, { type NativeEngineStatus, type NativeJob, type NativeState } from "../modules/ytdlp";
 import { loadDownloadOptions, segmentsToSkip } from "./downloadOptions";
-import type { Downloader, DownloadRequest, EngineStatus, JobState, SetupState, SourceFormat } from "./types";
+import type { Downloader, DownloadRequest, EngineStatus, JobState, MediaExt, SetupState, SourceFormat } from "./types";
 import { mimeTypeForExt, sanitizeFilename, toFileUri } from "../lib/format";
 import { REPORT_FILENAME } from "../lib/report";
 import { displayTitle } from "../lib/title";
@@ -83,6 +83,11 @@ async function withTranslatedErrors<T>(keys: string[], call: Promise<T>): Promis
     const key = keys.find((candidate) => String(err).includes(candidate));
     throw key ? new Error(i18n.t(key)) : err;
   }
+}
+
+/** `source` is a path in the app's cache or the content URI of a saved copy. */
+function openFile(source: string, ext: MediaExt | null): Promise<void> {
+  return withTranslatedErrors(["errors.savedFileGone", "errors.noAppForFile"], Ytdlp.openFile(source, mimeTypeForExt(ext)));
 }
 
 let initPromise: Promise<void> | null = null;
@@ -233,8 +238,23 @@ export const downloader: Downloader = {
     const filename = filenameOverride
       ? `${sanitizeFilename(filenameOverride)}.${autoFilename.split(".").pop()}`
       : autoFilename;
-    await Ytdlp.saveToDownloads(job.result, filename, mimeTypeForExt(job.ext), job.subfolder ?? null);
+    await Ytdlp.saveJob(job.id, filename);
   },
+
+  async saveAll(jobs: JobState[]) {
+    // One after the other, and a failure stands in its job.
+    for (const job of jobs.filter(({ savedTo }) => !savedTo)) await Ytdlp.saveJob(job.id, null).catch(() => {});
+  },
+
+  openFile: (job: JobState) => openFile(job.result!, job.ext),
+
+  openSavedFile: openFile,
+
+  getLinkCopiedAt: () => Ytdlp.getLinkCopiedAt(),
+
+  getParallelDownloads: () => Ytdlp.getParallelDownloads(),
+
+  setParallelDownloads: (count: number) => Ytdlp.setParallelDownloads(count),
 
   // Both only for a finished job, which always has a file.
   readTags: (job: JobState) => Ytdlp.readTags(job.result!),

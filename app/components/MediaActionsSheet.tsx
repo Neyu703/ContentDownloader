@@ -32,6 +32,7 @@ export function MediaActionsSheet({
   title: ownTitle,
   onClose,
   onStarted,
+  onOpenFile,
   children,
 }: {
   /** null closes the sheet. */
@@ -41,6 +42,8 @@ export function MediaActionsSheet({
   onClose: () => void;
   /** A download in another format has been started. */
   onStarted?: () => void;
+  /** Opens the file itself, where there is one. */
+  onOpenFile?: () => void;
   /** Further rows. */
   children?: ReactNode;
 }) {
@@ -84,6 +87,17 @@ export function MediaActionsSheet({
     const link = normalizeUrl(media.url);
     return (
       <View>
+        {onOpenFile && (
+          <ListRow
+            label={translate(media.format === "audio" ? "mediaActions.playAudio" : "mediaActions.playVideo")}
+            icon="play"
+            iconColor="#c2410c"
+            onClick={() => {
+              onClose();
+              onOpenFile();
+            }}
+          />
+        )}
         <ListRow
           label={translate("mediaActions.otherFormat")}
           icon="swap-horizontal"

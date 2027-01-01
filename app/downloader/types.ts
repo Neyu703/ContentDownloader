@@ -84,9 +84,9 @@ export interface JobState {
   hasStartedOver?: boolean;
   /** Web only: the place in the list, native reports its jobs in order. */
   position?: number;
-  /** Set once the file was saved without a tap: the folder's name, or null for the default place. */
-  savedTo?: { folder: string | null };
-  /** Why saving it without a tap failed; the file itself is still there. */
+  /** Set once the file was saved: the folder's name, or null for the default place. Native also names the copy. */
+  savedTo?: { folder: string | null; uri?: string };
+  /** Why saving it failed; the file itself is still there. */
   saveErrorKey?: string;
   saveErrorParams?: Record<string, string | number>;
   /** Had already ended when the app started; taken over from the last run. */
@@ -165,6 +165,9 @@ export interface StorageStatus {
   freeMB: number;
 }
 
+/** How many downloads may run at the same time; mirrored by MAX_PARALLEL in server/downloadQueue.ts and by ParallelPreference.kt. */
+export const PARALLEL_CHOICES = [1, 2, 3, 4] as const;
+
 /** The yt-dlp that does the downloading. */
 export interface EngineStatus {
   version: string | null;
@@ -216,6 +219,17 @@ export interface Downloader {
    * auto-picked title as the saved file's base name (still passed through sanitizeFilename()).
    */
   saveToDownloads?(job: JobState, filenameOverride?: string): Promise<void>;
+  /** Saves those of the finished downloads that are not saved yet. Each job says what became of it. */
+  saveAll(jobs: JobState[]): Promise<void>;
+  /** Plays or shows a finished file, natively in the app the user has for it. */
+  openFile(job: JobState): Promise<void>;
+  /** Native only: the same for a saved copy, whose download may be long gone. */
+  openSavedFile?(uri: string, ext: MediaExt | null): Promise<void>;
+  /** Native only: when a text with a link was copied (ms epoch), null without one. */
+  getLinkCopiedAt?(): Promise<number | null>;
+  /** How many downloads run at the same time; rejects with a server that always runs two. */
+  getParallelDownloads(): Promise<number>;
+  setParallelDownloads(count: number): Promise<void>;
   /** What is written in a finished audio file. */
   readTags(job: JobState): Promise<AudioTags>;
   /** Replaces that in the file of the download; copies that were already saved stay as they are. */

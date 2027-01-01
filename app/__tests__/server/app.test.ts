@@ -149,6 +149,17 @@ describe("/api/engine", () => {
   });
 });
 
+describe("/api/queue", () => {
+  it("tells and changes how many downloads run at once", async () => {
+    const write = jest.spyOn(fs, "writeFileSync").mockImplementation(() => {});
+    expect((await request(app).get("/api/queue")).body).toEqual({ parallel: 2 });
+    expect((await request(app).post("/api/queue").send({ parallel: 3 })).body).toEqual({ parallel: 3 });
+    for (const body of [{ parallel: 9 }, {}]) expect((await request(app).post("/api/queue").send(body)).status).toBe(400);
+    await request(app).post("/api/queue").send({ parallel: 2 });
+    write.mockRestore();
+  });
+});
+
 describe("GET /api/job/:jobId/report", () => {
   const JOB_ID = "123e4567-e89b-42d3-a456-426614174000";
 
@@ -698,6 +709,42 @@ describe("GET /api/download/:id", () => {
     expect(res.headers["content-disposition"]).toContain("download.mp3");
     expect(createReadStreamSpy).not.toHaveBeenCalled();
     createReadStreamSpy.mockRestore();
+  });
+
+  describe("to be played in the browser", () => {
+    const id = "77777777-7777-7777-7777-777777777777";
+    const play = (range?: string, ext = "mp3") => {
+      fs.writeFileSync(path.join(DOWNLOADS_DIR, `${id}.${ext}`), "0123456789");
+      const req = request(app).get(`/api/download/${id}?inline`);
+      return range ? req.set("Range", range) : req;
+    };
+    afterEach(() => ["mp3", "xyz"].forEach((ext) => fs.rmSync(path.join(DOWNLOADS_DIR, `${id}.${ext}`), { force: true })));
+
+    it("names the type and does not ask to save it", async () => {
+      const res = await play();
+      expect(res.status).toBe(200);
+      expect(res.headers).toMatchObject({ "content-type": "audio/mpeg", "accept-ranges": "bytes", "content-length": "10" });
+      expect(res.headers["content-disposition"]).toMatch(/^inline/);
+    });
+
+    it.each([
+      ["bytes=2-4", "bytes 2-4/10", "3"],
+      ["bytes=7-", "bytes 7-9/10", "3"],
+      ["bytes=-2", "bytes 8-9/10", "2"],
+      ["bytes=5-99", "bytes 5-9/10", "5"],
+    ])("sends the part a player asks for (%s)", async (range, contentRange, length) => {
+      const res = await play(range);
+      expect(res.status).toBe(206);
+      expect(res.headers).toMatchObject({ "content-range": contentRange, "content-length": length });
+    });
+
+    it.each(["bytes=-", "bytes=99-", "lines=1-2"])("sends the whole file for %s", async (range) => {
+      expect((await play(range)).status).toBe(200);
+    });
+
+    it("knows no type for anything else", async () => {
+      expect((await play(undefined, "xyz")).headers["content-type"]).toBe("application/octet-stream");
+    });
   });
 
   it("404s a HEAD for a file that is gone", async () => {

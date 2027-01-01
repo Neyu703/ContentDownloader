@@ -42,7 +42,7 @@ nach Aufwand sortiert, klein → groß.
   Reaper schicken, statt manuell zu kopieren und in die App zu wechseln. Größter
   Reibungspunkt im aktuellen Ablauf. **Aufwand: mittel** (Expo Intent-Filter/Linking-Konfig).
   Ergänzt gut die Clipboard-Erkennung in Abschnitt 3.
-- [ ] **[1-6] Automatische Format-Liste statt fixer Presets** — `QUALITY_OPTIONS` ist aktuell statisch
+- [x] **[1-6] Automatische Format-Liste statt fixer Presets** — `QUALITY_OPTIONS` ist aktuell statisch
   (128/192/320 kbps, 360–1080p); `yt-dlp -F <url>` liefert die tatsächlich für das jeweilige
   Video verfügbaren Formate. Verhindert z.B. Downloads in "1080p", obwohl das Video nur in 480p
   vorliegt. **Aufwand: mittel**.
@@ -88,21 +88,21 @@ nach Aufwand sortiert, klein → groß.
   `JobState` bereits fast alle nötigen Felder hat. **Aufwand: klein–mittel**.
 - [ ] **[2-6] Automatisches Aufräumen** — Downloads älter als X Tage automatisch löschen (opt-in), verhindert
   vollaufenden Speicher auf dem Handy. **Aufwand: klein–mittel**.
-- [ ] **[2-7] Erneuter Zugriff auf bereits heruntergeladene Dateien (nativ)** — Liste der in Downloads
+- [x] **[2-7] Erneuter Zugriff auf bereits heruntergeladene Dateien (nativ)** — Liste der in Downloads
   gespeicherten Dateien direkt in der App statt nur über den System-Dateimanager.
   **Aufwand: mittel**.
 
 ## 3. UX-Verbesserungen
 
-- [ ] **[3-1] Clipboard-Auto-Erkennung** — `expo-clipboard` wird schon für den Paste-Button genutzt; ein
+- [x] **[3-1] Clipboard-Auto-Erkennung** — `expo-clipboard` wird schon für den Paste-Button genutzt; ein
   Listener, der beim App-Fokus einen YouTube/Content-Link im Clipboard erkennt und einen
   dezenten Banner "Link erkannt — einfügen?" zeigt, spart den manuellen Klick.
   **Aufwand: klein**.
 - [ ] **[3-2] Onboarding beim ersten Start** — kurzer Hinweis-Screen (Format wählen, Link einfügen,
   Speichern) statt einer leeren Karte ohne Erklärung. **Aufwand: klein**.
-- [ ] **[3-3] Haptisches Feedback** — kurze Vibration bei "Fertig"/"Fehlgeschlagen" (nativ), zusätzlich zur
+- [x] **[3-3] Haptisches Feedback** — kurze Vibration bei "Fertig"/"Fehlgeschlagen" (nativ), zusätzlich zur
   visuellen Statusänderung. **Aufwand: klein**.
-- [ ] **[3-4] Swipe-to-dismiss für einzelne Jobs** — statt nur "Fertige entfernen" für alle auf einmal, einen
+- [x] **[3-4] Swipe-to-dismiss für einzelne Jobs** — statt nur "Fertige entfernen" für alle auf einmal, einen
   einzelnen fertigen Job per Swipe entfernen. **Aufwand: klein**.
 - [x] **[3-5] Undo für "Fertige entfernen"** — kurzes Zeitfenster (z.B. 5s Snackbar), um versehentliches
   Entfernen rückgängig zu machen. **Aufwand: klein**.
@@ -265,7 +265,7 @@ Ideen, die gezielt diese drei Formfaktoren bedienen, statt generisch "responsive
 Kurzer Blick auf etablierte Downloader/Player-Apps (4K Video Downloader Plus, NewPipe) — was sie
 bieten und was davon für Reaper übertragbar ist:
 
-- [ ] **[10-1] Einstellbares Parallel-Download-Limit** — bei 4K Video Downloader in der kostenlosen Version
+- [x] **[10-1] Einstellbares Parallel-Download-Limit** — bei 4K Video Downloader in der kostenlosen Version
   begrenzt, in Bezahlversionen bis zu 7 gleichzeitig; für uns als Nutzer-Einstellung statt fixem
   Server-Limit (Abschnitt 5) übertragbar. **Aufwand: klein**.
 - [ ] **[10-2] Untertitel ins Video einbetten (statt nur `.srt` daneben)** — 4K Video Downloader bietet beide

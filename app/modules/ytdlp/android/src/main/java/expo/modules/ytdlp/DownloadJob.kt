@@ -106,11 +106,11 @@ class DownloadJob(
     @Volatile
     var errorParams: Map<String, Any?>? = null
 
-    /** Set once the file was saved without a tap: `folder` names the picked folder, null means the public Downloads. */
+    /** Set once the file was saved: `folder` names the picked folder, null means the public Downloads; `uri` is the copy. */
     @Volatile
     var savedTo: Map<String, Any?>? = null
 
-    /** Translation key of why saving without a tap failed. The file itself stays available. */
+    /** Translation key of why saving failed. The file itself stays available. */
     @Volatile
     var saveError: String? = null
 

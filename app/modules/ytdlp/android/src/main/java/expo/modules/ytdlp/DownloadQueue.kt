@@ -35,12 +35,6 @@ import java.util.UUID
 
 private const val TAG = "YtdlpQueue"
 
-/**
- * Downloads are network bound, the ffmpeg step is CPU bound. Two at a time keeps the device busy
- * without making every single download noticeably slower.
- */
-private const val MAX_PARALLEL = 2
-
 private const val OUTPUT_DIR_NAME = "ytdlp"
 private const val BYTES_PER_MB = 1024.0 * 1024.0
 
@@ -280,7 +274,7 @@ object DownloadQueue {
     private fun startNext(context: Context) {
         synchronized(lock) {
             jobs.filter { it.phase == JobPhase.QUEUED && it.id !in runningIds }
-                .take(MAX_PARALLEL - runningIds.size)
+                .take((ParallelPreference.get(context) - runningIds.size).coerceAtLeast(0))
                 .forEach { job ->
                     runningIds.add(job.id)
                     coroutines[job.id] = scope.launch {
@@ -293,6 +287,12 @@ object DownloadQueue {
                     }
                 }
         }
+    }
+
+    /** More of them start at once; with fewer, the running ones end first. */
+    fun setParallel(context: Context, count: Int) {
+        ParallelPreference.set(context, count)
+        startNext(context.applicationContext)
     }
 
     /**
@@ -590,17 +590,28 @@ object DownloadQueue {
         if (running.phase != JobPhase.CANCELLED && AutoSavePreference.get(context)) saveFile(context, job, running)
     }
 
-    /** Saves the finished file like a tap on its save button would, and remembers whether it worked. */
-    internal fun saveFile(context: Context, job: DownloadJob, running: DownloadJob = job) {
+    /** Saves the finished download with this id, under [filename] if the user has chosen one. Throws if that fails. */
+    fun save(context: Context, id: String, filename: String?) {
+        val job = synchronized(lock) { jobs.firstOrNull { it.id == id && it.phase == JobPhase.DONE } } ?: error("errors.fileGone")
+        saveFile(context, job, filename = filename)?.let { throw it }
+    }
+
+    /** Saves the finished file, remembers whether and where, and returns what kept it from working. */
+    internal fun saveFile(context: Context, job: DownloadJob, running: DownloadJob = job, filename: String? = null): Throwable? {
+        var failure: Throwable? = null
         try {
             val file = File(job.filePath!!)
-            MediaStoreSaver.saveToDownloads(context, file.path, file.name, MIME_TYPES.getValue(file.extension), job.options.subfolder) {
+            val uri = MediaStoreSaver.saveToDownloads(context, file.path, filename ?: file.name, MIME_TYPES.getValue(file.extension), job.options.subfolder) {
                 running.phase == JobPhase.CANCELLED
             }
             job.saveError = null
             job.saveErrorParams = null
-            job.savedTo = mapOf("folder" to (job.options.subfolder ?: DownloadsFolderPreference.getUri(context)?.let { folderDisplayName(context, it) }))
+            job.savedTo = mapOf(
+                "folder" to (job.options.subfolder ?: DownloadsFolderPreference.getUri(context)?.let { folderDisplayName(context, it) }),
+                "uri" to uri
+            )
         } catch (error: Throwable) {
+            failure = error
             DebugLog.addError("job ${job.id}: not saved", error)
             val raw = describeErrorRaw(error)
             val isKey = raw.startsWith("errors.")
@@ -609,6 +620,7 @@ object DownloadQueue {
         }
         persist()
         touch()
+        return failure
     }
 
     /** Says that a download has ended unless the app is on screen. A playlist is announced once, when its last job has ended. */

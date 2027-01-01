@@ -46,6 +46,8 @@ export function JobCard({
   onShare,
   isSharing,
   isPreparing,
+  onOpen,
+  onDismiss,
   onSave,
 }: {
   job: JobState;
@@ -61,6 +63,9 @@ export function JobCard({
   isSharing: boolean;
   /** yt-dlp is not ready yet, so a queued download waits for that. */
   isPreparing?: boolean;
+  onOpen: () => void;
+  /** Takes a finished one off the list. */
+  onDismiss: () => void;
   /** Native only — omitted entirely on web, where the single button already saves via the browser. */
   onSave?: (filenameOverride?: string) => Promise<void>;
 }) {
@@ -336,7 +341,12 @@ export function JobCard({
           </View>
         </Fold>
       </View>
-      <MediaActionsSheet item={isMoreOpen ? wholeOf(job) : null} title={job.title} onClose={() => setIsMoreOpen(false)}>
+      <MediaActionsSheet
+        item={isMoreOpen ? wholeOf(job) : null}
+        title={job.title}
+        onClose={() => setIsMoreOpen(false)}
+        onOpenFile={job.phase === "done" ? onOpen : undefined}
+      >
         {job.phase === "done" && job.format === "audio" && (
           <ListRow
             label={translate("tags.edit")}
@@ -348,6 +358,15 @@ export function JobCard({
             }}
           />
         )}
+        <ListRow
+          label={translate("jobCard.dismiss")}
+          icon="trash-outline"
+          iconColor="#b3372f"
+          onClick={() => {
+            setIsMoreOpen(false);
+            onDismiss();
+          }}
+        />
       </MediaActionsSheet>
       <TagSheet job={job} isOpen={isTagsOpen} isSaved={saveState === "saved"} onClose={() => setIsTagsOpen(false)} />
     </View>

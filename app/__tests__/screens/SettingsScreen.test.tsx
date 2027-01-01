@@ -27,6 +27,8 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 let mockDownloader: {
   getAutoSave: jest.Mock;
   setAutoSave: jest.Mock;
+  getParallelDownloads: jest.Mock;
+  setParallelDownloads?: jest.Mock;
   getDownloadsFolderName?: jest.Mock;
   pickDownloadsFolder?: jest.Mock;
   resetDownloadsFolder?: jest.Mock;
@@ -61,6 +63,8 @@ function makeDownloader(overrides: Record<string, jest.Mock> = {}) {
   return {
     getAutoSave: jest.fn().mockResolvedValue(false),
     setAutoSave: jest.fn().mockResolvedValue(undefined),
+    // As a server before 1.23 answers.
+    getParallelDownloads: jest.fn().mockRejectedValue(new Error("not found")),
     subscribe: jest.fn(() => jest.fn()),
     getStorage: jest.fn().mockResolvedValue({ usedMB: 3, freeMB: 4 }),
     getEngineStatus: jest.fn().mockResolvedValue({ version: "2026.12.12", updatedAt: null }),
@@ -112,6 +116,45 @@ describe("SettingsScreen saving without a tap", () => {
     expect(row).not.toBeChecked();
     expect(mockDownloader.setAutoSave).toHaveBeenCalledWith(false);
   });
+});
+
+describe("SettingsScreen downloads at once", () => {
+  async function openSheet() {
+    await renderSettings();
+    await fireEvent.press(await screen.findByLabelText(/Gleichzeitige Downloads/));
+  }
+
+  it("shows how many it are and changes that", async () => {
+    mockDownloader = makeDownloader({ getParallelDownloads: jest.fn().mockResolvedValue(2), setParallelDownloads: jest.fn().mockResolvedValue(undefined) });
+    await openSheet();
+    await fireEvent.press(screen.getByText("4"));
+    expect(mockDownloader.setParallelDownloads).toHaveBeenCalledWith(4);
+    await waitFor(() => expect(screen.getAllByText("4").length).toBe(2));
+    await fireEvent.press(screen.getAllByLabelText("Schließen").at(-1)!);
+  });
+
+  it("goes back to the old number when the server is gone", async () => {
+    mockDownloader = makeDownloader({ getParallelDownloads: jest.fn().mockResolvedValue(2), setParallelDownloads: jest.fn().mockRejectedValue(new Error("gone")) });
+    await openSheet();
+    await fireEvent.press(screen.getByText("3"));
+    await waitFor(() => expect(screen.getAllByText("2").length).toBe(2));
+  });
+
+  it("is left out with an older server", async () => {
+    await renderSettings();
+    expect(screen.queryByText("Gleichzeitige Downloads")).toBeNull();
+  });
+});
+
+it("SettingsScreen switches the vibration off on Android", async () => {
+  const initialOS = Platform.OS;
+  Platform.OS = "android";
+  await renderSettings();
+  const row = screen.getByRole("switch", { name: /Vibrieren/ });
+  expect(row).toBeChecked();
+  await fireEvent.press(row);
+  await waitFor(() => expect(row).not.toBeChecked());
+  Platform.OS = initialOS;
 });
 
 describe("SettingsScreen help", () => {

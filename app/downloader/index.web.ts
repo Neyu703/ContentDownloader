@@ -27,9 +27,9 @@ const POLL_INTERVAL_MS = 600;
 // A short network hiccup must not fail a download that goes on in the server, so only more than
 // this many failed polls in a row (about 6 s) count as the server being gone.
 const MAX_FAILED_POLLS = 10;
-// The server runs two downloads at once in the order they came in, so only the oldest can have news. Asking for
+// The server runs up to four downloads at once in the order they came in, so only the oldest can have news. Asking for
 // every entry of a long playlist would flood it.
-const MAX_POLLED_JOBS = 4;
+const MAX_POLLED_JOBS = 6;
 // A public page calling localhost stays pending while the browser asks the user for permission, so
 // the Pages build waits much longer. A server that isn't running still fails at once.
 const PING_TIMEOUT_MS = CONFIGURED_SERVER_URL ? 120_000 : 2000;
@@ -472,6 +472,34 @@ export const downloader: Downloader = {
 
   async removeWifiDevice(id: string) {
     return fetchJson<WifiStatus>(`/api/wifi/devices/${id}`, { method: "DELETE" });
+  },
+
+  async saveAll(finishedJobs) {
+    for (const { id, result, savedTo } of finishedJobs) {
+      if (savedTo || !result) continue;
+      patchJob(id, { savedTo: { folder: null } });
+      startBrowserDownload(result);
+    }
+  },
+
+  async openFile(job) {
+    // Opened first: a browser only allows a new tab while the click is being handled.
+    const tab = window.open("about:blank", "_blank");
+    try {
+      if (!(await downloader.checkResult!(job))) throw new Error(i18n.t("errors.fileExpired"));
+    } catch (err) {
+      tab?.close();
+      throw err;
+    }
+    if (tab) tab.location.href = `${job.result}&inline`;
+  },
+
+  async getParallelDownloads() {
+    return (await fetchJson<{ parallel: number }>("/api/queue")).parallel;
+  },
+
+  async setParallelDownloads(parallel: number) {
+    await postJson("/api/queue", { parallel });
   },
 
   async readTags(job) {

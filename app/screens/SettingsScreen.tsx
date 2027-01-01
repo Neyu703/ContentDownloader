@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Constants from "expo-constants";
 import { useTranslation } from "react-i18next";
-import { ListGroup, ListRow, Notice, SwitchRow } from "@neyu703/react-lib/native";
+import { ListGroup, ListRow, Notice, Segmented, Sheet, SwitchRow } from "@neyu703/react-lib/native";
 import { loadAppIcon, saveAppIcon } from "../appIcons/appIcon";
 import { STANDARD_APP_ICON_ID, type AppIconId } from "../appIcons/registry";
 import { useBackground } from "../backgrounds/BackgroundContext";
@@ -18,6 +18,7 @@ import { WifiAccessModal } from "../components/WifiAccessModal";
 import { useServerAccess } from "../hooks/useServerAccess";
 import { downloader } from "../downloader";
 import { saveDownloadOptions, useDownloadOptions } from "../downloader/downloadOptions";
+import { PARALLEL_CHOICES } from "../downloader/types";
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import { useBackup } from "../hooks/useBackup";
 import i18n from "../i18n";
@@ -93,6 +94,9 @@ export function SettingsScreen() {
   const [isServerKeyVisible, setIsServerKeyVisible] = useState(false);
   const [downloadsFolderName, setDownloadsFolderName] = useState<string | null>(null);
   const [isPickingFolder, setIsPickingFolder] = useState(false);
+  /** null while it is not known, and with a server that always runs two. */
+  const [parallelCount, setParallelCount] = useState<number | null>(null);
+  const [isParallelOpen, setIsParallelOpen] = useState(false);
   const [isAutoSaveOn, setIsAutoSaveOn] = useState(false);
 
   // Side by side there is always a page next to the list.
@@ -110,6 +114,7 @@ export function SettingsScreen() {
 
   useEffect(() => {
     downloader.getDownloadsFolderName?.().then(setDownloadsFolderName);
+    downloader.getParallelDownloads().then(setParallelCount, () => {});
   }, []);
 
   // Android's back button leaves the open page first.
@@ -130,6 +135,12 @@ export function SettingsScreen() {
   function handleAutoSaveChange(next: boolean) {
     setIsAutoSaveOn(next);
     downloader.setAutoSave(next);
+  }
+
+  async function handleParallelChange(count: number) {
+    setParallelCount(count);
+    // Shows what really applies, should the server be gone.
+    await downloader.setParallelDownloads(count).catch(() => setParallelCount(parallelCount));
   }
 
   async function handleAppIconChange(next: AppIconId) {
@@ -210,6 +221,25 @@ export function SettingsScreen() {
             trailing="page"
             onClick={handlePickDownloadsFolder}
             disabled={isPickingFolder}
+          />
+        )}
+        {parallelCount !== null && !isPairedDevice && (
+          <ListRow
+            label={translate("settings.parallelDownloads")}
+            value={String(parallelCount)}
+            icon="layers"
+            iconColor={TILE.indigo}
+            trailing="page"
+            onClick={() => setIsParallelOpen(true)}
+          />
+        )}
+        {Platform.OS === "android" && (
+          <SwitchRow
+            label={translate("settings.vibration")}
+            icon="phone-portrait"
+            iconColor={TILE.grey}
+            checked={downloadOptions.isVibrating}
+            onChange={(isVibrating) => void saveDownloadOptions({ ...downloadOptions, isVibrating })}
           />
         )}
         {downloadsFolderName && <ListRow label={translate("settings.resetFolderButton")} onClick={handleResetDownloadsFolder} />}
@@ -319,6 +349,18 @@ export function SettingsScreen() {
         </Enter>
       )}
       <BackupImportSheet backup={backup.picked} onClose={backup.dismissPicked} onImport={backup.importBackup} />
+      <Sheet open={isParallelOpen} onClose={() => setIsParallelOpen(false)} title={translate("settings.parallelDownloads")}>
+        {parallelCount !== null && (
+          <Segmented
+            id="parallel-downloads"
+            label={translate("settings.parallelDownloads")}
+            options={PARALLEL_CHOICES.map((count) => [String(count), String(count)] as const)}
+            value={String(parallelCount)}
+            onPick={(count) => void handleParallelChange(Number(count))}
+          />
+        )}
+        <Notice tone="info">{translate("settings.parallelHint")}</Notice>
+      </Sheet>
       <ChangelogModal visible={isChangelogVisible} onClose={() => setIsChangelogVisible(false)} />
       <CookieImportModal visible={isCookieImportVisible} onClose={() => setIsCookieImportVisible(false)} />
       <WifiAccessModal visible={isWifiVisible} onClose={() => setIsWifiVisible(false)} />

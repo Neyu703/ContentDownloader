@@ -1,5 +1,6 @@
 import type { SourceFormat } from "../../downloader/types";
-import { planMedia } from "../../lib/mediaPlan";
+import { VIDEO_QUALITIES } from "../../lib/format";
+import { nearestQuality, offeredVideoQualities, planMedia } from "../../lib/mediaPlan";
 
 const MB = 1024 * 1024;
 const picture = (vcodec: string, height: number, sizeMB?: number): SourceFormat => ({
@@ -81,5 +82,25 @@ describe("audio", () => {
     expect(planMedia({ duration: 262.144 }, "audio", "320", false).sizeMB).toBeCloseTo(10);
     expect(planMedia({ duration: 0 }, "audio", "320", false).sizeMB).toBeNull();
     expect(planMedia({ duration: 10 }, "audio", "opus", false).sizeMB).toBeNull();
+  });
+});
+
+describe("what a video is offered in", () => {
+  it("is everything as long as its sizes are not known", () => {
+    expect(offeredVideoQualities()).toEqual({ qualities: VIDEO_QUALITIES, best: null });
+    expect(offeredVideoQualities([{ vcodec: "avc1", acodec: "none" }]).best).toBeNull();
+  });
+
+  it("is one step for each size it has", () => {
+    expect(offeredVideoQualities(youtube.formats)).toEqual({ qualities: ["360", "1080", "2160", "best"], best: 2160 });
+  });
+
+  it.each([
+    ["1080", ["360", "1080", "best"], "1080"],
+    ["1440", ["360", "1080", "best"], "1080"],
+    ["360", ["720", "best"], "720"],
+    ["360", ["best"], "best"],
+  ])("turns %s with %j into %s", (wanted, offered, expected) => {
+    expect(nearestQuality(wanted, offered)).toBe(expected);
   });
 });

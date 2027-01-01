@@ -475,17 +475,17 @@ describe("pollJob (driven via enqueue + fake timers)", () => {
       if (path.endsWith("/api/convert")) return jsonResponse({ jobId: `job-${++count}` });
       return jsonResponse(ended.has(path.split("/").pop()!) ? { stage: "error" } : { stage: "downloading", progress: 1 });
     });
-    for (let index = 0; index < 6; index++) await downloader.enqueue({ url: "u", format: "audio", quality: "320" });
+    for (let index = 0; index < 8; index++) await downloader.enqueue({ url: "u", format: "audio", quality: "320" });
     const polled = async () => {
       jest.mocked(fetch).mockClear();
       await jest.advanceTimersByTimeAsync(600);
       return jest.mocked(fetch).mock.calls.map(([input]) => String(input).split("/").pop());
     };
 
-    expect(await polled()).toEqual(["job-1", "job-2", "job-3", "job-4"]);
+    expect(await polled()).toEqual(["job-1", "job-2", "job-3", "job-4", "job-5", "job-6"]);
     ended.add("job-1").add("job-2");
     await polled();
-    expect(await polled()).toEqual(["job-3", "job-4", "job-5", "job-6"]);
+    expect(await polled()).toEqual(["job-3", "job-4", "job-5", "job-6", "job-7", "job-8"]);
   });
 
   it("schedules no further poll once the job was cancelled while one was in flight", async () => {
@@ -842,6 +842,60 @@ describe("checkResult", () => {
 
     expect(listener.mock.calls.at(-1)![0][0].phase).toBe("done");
   });
+});
+
+describe("opening and saving files", () => {
+  const done = { id: "j", result: "http://localhost:3001/api/download/r1?name=Song" } as JobState;
+  const stub = (tab: object | null) => {
+    const open = jest.fn(() => tab);
+    Object.assign(global, { window: { ...globalThis.window, open } });
+    return open;
+  };
+
+  it("plays the file in a new tab", async () => {
+    const tab = { location: { href: "" }, close: jest.fn() };
+    const open = stub(tab);
+    jest.mocked(fetch).mockResolvedValueOnce({ ok: true, status: 200 } as Response);
+    await freshDownloader().openFile(done);
+    expect(open).toHaveBeenCalledWith("about:blank", "_blank");
+    expect(tab.location.href).toBe(`${done.result}&inline`);
+  });
+
+  it("closes the tab again when the file is gone", async () => {
+    const tab = { location: { href: "" }, close: jest.fn() };
+    stub(tab);
+    jest.mocked(fetch).mockResolvedValue({ ok: false, status: 404 } as Response);
+    await expect(freshDownloader().openFile(done)).rejects.toThrow();
+    expect(tab.close).toHaveBeenCalled();
+    expect(tab.location.href).toBe("");
+
+    stub(null);
+    await expect(freshDownloader().openFile(done)).rejects.toThrow();
+    jest.mocked(fetch).mockResolvedValue({ ok: true, status: 200 } as Response);
+    await expect(freshDownloader().openFile(done)).resolves.toBeUndefined();
+  });
+
+  it("hands every file that is still to be had to the browser", async () => {
+    const frames: { src: string }[] = [];
+    const createElement = () => {
+      const frame = { style: {}, src: "", remove: jest.fn() };
+      frames.push(frame);
+      return frame;
+    };
+    Object.assign(global, { document: { createElement, body: { appendChild: jest.fn() } } });
+    await freshDownloader().saveAll([done, { ...done, id: "k", savedTo: { folder: null } }, { ...done, id: "l", result: null }]);
+    expect(frames.map(({ src }) => src)).toEqual([done.result]);
+    Reflect.deleteProperty(global, "document");
+  });
+});
+
+it("asks the server how many downloads run at once, and changes that", async () => {
+  jest.mocked(fetch).mockResolvedValue(jsonResponse({ parallel: 3 }));
+  const downloader = freshDownloader();
+  await expect(downloader.getParallelDownloads()).resolves.toBe(3);
+  await downloader.setParallelDownloads(4);
+  const [url, init] = jest.mocked(fetch).mock.lastCall!;
+  expect([String(url).endsWith("/api/queue"), init?.method, init?.body]).toEqual([true, "POST", '{"parallel":4}']);
 });
 
 describe("removeJob", () => {

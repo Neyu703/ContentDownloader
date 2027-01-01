@@ -1,5 +1,5 @@
 import type { MediaFormat, SourceFormat } from "../downloader/types";
-import { estimateAudioSizeMB, hasPositiveDuration } from "./format";
+import { estimateAudioSizeMB, hasPositiveDuration, VIDEO_QUALITIES } from "./format";
 
 const BYTES_PER_MB = 1024 * 1024;
 
@@ -35,6 +35,28 @@ function pickVideo(streams: SourceFormat[], quality: string): SourceFormat | und
   const fitting = streams.filter((stream) => resolution(stream) <= limit);
   const wanted = fitting.length > 0 ? Math.max(...fitting.map(resolution)) : Math.min(...streams.map(resolution));
   return streams.filter((stream) => resolution(stream) === wanted).at(-1);
+}
+
+/**
+ * What the video is offered in: the steps that lead to a stream of their own, up to its largest one. All of them
+ * while the source has named no sizes.
+ */
+export function offeredVideoQualities(formats: SourceFormat[] = []): { qualities: readonly string[]; best: number | null } {
+  const sizes = formats.filter(hasVideo).flatMap((stream) => resolutionOf(stream) ?? []);
+  if (sizes.length === 0) return { qualities: VIDEO_QUALITIES, best: null };
+  const steps = VIDEO_QUALITIES.map(Number);
+  const qualities = VIDEO_QUALITIES.filter((quality, index) => {
+    const isBetween = (size: number) => size <= steps[index] && size > (steps[index - 1] ?? 0);
+    return quality === "best" || sizes.some(isBetween);
+  });
+  return { qualities, best: Math.max(...sizes) };
+}
+
+/** The offered quality that loads the same as `wanted`. */
+export function nearestQuality(wanted: string, offered: readonly string[]): string {
+  if (offered.includes(wanted)) return wanted;
+  const steps = offered.filter((quality) => quality !== "best");
+  return steps.filter((quality) => Number(quality) < Number(wanted)).at(-1) ?? steps[0] ?? "best";
 }
 
 function planAudio(streams: SourceFormat[], duration: number, quality: string): MediaPlan {

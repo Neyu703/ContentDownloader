@@ -19,7 +19,7 @@ it("keeps what it knows, each once", async () => {
     KEY,
     JSON.stringify({ playsEverywhere: true, isSkippingSegments: true, segmentKinds: ["intro", "ads"], nameParts: ["date", "title", "date", 3], isNumberingPlaylists: true, hasPlaylistFolders: "yes", isPrivate: true })
   );
-  expect(await loadDownloadOptions()).toEqual({ playsEverywhere: true, isSkippingSegments: true, segmentKinds: ["intro"], nameParts: ["date", "title"], isNumberingPlaylists: true, hasPlaylistFolders: false, isPrivate: true });
+  expect(await loadDownloadOptions()).toEqual({ playsEverywhere: true, isSkippingSegments: true, segmentKinds: ["intro"], nameParts: ["date", "title"], isNumberingPlaylists: true, hasPlaylistFolders: false, isPrivate: true, isVibrating: true });
 });
 
 it("skips nothing while that is off", () => {

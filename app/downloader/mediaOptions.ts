@@ -24,6 +24,8 @@ export const QUALITY_OPTIONS: Record<MediaFormat, MediaOption[]> = {
     { value: "480", labelKey: "home.videoQuality480" },
     { value: "720", labelKey: "home.videoQuality720" },
     { value: "1080", labelKey: "home.videoQuality1080" },
+    { value: "1440", labelKey: "home.videoQuality1440" },
+    { value: "2160", labelKey: "home.videoQuality2160" },
     { value: "best", labelKey: "home.videoQualityBest" },
   ],
 };

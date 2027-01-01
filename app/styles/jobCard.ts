@@ -167,12 +167,14 @@ export function makeJobCardStyles(colors: ThemeColors, scale = 1) {
       fontSize: 12 * scale,
       fontFamily: Platform.OS === "web" ? "monospace" : undefined,
     },
-    groupHeader: {
-      color: colors.textSecondary,
-      fontSize: 13,
-      fontWeight: "600",
-      paddingHorizontal: 16,
-      paddingTop: 16,
+    jobGroupToggle: {
+      flex: 1,
+    },
+    // Set off from the downloads around the playlist.
+    jobGroupEntries: {
+      marginLeft: 16,
+      borderLeftWidth: 2,
+      borderLeftColor: colors.border,
     },
   } as const;
 }

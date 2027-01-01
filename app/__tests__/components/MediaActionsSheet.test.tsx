@@ -102,3 +102,11 @@ it("starts over when it is opened again", async () => {
   await view.rerender(<MediaActionsSheet item={item} onClose={onClose} />);
   expect(await screen.findByText("Link kopieren")).toBeTruthy();
 });
+
+it("offers to watch a video whose file is there", async () => {
+  const onOpenFile = jest.fn();
+  await render(<MediaActionsSheet item={{ ...item, format: "video", quality: "720" }} onClose={onClose} onOpenFile={onOpenFile} />);
+  await fireEvent.press(screen.getByText("Ansehen"));
+  expect(onOpenFile).toHaveBeenCalled();
+  expect(onClose).toHaveBeenCalled();
+});

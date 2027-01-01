@@ -542,3 +542,29 @@ describe("export and import", () => {
     expect(appendHistoryEntries).not.toHaveBeenCalled();
   });
 });
+
+describe("a saved file", () => {
+  const openSavedFile = jest.fn();
+  beforeEach(() => {
+    downloader.openSavedFile = openSavedFile.mockResolvedValue(undefined);
+    jest.mocked(loadHistory).mockResolvedValue([makeEntry({ savedUri: "content://1" }), makeEntry({ id: "b", title: "Second" })]);
+  });
+  afterEach(() => {
+    delete downloader.openSavedFile;
+  });
+
+  it("opens from the menu, and says why if it can't", async () => {
+    openSavedFile.mockRejectedValueOnce(new Error("Nicht mehr da"));
+    await renderHistoryScreen();
+    await fireEvent.press(await screen.findByLabelText("Mehr zu „First“"));
+    await fireEvent.press(screen.getByText("Anhören"));
+    expect(openSavedFile).toHaveBeenCalledWith("content://1", "mp3");
+    expect(await screen.findByText("Nicht mehr da")).toBeTruthy();
+  });
+
+  it("is not offered where none is known", async () => {
+    await renderHistoryScreen();
+    await fireEvent.press(await screen.findByLabelText("Mehr zu „Second“"));
+    expect(screen.queryByText("Anhören")).toBeNull();
+  });
+});

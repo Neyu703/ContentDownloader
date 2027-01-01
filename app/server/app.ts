@@ -5,7 +5,16 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { hasValidKey } from "./auth.js";
 import { deleteCookies, getCookiesStatus, saveCookies } from "./cookies.js";
 import { deleteDownloadFiles, getStorage } from "./downloadFiles.js";
-import { cancelDownload, DownloadPausedError, enqueueDownload, moveDownloadToFront, pauseDownload, resumeDownload } from "./downloadQueue.js";
+import {
+  cancelDownload,
+  DownloadPausedError,
+  enqueueDownload,
+  getParallelDownloads,
+  moveDownloadToFront,
+  pauseDownload,
+  resumeDownload,
+  setParallelDownloads,
+} from "./downloadQueue.js";
 import { AUDIO_QUALITIES, DOWNLOADS_DIR, getEngineStatus, SEGMENT_KINDS, updateEngineNow, VIDEO_QUALITIES } from "./environment.js";
 import { readTags, writeTags, type AudioTags } from "./mediaFile.js";
 import { createJob, finishJob, getJob, markPaused, markResumed, removeJob, updateJob } from "./jobStore.js";
@@ -32,6 +41,15 @@ const AUDIO_EXTENSIONS = ["mp3", "m4a", "opus", "flac"];
 const MAX_TAG_LENGTH = 500;
 const THUMBNAIL_TIMEOUT_MS = 20_000;
 const PUBLIC_DIR = path.join(process.cwd(), "public");
+
+/** Of the files that downloads end up as. */
+const MEDIA_TYPES: Record<string, string> = {
+  ".mp3": "audio/mpeg",
+  ".m4a": "audio/mp4",
+  ".opus": "audio/ogg",
+  ".flac": "audio/flac",
+  ".mp4": "video/mp4",
+};
 
 const MIME_TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -69,9 +87,9 @@ function sanitizeFilename(name: string): string {
  * non-Latin1 header values), so titles with e.g. Cyrillic/CJK characters need the RFC 5987
  * `filename*=` form alongside an ASCII-only fallback.
  */
-function contentDispositionHeader(filename: string): string {
+function contentDispositionHeader(filename: string, type: "attachment" | "inline"): string {
   const asciiFallback = filename.replace(/[^\x20-\x7E]/g, "_");
-  return `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
+  return `${type}; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
 }
 
 function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
@@ -364,6 +382,13 @@ async function handleDeleteCookies(res: ServerResponse): Promise<void> {
   sendJson(res, 200, { ok: true });
 }
 
+async function handlePostQueue(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  await withJsonBody(req, res, (body) => {
+    if (setParallelDownloads(body?.parallel)) sendJson(res, 200, { parallel: getParallelDownloads() });
+    else sendJson(res, 400, { errorKey: "errors.unknown" });
+  });
+}
+
 async function handleGetJob(res: ServerResponse, jobId: string): Promise<void> {
   const job = getJob(jobId);
   if (!job) {
@@ -435,9 +460,18 @@ async function handleJobAction(res: ServerResponse, jobId: string, action: strin
   await handleGetJob(res, jobId);
 }
 
+/** The part of a file that a player asks for when it jumps; null for the whole file, or if the request makes no sense. */
+function requestedRange(header: string | undefined, size: number): { start: number; end: number } | null {
+  const [, first, last] = header?.match(/^bytes=(\d*)-(\d*)$/) ?? [];
+  if (!first && !last) return null;
+  const start = first ? Number(first) : Math.max(0, size - Number(last));
+  const end = first && last ? Math.min(Number(last), size - 1) : size - 1;
+  return start <= end ? { start, end } : null;
+}
+
 /**
- * Sends a finished file as an attachment (headers only for HEAD). The file stays for further
- * downloads; dismissing the job or its expiry removes it.
+ * Sends a finished file as an attachment, or with `inline` to be played in the browser (headers only for
+ * HEAD). The file stays for further downloads; dismissing the job or its expiry removes it.
  */
 async function handleDownload(
   req: IncomingMessage,
@@ -460,21 +494,31 @@ async function handleDownload(
   const { size } = fs.statSync(filePath);
 
   const downloadName = sanitizeFilename(query.get("name") ?? "download") + ext;
-  res.setHeader("Content-Disposition", contentDispositionHeader(downloadName));
-  res.setHeader("Content-Length", size);
+  const isInline = query.has("inline");
+  const range = isInline ? requestedRange(req.headers.range, size) : null;
+  res.setHeader("Content-Disposition", contentDispositionHeader(downloadName, isInline ? "inline" : "attachment"));
+  res.setHeader("Content-Length", range ? range.end - range.start + 1 : size);
+  if (isInline) {
+    res.setHeader("Content-Type", MEDIA_TYPES[ext] ?? "application/octet-stream");
+    res.setHeader("Accept-Ranges", "bytes");
+  }
+  if (range) {
+    res.statusCode = 206;
+    res.setHeader("Content-Range", `bytes ${range.start}-${range.end}/${size}`);
+  }
   if (req.method === "HEAD") {
     res.end();
     return;
   }
 
-  const stream = fs.createReadStream(filePath);
+  const stream = fs.createReadStream(filePath, range ?? undefined);
   stream.on("error", () => {
     // After the headers only a broken connection tells the browser that the file is incomplete.
     if (res.headersSent) {
       res.destroy();
       return;
     }
-    res.removeHeader("Content-Length");
+    for (const name of ["Content-Length", "Content-Range", "Accept-Ranges"]) res.removeHeader(name);
     res.removeHeader("Content-Disposition");
     sendJson(res, 500, { errorKey: "errors.unknown" });
   });
@@ -539,9 +583,9 @@ function isAllowed(req: IncomingMessage, res: ServerResponse, pathname: string, 
   return false;
 }
 
-/** What only this computer may do: open the access to others, change the stored login and update yt-dlp. */
+/** What only this computer may do: open the access to others, change the stored login or the queue, and update yt-dlp. */
 function isManagement(method: string | undefined, pathname: string): boolean {
-  return pathname.startsWith("/api/wifi") || ((pathname === "/api/cookies" || pathname === "/api/engine") && method !== "GET");
+  return pathname.startsWith("/api/wifi") || (["/api/cookies", "/api/engine", "/api/queue"].includes(pathname) && method !== "GET");
 }
 
 const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
@@ -578,6 +622,9 @@ const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: Ser
     if (method === "GET" && pathname === "/api/storage") return sendJson(res, 200, getStorage());
     if (method === "GET" && pathname === "/api/engine") return sendJson(res, 200, getEngineStatus());
     if (method === "POST" && pathname === "/api/engine") return sendJson(res, 200, await updateEngineNow());
+
+    if (method === "GET" && pathname === "/api/queue") return sendJson(res, 200, { parallel: getParallelDownloads() });
+    if (method === "POST" && pathname === "/api/queue") return await handlePostQueue(req, res);
 
     const reportMatch = method === "GET" ? pathname.match(/^\/api\/job\/([^/]+)\/report$/) : null;
     if (reportMatch) return await handleGetReport(res, decodeURIComponent(reportMatch[1]));

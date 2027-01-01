@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.content.FileProvider
 import java.io.File
 
 private const val CHANNEL_ID = "ytdlp_finished"
@@ -76,7 +75,7 @@ class EndNotification(private val context: Context) {
             builder.addAction(0, context.getString(label), NotificationActionReceiver.saveIntent(context, first))
         }
         val file = done.singleOrNull()?.takeIf { it.groupId == null }?.filePath?.let(::File) ?: return
-        val uri = runCatching { FileProvider.getUriForFile(context, "${context.packageName}.ytdlp.files", file) }.getOrNull() ?: return
+        val uri = runCatching { FileOpener.shareableUri(context, file) }.getOrNull() ?: return
         val type = MIME_TYPES[file.extension]
         val share = Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri)
         val play = Intent(Intent.ACTION_VIEW).setDataAndType(uri, type)

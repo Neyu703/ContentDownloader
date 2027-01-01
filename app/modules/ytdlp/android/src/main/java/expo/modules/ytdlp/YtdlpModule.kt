@@ -135,6 +135,18 @@ class YtdlpModule : Module() {
             withContext(Dispatchers.IO) { MediaStoreSaver.saveToDownloads(context, filePath, filename, mimeType, subfolder) }
         }
 
+        AsyncFunction("saveJob") Coroutine { id: String, filename: String? ->
+            withContext(Dispatchers.IO) { DownloadQueue.save(context, id, filename) }
+        }
+
+        AsyncFunction("openFile") { source: String, mimeType: String ->
+            FileOpener.open(context, source, mimeType)
+        }
+
+        AsyncFunction("getLinkCopiedAt") {
+            ClipboardHint.linkCopiedAt(context)?.toDouble()
+        }
+
         AsyncFunction("readTags") Coroutine { filePath: String ->
             withContext(Dispatchers.IO) { MediaFiles.readTags(File(filePath)) }
         }
@@ -155,6 +167,14 @@ class YtdlpModule : Module() {
 
         AsyncFunction("setAutoSave") { isOn: Boolean ->
             AutoSavePreference.set(context, isOn)
+        }
+
+        AsyncFunction("getParallelDownloads") {
+            ParallelPreference.get(context)
+        }
+
+        AsyncFunction("setParallelDownloads") { count: Int ->
+            DownloadQueue.setParallel(context, count)
         }
 
         // Opens Android's Storage Access Framework folder picker so the user can choose where

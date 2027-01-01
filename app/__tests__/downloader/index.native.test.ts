@@ -348,7 +348,7 @@ describe("playlist options", () => {
   it("saves into the folder the download was started with", async () => {
     const downloader = freshDownloader();
     await downloader.saveToDownloads!(jobState({ result: "/cache/Song.mp3", ext: "mp3", subfolder: "Mix" }));
-    expect(mockYtdlp.saveToDownloads).toHaveBeenCalledWith("/cache/Song.mp3", "Song.mp3", "audio/mpeg", "Mix");
+    expect(mockYtdlp.saveJob).toHaveBeenCalledWith("j1", "Song.mp3");
   });
 });
 
@@ -506,46 +506,31 @@ describe("saveToDownloads", () => {
   it("no-ops when the job has no result yet", async () => {
     const downloader = freshDownloader();
     await downloader.saveToDownloads!(jobState({ result: null }));
-    expect(mockYtdlp.saveToDownloads).not.toHaveBeenCalled();
+    expect(mockYtdlp.saveJob).not.toHaveBeenCalled();
   });
 
-  it("saves an mp3 job with audio/mpeg mimeType, deriving the filename from the path", async () => {
+  it("saves a job under the name of its file", async () => {
     const downloader = freshDownloader();
     await downloader.saveToDownloads!(jobState({ result: "/cache/My Video.mp3", ext: "mp3" }));
-    expect(mockYtdlp.saveToDownloads).toHaveBeenCalledWith(
-      "/cache/My Video.mp3",
-      "My Video.mp3",
-      "audio/mpeg",
-      null
-    );
+    expect(mockYtdlp.saveJob).toHaveBeenCalledWith("j1", "My Video.mp3");
   });
 
-  it("saves an mp4 job with video/mp4 mimeType", async () => {
+  it("keeps the extension of a video", async () => {
     const downloader = freshDownloader();
     await downloader.saveToDownloads!(jobState({ result: "/cache/Clip.mp4", ext: "mp4" }));
-    expect(mockYtdlp.saveToDownloads).toHaveBeenCalledWith("/cache/Clip.mp4", "Clip.mp4", "video/mp4", null);
+    expect(mockYtdlp.saveJob).toHaveBeenCalledWith("j1", "Clip.mp4");
   });
 
   it("derives the filename from a backslash-separated (Windows-style) path", async () => {
     const downloader = freshDownloader();
     await downloader.saveToDownloads!(jobState({ result: "C:\\cache\\Song.mp3", ext: "mp3" }));
-    expect(mockYtdlp.saveToDownloads).toHaveBeenCalledWith(
-      "C:\\cache\\Song.mp3",
-      "Song.mp3",
-      "audio/mpeg",
-      null
-    );
+    expect(mockYtdlp.saveJob).toHaveBeenCalledWith("j1", "Song.mp3");
   });
 
   it("uses the sanitized override filename (keeping the real extension) when one is given", async () => {
     const downloader = freshDownloader();
     await downloader.saveToDownloads!(jobState({ result: "/cache/My Video.mp3", ext: "mp3" }), "Re/named:Title");
-    expect(mockYtdlp.saveToDownloads).toHaveBeenCalledWith(
-      "/cache/My Video.mp3",
-      "RenamedTitle.mp3",
-      "audio/mpeg",
-      null
-    );
+    expect(mockYtdlp.saveJob).toHaveBeenCalledWith("j1", "RenamedTitle.mp3");
   });
 });
 
@@ -688,5 +673,30 @@ describe("pause, resume and moveToFront", () => {
     expect(mockYtdlp.pause).toHaveBeenCalledWith("a");
     expect(mockYtdlp.resume).toHaveBeenCalledWith("b");
     expect(mockYtdlp.moveToFront).toHaveBeenCalledWith("c");
+  });
+});
+
+describe("files and the queue on Android", () => {
+  it("saves what is not saved yet, past one that does not work", async () => {
+    mockYtdlp.saveJob.mockRejectedValueOnce(new Error("errors.fileGone"));
+    await freshDownloader().saveAll([jobState({ id: "a" }), jobState({ id: "b", savedTo: { folder: null } }), jobState({ id: "c" })]);
+    expect(mockYtdlp.saveJob.mock.calls.slice(-2)).toEqual([["a", null], ["c", null]]);
+  });
+
+  it("opens the file of a download and a saved copy", async () => {
+    const downloader = freshDownloader();
+    await downloader.openFile(jobState({ result: "/cache/a.mp3", ext: "mp3" }));
+    expect(mockYtdlp.openFile).toHaveBeenLastCalledWith("/cache/a.mp3", "audio/mpeg");
+    mockYtdlp.openFile.mockRejectedValueOnce(new Error("errors.savedFileGone"));
+    await expect(downloader.openSavedFile!("content://1", "mp4")).rejects.toThrow();
+    expect(mockYtdlp.openFile).toHaveBeenLastCalledWith("content://1", "video/mp4");
+  });
+
+  it("passes on the copied link and the number of downloads at once", async () => {
+    const downloader = freshDownloader();
+    expect(await downloader.getLinkCopiedAt!()).toBeNull();
+    expect(await downloader.getParallelDownloads()).toBe(2);
+    await downloader.setParallelDownloads(3);
+    expect(mockYtdlp.setParallelDownloads).toHaveBeenCalledWith(3);
   });
 });

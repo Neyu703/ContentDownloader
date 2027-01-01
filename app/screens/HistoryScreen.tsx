@@ -12,6 +12,7 @@ import { useBackup } from "../hooks/useBackup";
 import { useStableActions } from "../hooks/useStableActions";
 import { downloader } from "../downloader";
 import { appendHistoryEntries, loadHistory, removeHistoryEntries, setHistoryEntriesPinned, type HistoryEntry } from "../lib/downloadHistory";
+import { errorText } from "../lib/errorText";
 import { filterHistory, NO_FILTER, sitesOf } from "../lib/historyFilter";
 import { searchHistory } from "../lib/historySearch";
 import { PLATFORM_HOSTS } from "../lib/platformDetection";
@@ -30,7 +31,7 @@ export function HistoryScreen() {
   // The last removal (single entry or "clear all"), offered for undo instead of a confirm dialog.
   const [lastRemoved, setLastRemoved] = useState<HistoryEntry[] | null>(null);
   const [redownloadingId, setRedownloadingId] = useState<string | null>(null);
-  const [redownloadError, setRedownloadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [isLoaded, setIsLoaded] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -70,7 +71,7 @@ export function HistoryScreen() {
   useFocusEffect(
     useCallback(() => {
       setLastRemoved(null);
-      setRedownloadError(null);
+      setActionError(null);
       setSelectedIds(null);
       clearMessage();
       reloadEntries();
@@ -127,7 +128,7 @@ export function HistoryScreen() {
 
   /** Stops at the first failure; what has not been started by then stays selected. */
   async function handleRedownload(wanted: HistoryEntry[]) {
-    setRedownloadError(null);
+    setActionError(null);
     try {
       for (const entry of wanted) {
         setRedownloadingId(entry.id);
@@ -143,9 +144,19 @@ export function HistoryScreen() {
       }
       navigation.navigate("Home");
     } catch (err) {
-      setRedownloadError(err instanceof Error ? err.message : translate("home.downloadFailed"));
+      setActionError(err instanceof Error ? err.message : translate("home.downloadFailed"));
     } finally {
       setRedownloadingId(null);
+    }
+  }
+
+  async function openSavedFile({ savedUri, ext }: HistoryEntry) {
+    setActionError(null);
+    try {
+      // Only offered where there is both.
+      await downloader.openSavedFile!(savedUri!, ext);
+    } catch (err) {
+      setActionError(errorText(err));
     }
   }
 
@@ -208,7 +219,7 @@ export function HistoryScreen() {
           ))}
         </View>
       )}
-      <Fold isOpen={redownloadError !== null}>{redownloadError && <Notice tone="error">{redownloadError}</Notice>}</Fold>
+      <Fold isOpen={actionError !== null}>{actionError && <Notice tone="error">{actionError}</Notice>}</Fold>
       <Fold isOpen={message !== null}>{message && <Notice tone={message.isError ? "error" : "info"}>{message.text}</Notice>}</Fold>
     </View>
   );
@@ -337,7 +348,12 @@ export function HistoryScreen() {
         sites={sites}
         siteName={siteName}
       />
-      <MediaActionsSheet item={actionsEntry} onClose={() => setActionsEntry(null)} onStarted={() => navigation.navigate("Home")}>
+      <MediaActionsSheet
+        item={actionsEntry}
+        onClose={() => setActionsEntry(null)}
+        onStarted={() => navigation.navigate("Home")}
+        onOpenFile={actionsEntry?.savedUri && downloader.openSavedFile ? () => void openSavedFile(actionsEntry) : undefined}
+      >
         <ListRow
           label={translate("history.select")}
           icon="checkmark-circle-outline"

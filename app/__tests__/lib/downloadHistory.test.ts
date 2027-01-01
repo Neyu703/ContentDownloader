@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { appendHistoryEntries, loadHistory, removeHistoryEntries, type HistoryEntry } from "../../lib/downloadHistory";
+import { appendHistoryEntries, loadHistory, removeHistoryEntries, setHistorySavedUris, type HistoryEntry } from "../../lib/downloadHistory";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock")
@@ -173,4 +173,11 @@ describe("concurrent changes", () => {
     const history = await loadHistory();
     expect(history.map((entry) => entry.id)).toEqual(["b"]);
   });
+});
+
+it("notes where files were saved, for the entries it knows", async () => {
+  await appendHistoryEntries([makeEntry({ id: "a" }), makeEntry({ id: "b" })]);
+  await setHistorySavedUris(new Map([["a", "content://a"], ["gone", "content://g"]]));
+  const entries = await loadHistory();
+  expect(entries.map(({ id, savedUri }) => [id, savedUri]).sort()).toEqual([["a", "content://a"], ["b", undefined]]);
 });

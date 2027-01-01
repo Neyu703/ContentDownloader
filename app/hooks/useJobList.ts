@@ -65,6 +65,15 @@ export function useJobList() {
     return () => appState.remove();
   }, [clearedIds]);
 
+  function dismiss(finishedJobs: JobState[]) {
+    setClearedIds((ids) => new Set([...ids, ...finishedJobs.map((job) => job.id)]));
+  }
+
+  /** What is already waiting to be cancelled stays so, and gets the same time once more. */
+  function cancelMany(running: JobState[]) {
+    setCancelling(({ ids }) => ({ ids: new Set([...ids, ...running.map((job) => job.id)]), canUndo: true }));
+  }
+
   const cancelledJobs = jobs.filter(isCancelling);
 
   return {
@@ -74,11 +83,13 @@ export function useJobList() {
     clearedCount: jobs.filter((job) => clearedIds.has(job.id)).length,
     cancelledCount: cancelling.canUndo ? cancelledJobs.length : 0,
     wasThereAtStart: (id: string) => Boolean(initialJobIds.current?.has(id)),
-    clearFinished: () => setClearedIds(new Set(jobs.filter((job) => isFinishedPhase(job.phase)).map((job) => job.id))),
+    clearFinished: () => dismiss(jobs.filter((job) => isFinishedPhase(job.phase))),
+    /** Clears away single finished ones. Undoing brings back everything cleared since the last download. */
+    dismiss,
     undoClear: () => setClearedIds(NONE),
     removeDismissed,
-    cancelAll: () =>
-      setCancelling({ ids: new Set(jobs.filter((job) => !isFinishedPhase(job.phase)).map((job) => job.id)), canUndo: true }),
+    cancelAll: () => cancelMany(jobs.filter((job) => !isFinishedPhase(job.phase))),
+    cancelMany,
     undoCancelAll: () => setCancelling({ ids: NONE, canUndo: false }),
   };
 }

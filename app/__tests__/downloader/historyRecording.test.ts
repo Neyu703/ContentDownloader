@@ -1,8 +1,8 @@
 import { startHistoryRecording } from "../../downloader/historyRecording";
-import { appendHistoryEntries } from "../../lib/downloadHistory";
+import { appendHistoryEntries, setHistorySavedUris } from "../../lib/downloadHistory";
 import type { JobState } from "../../downloader/types";
 
-jest.mock("../../lib/downloadHistory", () => ({ appendHistoryEntries: jest.fn() }));
+jest.mock("../../lib/downloadHistory", () => ({ appendHistoryEntries: jest.fn(), setHistorySavedUris: jest.fn() }));
 
 let mockDownloader: ReturnType<typeof makeDownloader>;
 jest.mock("../../downloader", () => ({
@@ -142,4 +142,17 @@ it("records the tracks of a split download as the one download they were", () =>
   mockDownloader.push([track("a"), track("b"), track("c")]);
   expect(appendHistoryEntries).toHaveBeenCalledTimes(1);
   expect(appendHistoryEntries).toHaveBeenCalledWith([expect.objectContaining({ id: "g", title: "Mix" })]);
+});
+
+it("notes where a file was saved, whenever that happens, but only once", () => {
+  mockDownloader = makeDownloader();
+  startHistoryRecording();
+  const done = makeJob({ phase: "done", isFromLastRun: true });
+  mockDownloader.push([done, makeJob({ id: "track", phase: "done", groupId: "whole", splitChapters: true, savedTo: { folder: null, uri: "content://t" } })]);
+  expect(setHistorySavedUris).not.toHaveBeenCalled();
+
+  const saved = { ...done, savedTo: { folder: null, uri: "content://1" } };
+  mockDownloader.push([saved]);
+  mockDownloader.push([saved]);
+  expect(jest.mocked(setHistorySavedUris).mock.calls).toEqual([[new Map([["j1", "content://1"]])]]);
 });

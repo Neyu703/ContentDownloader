@@ -25,6 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -60,6 +61,7 @@ class DownloadQueueTest {
         privateField("storeContext").set(DownloadQueue, null)
         File(context.filesDir, "downloads.json").delete()
         AutoSavePreference.set(context, false)
+        ParallelPreference.set(context, 2)
         privateField("setupPhase").set(DownloadQueue, SetupPhase.IDLE)
         privateField("setupMessage").set(DownloadQueue, "")
         privateField("setupMessageParams").set(DownloadQueue, null)
@@ -394,7 +396,7 @@ class DownloadQueueTest {
             AutoSavePreference.set(context, true)
             val job = runFinishedJob()
 
-            assertEquals(mapOf("folder" to null), job.savedTo)
+            assertEquals(mapOf("folder" to null, "uri" to "content://saved"), job.savedTo)
             verify(exactly = 1) { MediaStoreSaver.saveToDownloads(any(), job.filePath!!, File(job.filePath!!).name, "audio/mpeg", null, any()) }
         } finally {
             unmockkObject(MediaStoreSaver)
@@ -441,7 +443,7 @@ class DownloadQueueTest {
             assertEquals("before", before["id"])
             assertEquals(listOf("One", "Two"), listOf(one["title"], two["title"]))
             assertEquals(listOf("done", "id-1", "Mix", 10.5, "mp3"), listOf("phase", "groupId", "groupTitle", "duration", "ext").map { two[it] })
-            assertEquals(mapOf("folder" to null), two["savedTo"])
+            assertEquals(mapOf("folder" to null, "uri" to "content://saved"), two["savedTo"])
             assertEquals(listOf("1 - One.mp3", "2 - Two.mp3"), splitFiles())
         } finally {
             unmockkObject(MediaStoreSaver)
@@ -512,7 +514,7 @@ class DownloadQueueTest {
             AutoSavePreference.set(context, true)
             DownloadsFolderPreference.set(context, "content://tree/musik")
 
-            assertEquals(mapOf("folder" to "Musik"), runFinishedJob().savedTo)
+            assertEquals(mapOf("folder" to "Musik", "uri" to "content://saved"), runFinishedJob().savedTo)
         } finally {
             DownloadsFolderPreference.set(context, null)
             unmockkStatic(DocumentFile::class)
@@ -539,6 +541,44 @@ class DownloadQueueTest {
         } finally {
             unmockkObject(MediaStoreSaver)
         }
+    }
+
+    @Test
+    fun `saving on a tap uses the chosen name, and is remembered like any other`() = runTest {
+        mockkObject(MediaStoreSaver)
+        try {
+            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any(), any()) } returns "content://saved" andThenThrows
+                IllegalStateException("errors.saveFolderUnavailable")
+            val job = runFinishedJob().also { seedJob(it) }
+
+            DownloadQueue.save(context, job.id, "My name.mp3")
+
+            verify { MediaStoreSaver.saveToDownloads(any(), job.filePath!!, "My name.mp3", "audio/mpeg", null, any()) }
+            assertEquals("content://saved", job.savedTo!!["uri"])
+            assertEquals("errors.saveFolderUnavailable", assertThrows(IllegalStateException::class.java) { DownloadQueue.save(context, job.id, null) }.message)
+            assertEquals("errors.saveFolderUnavailable", job.saveError)
+            assertEquals("errors.fileGone", assertThrows(IllegalStateException::class.java) { DownloadQueue.save(context, "unknown", null) }.message)
+        } finally {
+            unmockkObject(MediaStoreSaver)
+        }
+    }
+
+    @Test
+    fun `more downloads start as soon as more are allowed, and none with fewer until the running ones have ended`() {
+        val downloads = SlowDownloads()
+        val ids = listOf("a", "b", "c", "d").map(::enqueueKnown)
+        assertEquals(ids.take(2).toSet(), setOf(downloads.nextStarted(), downloads.nextStarted()))
+
+        DownloadQueue.setParallel(context, 3)
+        assertEquals(ids[2], downloads.nextStarted())
+
+        DownloadQueue.setParallel(context, 1)
+        ids.take(2).forEach { downloads.finish(it); awaitEnqueuedJob(it) }
+        assertEquals("queued", phasesById()[ids[3]])
+        downloads.finish(ids[2])
+        assertEquals(ids[3], downloads.nextStarted())
+        downloads.finish(ids[3])
+        awaitEnqueuedJob(ids[3])
     }
 
     // --- hasPendingWork() / activeJob() / queuedCount() ---

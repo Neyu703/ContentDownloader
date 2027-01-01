@@ -1,5 +1,37 @@
-/** How many downloads run at the same time — mirrors MAX_PARALLEL in DownloadQueue.kt. */
-export const MAX_PARALLEL_DOWNLOADS = 2;
+import fs from "node:fs";
+import path from "node:path";
+
+const SETTINGS_FILE = path.join(process.cwd(), "data", "download-queue.json");
+
+/** How many downloads may run at the same time; mirrored by ParallelPreference.kt and PARALLEL_CHOICES in downloader/types.ts. */
+const DEFAULT_PARALLEL = 2;
+const MAX_PARALLEL = 4;
+
+let parallel: number | null = null;
+
+const isParallel = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= MAX_PARALLEL;
+
+export function getParallelDownloads(): number {
+  if (parallel !== null) return parallel;
+  try {
+    const stored: unknown = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf-8")).parallel;
+    parallel = isParallel(stored) ? stored : DEFAULT_PARALLEL;
+  } catch {
+    // Not there yet, or damaged.
+    parallel = DEFAULT_PARALLEL;
+  }
+  return parallel;
+}
+
+/** More of them start at once; with fewer, the running ones end first. Returns false for a number that is not on offer. */
+export function setParallelDownloads(next: unknown): boolean {
+  if (!isParallel(next)) return false;
+  parallel = next;
+  fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true });
+  fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ parallel }), "utf-8");
+  startNext();
+  return true;
+}
 
 /** Why a download was stopped: what it has loaded stays, so that it can go on later. */
 export class DownloadPausedError extends Error {}
@@ -40,8 +72,8 @@ async function start(entry: Entry): Promise<void> {
 
 /** Fills the free slots with the first waiting downloads. */
 function startNext(): void {
-  const freeSlots = MAX_PARALLEL_DOWNLOADS - entries.filter((entry) => entry.controller).length;
-  const next = entries.filter((entry) => !entry.controller && !entry.isPaused).slice(0, freeSlots);
+  const freeSlots = getParallelDownloads() - entries.filter((entry) => entry.controller).length;
+  const next = entries.filter((entry) => !entry.controller && !entry.isPaused).slice(0, Math.max(0, freeSlots));
   for (const entry of next) void start(entry);
 }
 

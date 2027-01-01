@@ -8,7 +8,7 @@ import { DEFAULT_FORMAT_PREFERENCE, loadFormatPreference, saveFormatPreference, 
 import type { JobState, MediaFormat, StorageStatus } from "../downloader/types";
 import { inAudioLanguage, listAudioLanguages } from "../lib/audioLanguages";
 import { addLink, findLinks, isPlaylistOnly, parseLinkField, removeLink, videoOfPlaylistLink } from "../lib/links";
-import { planMedia } from "../lib/mediaPlan";
+import { nearestQuality, offeredVideoQualities, planMedia } from "../lib/mediaPlan";
 import { isTrack, wholeOf } from "../lib/tracks";
 import { detectPlatformId, type PlatformId } from "../lib/platformDetection";
 import { useStoredSetting } from "../lib/restoredSettings";
@@ -54,7 +54,6 @@ export function useDownloadForm({
   const inputRef = useRef<TextInput>(null);
   const [formatPreference, setFormatPreference] = useState(DEFAULT_FORMAT_PREFERENCE);
   const { format, qualities } = formatPreference;
-  const quality = qualities[format];
   const [isSubmitting, setIsSubmitting] = useState(false);
   const retryingIds = useRef(new Set<string>());
   // Playlists that wait for the picker, after a start with several links.
@@ -73,6 +72,10 @@ export function useDownloadForm({
   const [splitUrl, setSplitUrl] = useState<string | null>(null);
   const chapterCount = preview?.info.chapterCount ?? 0;
   const isSplitting = chapterCount > 1 && splitUrl === preview?.url;
+  const offeredVideo = useMemo(() => offeredVideoQualities(preview?.info.formats), [preview]);
+  /** The quality chosen for a format, or what it comes to for the previewed video. */
+  const qualityOf = (id: MediaFormat) => (id === "video" ? nearestQuality(qualities.video, offeredVideo.qualities) : qualities.audio);
+  const quality = qualityOf(format);
   const plan = useMemo(
     () => preview && planMedia({ ...preview.info, formats: inAudioLanguage(preview.info.formats, audioLanguage) }, format, quality, playsEverywhere),
     [preview, audioLanguage, format, quality, playsEverywhere]
@@ -186,7 +189,7 @@ export function useDownloadForm({
     // The original is what comes unasked.
     const wantedLanguage = audioLanguage === audioLanguages[0] ? null : audioLanguage;
     const immediateInfo = preview?.url === targetUrl ? { ...preview.info, audioLanguage: wantedLanguage, splitChapters: isSplitting } : null;
-    const jobId = await submit(targetUrl, targetFormat, qualities[targetFormat], immediateInfo);
+    const jobId = await submit(targetUrl, targetFormat, immediateInfo ? qualityOf(targetFormat) : qualities[targetFormat], immediateInfo);
     if (!jobId) {
       // Give the link back, unless the user has typed something new in the meantime.
       setUrl((current) => current || targetUrl);
@@ -295,6 +298,9 @@ export function useDownloadForm({
     isOffline,
     format,
     qualities,
+    /** What is chosen for the current format, as far as the previewed video has it. */
+    quality,
+    offeredVideo,
     changeFormat,
     changeQuality,
     playlist,

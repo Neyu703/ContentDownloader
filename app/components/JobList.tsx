@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState } from "react";
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Button, EmptyState, Fold, UndoBar } from "@neyu703/react-lib/native";
@@ -7,27 +7,21 @@ import type { JobState } from "../downloader/types";
 import type { JobListState } from "../hooks/useJobList";
 import { useNow } from "../hooks/useNow";
 import { isActivePhase, isFinishedPhase } from "../lib/format";
-import { displayTitle } from "../lib/title";
 import { useStyles } from "../styles/useStyles";
+import { JobGroupRow } from "./JobGroupRow";
 import { JobRow, type JobRowActions } from "./JobRow";
 
-/**
- * Tallies each playlist group's done/total counts in one pass, so consecutive jobs sharing a
- * groupId get one summary header above their cards instead of each card repeating the playlist title.
- */
-function computeGroupStats(jobs: JobState[]): Map<string, { total: number; done: number }> {
-  const groupStats = new Map<string, { total: number; done: number }>();
+/** The downloads in the order of the list; those of one playlist are kept together where its first one stands. */
+function groupJobs(jobs: JobState[]): { id: string; jobs: JobState[] }[] {
+  const groups = new Map<string, JobState[]>();
   for (const job of jobs) {
-    if (!job.groupId) continue;
-    const stats = groupStats.get(job.groupId) ?? { total: 0, done: 0 };
-    stats.total += 1;
-    if (job.phase === "done") stats.done += 1;
-    groupStats.set(job.groupId, stats);
+    const id = job.groupId ?? job.id;
+    groups.set(id, [...(groups.get(id) ?? []), job]);
   }
-  return groupStats;
+  return Array.from(groups, ([id, members]) => ({ id, jobs: members }));
 }
 
-/** All downloads, playlists under a common heading. */
+/** All downloads; a playlist is one entry that opens. */
 export function JobList({
   list,
   sharingId,
@@ -42,48 +36,69 @@ export function JobList({
 }) {
   const styles = useStyles();
   const { t: translate } = useTranslation();
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set());
+  const [savingGroup, setSavingGroup] = useState<string | null>(null);
   const visibleJobs = list.jobs.filter((job) => !list.dismissedIds.has(job.id));
   const hasFinishedJob = visibleJobs.some((job) => isFinishedPhase(job.phase));
   const unfinishedCount = visibleJobs.filter((job) => !isFinishedPhase(job.phase)).length;
   const failedJobs = visibleJobs.filter((job) => job.phase === "error");
   const nextInLineId = visibleJobs.find((job) => job.phase === "queued")?.id;
   const now = useNow(visibleJobs.some((job) => isActivePhase(job.phase)));
-  const groupStats = computeGroupStats(visibleJobs);
+  const firstVisible = visibleJobs[0];
 
-  const renderedJobs: ReactNode[] = [];
-  const seenGroupIds = new Set<string>();
-  // Cleared jobs stay in the list folded up, so that clearing and undoing both move smoothly.
-  for (const job of list.jobs) {
-    const isDismissed = list.dismissedIds.has(job.id);
-    const stats = job.groupId && !isDismissed && !seenGroupIds.has(job.groupId) ? groupStats.get(job.groupId) : undefined;
-    if (job.groupId && stats) {
-      seenGroupIds.add(job.groupId);
-      renderedJobs.push(
-        <Text key={`group-${job.groupId}`} style={styles.groupHeader}>
-          {translate("home.groupProgress", {
-            title: displayTitle(job.groupTitle) ?? translate("home.defaultPlaylistTitle"),
-            done: stats.done,
-            total: stats.total,
-          })}
-        </Text>
-      );
-    }
-    renderedJobs.push(
-      <JobRow
-        key={job.id}
-        job={job}
-        now={now}
-        isFirst={job.id === visibleJobs[0]?.id}
-        canMoveToFront={job.phase === "queued" && job.id !== nextInLineId}
-        isDismissed={isDismissed}
-        startsOpen={list.wasThereAtStart(job.id)}
-        isSharing={sharingId === job.id}
-        isPreparing={list.setup.phase !== "ready"}
-        canSave={Boolean(downloader.saveToDownloads)}
-        actions={actions}
-      />
-    );
+  function toggleGroup(id: string) {
+    setOpenGroups((open) => {
+      const next = new Set(open);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   }
+
+  async function saveAll(groupId: string, finishedJobs: JobState[]) {
+    setSavingGroup(groupId);
+    await downloader.saveAll(finishedJobs);
+    setSavingGroup(null);
+  }
+
+  const renderJob = (job: JobState, isFirst: boolean) => (
+    <JobRow
+      key={job.id}
+      job={job}
+      now={now}
+      isFirst={isFirst}
+      canMoveToFront={job.phase === "queued" && job.id !== nextInLineId}
+      isDismissed={list.dismissedIds.has(job.id)}
+      startsOpen={list.wasThereAtStart(job.id)}
+      isSharing={sharingId === job.id}
+      isPreparing={list.setup.phase !== "ready"}
+      canSave={Boolean(downloader.saveToDownloads)}
+      actions={actions}
+    />
+  );
+
+  // Cleared jobs stay in the list folded up, so that clearing and undoing both move smoothly.
+  const rows = groupJobs(list.jobs).map(({ id, jobs }) => {
+    if (!jobs[0].groupId) return renderJob(jobs[0], jobs[0] === firstVisible);
+    const shown = jobs.filter((job) => !list.dismissedIds.has(job.id));
+    return (
+      <JobGroupRow
+        key={id}
+        jobs={shown.length > 0 ? shown : jobs}
+        isFirst={jobs.includes(firstVisible)}
+        isDismissed={shown.length === 0}
+        startsOpen={list.wasThereAtStart(jobs[0].id)}
+        isOpen={openGroups.has(id)}
+        onToggle={() => toggleGroup(id)}
+        isSaving={savingGroup === id}
+        onSaveAll={(finished) => void saveAll(id, finished)}
+        onRetryFailed={onRetryAll}
+        onCancel={list.cancelMany}
+        onDismiss={list.dismiss}
+      >
+        {jobs.map((job) => renderJob(job, false))}
+      </JobGroupRow>
+    );
+  });
 
   return (
     <View style={styles.panel}>
@@ -111,7 +126,7 @@ export function JobList({
           )}
         </View>
       </Fold>
-      <View testID="job-list">{renderedJobs}</View>
+      <View testID="job-list">{rows}</View>
       <Fold isOpen={visibleJobs.length === 0} startsOpen>
         <EmptyState icon="cloud-download-outline" title={translate("home.empty")}>
           {translate("home.emptyHint")}

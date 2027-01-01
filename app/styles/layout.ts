@@ -29,6 +29,18 @@ export function makeLayoutStyles(colors: ThemeColors, isBackgroundActive: boolea
       padding: 16,
       gap: 16,
     },
+    homePage: {
+      flex: 1,
+    },
+    // Upright the page scrolls, and a section is as high as what it holds.
+    homeSection: {
+      flexGrow: 0,
+      flexShrink: 0,
+      overflow: "visible",
+    },
+    homeSectionContent: {
+      gap: 16,
+    },
     // Form and downloads next to each other, each scrolling on its own.
     homeWide: {
       flex: 1,

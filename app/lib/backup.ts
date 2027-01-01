@@ -52,9 +52,9 @@ export async function restoreSettings(settings: StoredSettings): Promise<void> {
   announceRestoredSettings();
 }
 
-/** The backup leaves out `result`: a local path or a server link is worthless on another device. */
+/** The backup leaves out `result` and `savedUri`: a local path or a server link is worthless on another device. */
 export function serialiseBackup({ entries, settings, autoSave }: Backup): string {
-  const portable = entries.map((entry) => ({ ...entry, result: null }));
+  const portable = entries.map((entry) => ({ ...entry, result: null, savedUri: undefined }));
   return JSON.stringify({ app: APP_ID, version: FORMAT_VERSION, entries: portable, settings: { ...settings, autoSave } }, null, 2);
 }
 
@@ -68,7 +68,7 @@ export function parseBackup(text: string): Backup | null {
     const { autoSave, ...stored } = (typeof settings === "object" && settings !== null ? settings : {}) as Record<string, unknown>;
     const known = SETTING_NAMES.filter((name) => typeof stored[name] === "string").map((name) => [name, stored[name]]);
     return {
-      entries: entries.filter(isHistoryEntry).map((entry) => ({ ...entry, result: null })),
+      entries: entries.filter(isHistoryEntry).map((entry) => ({ ...entry, result: null, savedUri: undefined })),
       settings: Object.fromEntries(known),
       autoSave: typeof autoSave === "boolean" ? autoSave : null,
     };

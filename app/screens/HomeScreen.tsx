@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { Platform, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useShareIntent } from "expo-share-intent";
 import { useIsFocused, useNavigation, type NavigationProp } from "@react-navigation/native";
 import { useTranslation } from "react-i18next";
@@ -17,6 +17,7 @@ import { ReportButton } from "../components/ReportButton";
 import { ShareSheet, type SharedLink } from "../components/ShareSheet";
 import { UpdateNotice } from "../components/UpdateNotice";
 import { useDownloadForm } from "../hooks/useDownloadForm";
+import { useHomeScroll } from "../hooks/useHomeScroll";
 import { useJobList } from "../hooks/useJobList";
 import { useJobShare } from "../hooks/useJobShare";
 import { useStableActions } from "../hooks/useStableActions";
@@ -28,6 +29,9 @@ import { displayTitle } from "../lib/title";
 import type { RootTabParamList } from "../navigation/types";
 import { useTopInset } from "../styles/useTopInset";
 import { useStyles } from "../styles/useStyles";
+
+/** A scroll view that is switched off swallows every swipe in a browser, where one without overflow is in nobody's way. */
+const canScroll = (isItsTurn: boolean) => isItsTurn || Platform.OS === "web";
 
 /** From this width on the form and the downloads stand side by side. */
 const WIDE_LAYOUT_BREAKPOINT = 840;
@@ -42,6 +46,7 @@ export function HomeScreen() {
   const { sharingId, shareJob } = useJobShare(setError);
   // Decided by the width alone: if it depended on the downloads too, the form would jump with the first one.
   const isWide = useWindowDimensions().width >= WIDE_LAYOUT_BREAKPOINT;
+  const scroll = useHomeScroll(isWide);
   const topInset = useTopInset();
 
   const { shareIntent, resetShareIntent } = useShareIntent();
@@ -73,7 +78,7 @@ export function HomeScreen() {
     form.inputRef.current?.focus();
   });
 
-  /** A server that is gone or too old is the only thing that can go wrong here. */
+  /** Says above the list what went wrong, such as a server that is gone or a file that no app can open. */
   function changeJob(change: Promise<void>) {
     setError(null);
     change.catch((err: Error) => setError(err.message));
@@ -86,12 +91,12 @@ export function HomeScreen() {
     onMoveToFront: (job) => changeJob(downloader.moveToFront(job.id)),
     onRetry: form.retry,
     onShare: shareJob,
+    onOpen: (job) => changeJob(downloader.openFile(job)),
+    onDismiss: (job) => list.dismiss([job]),
     // Only offered where the downloader can save, see `canSave`.
     onSave: (job, filenameOverride) => downloader.saveToDownloads!(job, filenameOverride),
   });
 
-  const formSection = <DownloadForm form={form} error={error} />;
-  const jobsSection = <JobList list={list} sharingId={sharingId} actions={jobActions} onRetryAll={form.retryAll} />;
   const hasSetupFailed = list.setup.phase === "failed";
   const setupMessage = isSetupMessagePhase(list.setup.phase) && (
     <View>
@@ -112,25 +117,35 @@ export function HomeScreen() {
 
   return (
     <View style={styles.home}>
-      {isWide ? (
-        <View style={styles.homeWide}>
-          <ScrollView style={styles.homeWideForm} contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled">
-            {setupMessage}
-            {formSection}
-            <UpdateNotice />
-          </ScrollView>
-          <ScrollView style={styles.homeWideDownloads} contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled">
-            {jobsSection}
-          </ScrollView>
-        </View>
-      ) : (
-        <ScrollView contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled">
+      {/* The same elements in both layouts, so that turning a tablet loses nothing that is open or typed in. */}
+      <ScrollView
+        {...scroll.page}
+        style={styles.homePage}
+        contentContainerStyle={isWide ? styles.homeWide : contentStyle}
+        scrollEnabled={canScroll(!isWide)}
+        keyboardShouldPersistTaps="handled"
+      >
+        <ScrollView
+          {...scroll.form}
+          style={isWide ? styles.homeWideForm : styles.homeSection}
+          contentContainerStyle={isWide ? contentStyle : styles.homeSectionContent}
+          scrollEnabled={canScroll(isWide)}
+          keyboardShouldPersistTaps="handled"
+        >
           {setupMessage}
-          {formSection}
+          <DownloadForm form={form} error={error} />
           <UpdateNotice />
-          {jobsSection}
         </ScrollView>
-      )}
+        <ScrollView
+          {...scroll.downloads}
+          style={isWide ? styles.homeWideDownloads : styles.homeSection}
+          contentContainerStyle={isWide ? contentStyle : styles.homeSectionContent}
+          scrollEnabled={canScroll(isWide)}
+          keyboardShouldPersistTaps="handled"
+        >
+          <JobList list={list} sharingId={sharingId} actions={jobActions} onRetryAll={form.retryAll} />
+        </ScrollView>
+      </ScrollView>
       {isDraggingLink && (
         <View style={styles.dropOverlay}>
           <Text style={styles.dropOverlayText}>{translate("home.dropLink")}</Text>
