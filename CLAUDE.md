@@ -137,5 +137,5 @@ git config.
 
 ## Not relevant in cloud sessions
 
-`control-panel.js`, `deploy.vbs`, `start.bat`, `stop.bat` are local Windows-only
+`control-panel.js`, `start.bat`, `stop.bat` are local Windows-only
 dev launcher scripts — ignore them here.
