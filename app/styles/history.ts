@@ -18,6 +18,34 @@ export function makeHistoryStyles(colors: ThemeColors) {
       flexDirection: "row",
       alignItems: "center",
     },
+    // A desktop window: the whole width, with the search field not stretched over it.
+    historyColumnDesktop: {
+      maxWidth: "100%",
+    },
+    historyHeaderDesktop: {
+      width: "100%",
+      maxWidth: 640,
+    },
+    historyEmptyDesktop: {
+      flexGrow: 1,
+      justifyContent: "center",
+    },
+    // The space between the tiles is their own padding, so that a share of the width is exact in every row.
+    historyTiles: {
+      marginHorizontal: -6,
+    },
+    historyTile: {
+      flex: 1,
+      paddingHorizontal: 6,
+    },
+    // Room for a title of two lines, so that the tiles of a row are equally high.
+    historyTileHeader: {
+      minHeight: 58,
+    },
+    historyEntryTile: {
+      borderRadius: RADIUS_PANEL,
+      marginBottom: 12,
+    },
     historyList: {
       gap: 0,
     },

@@ -17,6 +17,7 @@ export function HistoryEntryCard({
   isSubmitting,
   isLocked,
   isSelected,
+  isTile,
   onRedownload,
   onTogglePin,
   onRemove,
@@ -30,6 +31,8 @@ export function HistoryEntryCard({
   isLocked: boolean;
   /** Set while entries are being selected: the card is a checkbox then, without its own buttons. */
   isSelected?: boolean;
+  /** One tile of a grid. */
+  isTile?: boolean;
   onRedownload: () => void;
   onTogglePin: () => void;
   onRemove: () => void;
@@ -65,7 +68,7 @@ export function HistoryEntryCard({
   if (isSelected !== undefined) {
     return (
       <Pressable
-        style={[styles.jobCard, styles.historySelectable, isSelected && styles.historySelected]}
+        style={[styles.jobCard, styles.historySelectable, isTile && styles.historyTileHeader, isSelected && styles.historySelected]}
         onPress={onSelect}
         accessibilityRole="checkbox"
         accessibilityLabel={title}
@@ -80,7 +83,7 @@ export function HistoryEntryCard({
   return (
     <View style={styles.jobCard}>
       <Pressable
-        style={withFeedback(styles.jobHeader)}
+        style={withFeedback([styles.jobHeader, isTile && styles.historyTileHeader])}
         onPress={onOpenActions}
         onLongPress={onSelect}
         accessibilityRole="button"

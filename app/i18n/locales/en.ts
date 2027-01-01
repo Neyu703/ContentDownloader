@@ -39,6 +39,7 @@ export const en: typeof de = {
     downloadsTitle: "Downloads",
     empty: "No downloads yet",
     emptyHint: "Paste a link or search for a title. It works with YouTube, TikTok, Instagram, SoundCloud and more.",
+    emptyHintDesktop: "Paste a link with Ctrl+V or drag it into this window. It works with YouTube, TikTok, Instagram, SoundCloud and more.",
     previewFailed: "There is no preview right now. You can download it anyway.",
     willConvert: "“Plays everywhere” is on: this video is converted after it has loaded. That takes longer.",
     isReduced: "This video plays everywhere only up to {{resolution}}p. You can change that in the settings.",

@@ -3,6 +3,7 @@ import { PlatformPressable } from "@react-navigation/elements";
 import { useTranslation } from "react-i18next";
 import { useWindowDimensions } from "react-native";
 import { Icon, type IconName } from "../components/Icon";
+import { useDesktop } from "../hooks/useDesktop";
 import { Pop } from "../motion/Pop";
 import { useReducedMotion } from "@neyu703/react-lib/native";
 import { HistoryScreen } from "../screens/HistoryScreen";
@@ -39,6 +40,7 @@ export function RootTabs() {
   const { isActive: isBackgroundActive } = useBackground();
   const navigationStyles = makeNavigationStyles(colors, isBackgroundActive);
   const scaled = makeTabBarScale(useWindowDimensions().fontScale, useBottomInset());
+  const { isDesktop, sidebarWidth } = useDesktop();
 
   // React Navigation's default (non-Material) tab bar button renders with pressOpacity=1 and no
   // hoverEffect (see @react-navigation/bottom-tabs's BottomTabItem), so it has zero visual feedback
@@ -56,9 +58,14 @@ export function RootTabs() {
         // background made transparent above for BackgroundLayer, that left the previous screen's
         // content visibly bleeding through wherever the new screen's content didn't fully cover it.
         // "shift" also says where the tab lies: later ones come from the right.
-        animation: isReduced ? "fade" : "shift",
-        tabBarStyle: [navigationStyles.tabBar, scaled.bar],
-        tabBarLabelStyle: scaled.label,
+        // In the sidebar the tabs lie below each other, so there is no side to come from.
+        animation: isReduced || isDesktop ? "fade" : "shift",
+        tabBarPosition: isDesktop ? "left" : "bottom",
+        tabBarLabelPosition: isDesktop ? "beside-icon" : undefined,
+        tabBarStyle: isDesktop ? [navigationStyles.sidebar, { width: sidebarWidth, minWidth: sidebarWidth }] : [navigationStyles.tabBar, scaled.bar],
+        tabBarItemStyle: isDesktop ? navigationStyles.sidebarItem : undefined,
+        tabBarActiveBackgroundColor: isDesktop ? colors.accentSelected : undefined,
+        tabBarLabelStyle: isDesktop ? navigationStyles.sidebarLabel : scaled.label,
         // The label grows through its own size above, together with the bar.
         tabBarAllowFontScaling: false,
         tabBarActiveTintColor: colors.accentText,

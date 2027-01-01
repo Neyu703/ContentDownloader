@@ -23,6 +23,21 @@ export function makeNavigationStyles(colors: ThemeColors, isBackgroundActive: bo
       backgroundColor: colors.surface,
       borderTopColor: colors.border,
     },
+    // A desktop window has the navigation at its side, see useDesktop.
+    sidebar: {
+      backgroundColor: colors.surface,
+      borderRightColor: colors.border,
+      paddingHorizontal: 12,
+      paddingTop: 16,
+    },
+    sidebarItem: {
+      borderRadius: 10,
+      marginBottom: 4,
+    },
+    sidebarLabel: {
+      fontSize: 15,
+      lineHeight: 20,
+    },
     // React Navigation gives each screen's own content container an opaque default background —
     // without overriding it here, BackgroundLayer (behind the whole navigator) never shows through.
     sceneContainer: {

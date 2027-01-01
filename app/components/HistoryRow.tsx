@@ -26,6 +26,7 @@ export const HistoryRow = memo(function HistoryRow({
   isSubmitting,
   isLocked,
   isSelected,
+  tileColumns,
   actions,
 }: {
   entry: HistoryEntry;
@@ -38,19 +39,30 @@ export const HistoryRow = memo(function HistoryRow({
   isLocked: boolean;
   /** Set while entries are being selected. */
   isSelected?: boolean;
+  /** Desktop: the entry is a tile of its own in a grid of this many columns. */
+  tileColumns?: number;
   /** Has to stay the same object between renders. */
   actions: HistoryRowActions;
 }) {
   const styles = useStyles();
-  return (
+  const isTile = tileColumns !== undefined;
+  const row = (
     <Fold isOpen={!isLeaving} startsOpen={!isRestored} onClosed={() => actions.onRemoved(entry)}>
-      <View style={[styles.historyEntry, isFirst && styles.historyEntryFirst, isLast && styles.historyEntryLast]}>
-        {!isFirst && <View style={styles.settingsSeparator} />}
+      <View
+        style={[
+          styles.historyEntry,
+          isFirst && styles.historyEntryFirst,
+          isLast && styles.historyEntryLast,
+          isTile && styles.historyEntryTile,
+        ]}
+      >
+        {!isFirst && !isTile && <View style={styles.settingsSeparator} />}
         <HistoryEntryCard
           entry={entry}
           isSubmitting={isSubmitting}
           isLocked={isLocked}
           isSelected={isSelected}
+          isTile={isTile}
           onRedownload={() => actions.onRedownload(entry)}
           onTogglePin={() => actions.onTogglePin(entry)}
           onRemove={() => actions.onRemove(entry)}
@@ -60,4 +72,6 @@ export const HistoryRow = memo(function HistoryRow({
       </View>
     </Fold>
   );
+  // The share of the width is fixed, so that the tiles of a short last row are as wide as the others.
+  return isTile ? <View style={[styles.historyTile, { maxWidth: `${100 / tileColumns}%` }]}>{row}</View> : row;
 });

@@ -5,6 +5,7 @@ import { SearchField, withFeedback } from "@neyu703/react-lib/native";
 import { useBackground } from "../backgrounds/BackgroundContext";
 import { Icon } from "../components/Icon";
 import { useAndroidBack } from "../hooks/useAndroidBack";
+import { useDesktop } from "../hooks/useDesktop";
 import { Enter } from "../motion/Enter";
 import { KeptScrollView, type KeptView } from "../settings/KeptScrollView";
 import { SettingsGroups } from "../settings/SettingsGroups";
@@ -54,6 +55,7 @@ export function SettingsScreen() {
   const isPageOnly = page !== null && !isTwoPane;
   const hasBack = isPageOnly || trail.length > 1;
   const topInset = useTopInset();
+  const { isDesktop } = useDesktop();
   // The list slides back in from the left, but does not move when the tab is first opened.
   const hasLeftList = useRef(false);
   if (isPageOnly) hasLeftList.current = true;
@@ -85,7 +87,7 @@ export function SettingsScreen() {
     <KeptScrollView
       view="list"
       offsets={offsets.current}
-      style={[styles.settingsColumn, isTwoPane && styles.settingsColumnList]}
+      style={[styles.settingsColumn, isTwoPane && styles.settingsColumnList, isDesktop && styles.settingsColumnListDesktop]}
       contentContainerStyle={[styles.settingsColumnScroll, styles.settingsColumnContent, { paddingTop: 24 + topInset }]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
@@ -107,7 +109,7 @@ export function SettingsScreen() {
   const previous = trail.length > 1 ? translate(PAGE_TITLE_KEYS[trail[trail.length - 2]]) : translate("settings.title");
 
   return (
-    <View style={styles.settingsPage}>
+    <View style={[styles.settingsPage, isDesktop && styles.settingsPageDesktop]}>
       {!isPageOnly &&
         (isTwoPane ? (
           list
@@ -118,7 +120,7 @@ export function SettingsScreen() {
         ))}
       {page && (
         // Keyed so every page starts at its top instead of where the previous one was scrolled to.
-        <Enter key={page} fromX={pageFromX} style={styles.settingsColumn}>
+        <Enter key={page} fromX={pageFromX} style={[styles.settingsColumn, isDesktop && styles.settingsColumnPageDesktop]}>
           <KeptScrollView view={page === "advanced" ? "advanced" : undefined} offsets={offsets.current} contentContainerStyle={styles.settingsColumnScroll}>
             <View style={[styles.settingsColumnContent, { paddingTop: 24 + topInset }]}>
               {hasBack && (

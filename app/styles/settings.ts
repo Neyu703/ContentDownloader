@@ -30,6 +30,18 @@ export function makeSettingsStyles(colors: ThemeColors, isBackgroundActive: bool
       flexShrink: 0,
       flexBasis: 340,
     },
+    // A desktop window: list at the left edge next to the sidebar, the open page takes more of the rest.
+    settingsPageDesktop: {
+      justifyContent: "flex-start",
+      paddingHorizontal: 16,
+      gap: 16,
+    },
+    settingsColumnListDesktop: {
+      flexBasis: 380,
+    },
+    settingsColumnPageDesktop: {
+      maxWidth: 960,
+    },
     settingsColumnScroll: {
       flexGrow: 1,
     },
