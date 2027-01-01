@@ -145,9 +145,10 @@ export function isFfmpegAvailable(): boolean | null {
 
 async function checkYtDlpVersion(): Promise<void> {
   try {
-    const version = await runYtDlp(["--version"]);
-    cachedYtDlpVersion = version.trim();
-    log.info("engine.version", `yt-dlp Version: ${cachedYtDlpVersion}`);
+    const version = (await runYtDlp(["--version"])).trim();
+    // Looked up again after every update, which often brings nothing new.
+    if (version !== cachedYtDlpVersion) log.info("engine.version", `yt-dlp Version: ${version}`);
+    cachedYtDlpVersion = version;
   } catch (err) {
     log.warn("engine.version", "yt-dlp nicht erreichbar", { error: errorMessage(err) });
   }
@@ -177,4 +178,11 @@ export async function checkEnvironment(): Promise<void> {
   await checkYtDlpVersion();
   await checkFfmpegAvailable();
   checkPotProviderScript();
+}
+
+/** Looks at what is there before the update too, so that the status is right while it runs, or without a connection. */
+export async function prepareEngine(): Promise<void> {
+  await checkEnvironment();
+  await updateYtDlp();
+  await checkYtDlpVersion();
 }

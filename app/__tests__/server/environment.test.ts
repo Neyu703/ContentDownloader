@@ -18,6 +18,7 @@ import {
   checkEnvironment,
   getYtDlpVersion,
   isFfmpegAvailable,
+  prepareEngine,
   startPeriodicYtDlpUpdates,
   UPDATE_RETRY_ATTEMPTS,
 } from "../../server/environment.js";
@@ -97,6 +98,29 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.clearAllMocks();
+});
+
+describe("prepareEngine", () => {
+  it("knows what is there before the update, and notes an unchanged version only once", async () => {
+    const logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
+    const [version, ffmpeg, update, after] = [createFakeChild(), createFakeChild(), createFakeChild(), createFakeChild()];
+    [version, ffmpeg, update, after].forEach(mockNextSpawn);
+
+    const done = prepareEngine();
+    await resolveSpawn(version, "2026.12.01");
+    await waitFor(() => expect(spawn).toHaveBeenCalledTimes(2));
+    await resolveSpawn(ffmpeg, "");
+    await waitFor(() => expect(spawn).toHaveBeenCalledTimes(3));
+    // The update is still running.
+    expect(getEngineStatus()).toMatchObject({ version: "2026.12.01", hasFfmpeg: true });
+    await resolveSpawn(update, "");
+    await waitFor(() => expect(spawn).toHaveBeenCalledTimes(4));
+    await resolveSpawn(after, "2026.12.01");
+    await done;
+
+    expect(logSpy.mock.calls.filter(([message]) => String(message).startsWith("yt-dlp Version"))).toHaveLength(1);
+    logSpy.mockRestore();
+  });
 });
 
 describe("updateYtDlp", () => {

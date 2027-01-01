@@ -2,7 +2,7 @@ import http from "node:http";
 import { app, wifiApp } from "./app.js";
 import { getServerKey } from "./auth.js";
 import { startDownloadSweeps } from "./downloadFiles.js";
-import { updateYtDlp, checkEnvironment, startPeriodicYtDlpUpdates } from "./environment.js";
+import { prepareEngine, startPeriodicYtDlpUpdates } from "./environment.js";
 import { continueDownloads } from "./jobs.js";
 import { saveJobs, unfinishedJobIds } from "./jobStore.js";
 import { log } from "./log.js";
@@ -18,7 +18,7 @@ http.createServer(app).listen(PORT, HOST || "127.0.0.1", () => {
   else if (HOST) log.warn("server.key", "Ohne SERVER_KEY kann jeder, der diesen Port erreicht, den Server benutzen (siehe README).");
   // Only now: a second server that finds the port taken must not touch the downloads of the first.
   continueDownloads();
-  updateYtDlp().then(checkEnvironment);
+  void prepareEngine();
   startPeriodicYtDlpUpdates();
   startDownloadSweeps(unfinishedJobIds);
 });
