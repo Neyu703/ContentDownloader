@@ -25,7 +25,7 @@ RUN git clone --single-branch --branch 2.0.0 https://github.com/Brainicism/bguti
 RUN pip3 install --user bgutil-ytdlp-pot-provider \
  || pip3 install --user --break-system-packages bgutil-ytdlp-pot-provider
 
-RUN npm install -g pnpm@11
+RUN npm install -g pnpm@10
 
 # Manifests only, so `pnpm install` is cached and doesn't rerun on source edits
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml .npmrc ./
