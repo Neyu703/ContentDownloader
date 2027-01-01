@@ -47,6 +47,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Robolectric loads Android itself into the Maven folder, which Maven Central sometimes refuses.
+          cache: maven
+          cache-dependency-path: app/modules/ytdlp/android/build.gradle
 
       - uses: gradle/actions/setup-gradle@v6
 
