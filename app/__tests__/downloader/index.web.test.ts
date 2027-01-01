@@ -1077,6 +1077,14 @@ it("asks the server for the space and the browser for the name of a language", a
   expect(downloader.getLanguageName("fr")).toMatch(/^Fran|^French/);
 });
 
+it("names a language tag that the browser does not accept by its valid beginning", () => {
+  const downloader = freshDownloader();
+  const english = downloader.getLanguageName("en");
+  expect(downloader.getLanguageName("en-x-autogen")).toBe(english);
+  expect(downloader.getLanguageName("en-uYU-mmqFLq8")).toBe(english);
+  expect(downloader.getLanguageName("x-y")).toBe("x-y");
+});
+
 describe("saveThumbnail", () => {
   const video = { url: "https://youtu.be/a", thumbnail: "https://i/x.jpg", title: null };
 

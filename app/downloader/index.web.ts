@@ -434,7 +434,17 @@ export const downloader: Downloader = {
   },
 
   getLanguageName(tag: string) {
-    return new Intl.DisplayNames([i18n.language], { type: "language" }).of(tag)!;
+    const names = new Intl.DisplayNames([i18n.language], { type: "language" });
+    const parts = tag.split("-");
+    // Some sources have tags such as "en-x-autogen", which the browser refuses: then the longest beginning it takes counts.
+    for (let length = parts.length; length > 0; length--) {
+      try {
+        return names.of(parts.slice(0, length).join("-"))!;
+      } catch {
+        // Not a valid tag yet.
+      }
+    }
+    return tag;
   },
 
   async getStorage() {
