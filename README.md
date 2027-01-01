@@ -14,7 +14,10 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 ## Features
 
 - Paste a link from any supported platform, choose **audio (MP3 up to 320 kbps, or M4A, Opus and FLAC)** or **video (MP4, up to 1080p / best available)**
-- Video preview (thumbnail, title, channel, duration) before starting a download
+- Video preview (thumbnail, title, channel, duration, resolution and expected size) before starting a download
+- File names put together from title, channel, date and quality
+- Optionally cuts sponsors, intros and outros out of YouTube downloads (asks [SponsorBlock](https://sponsor.ajay.app/), off by default)
+- Optionally prefers H.264 and AAC, which TVs and older phones play too, and converts only if a source has neither
 - Playlist links: search the entries, pick single ones, a range or all of them, and leave out what was downloaded before
 - Links can be collected one after another and are found in the middle of any text
 - Android: a link shared to the app offers audio or video right away

@@ -9,6 +9,26 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.21.0",
+    date: "2027-01-01",
+    notes: {
+      de: [
+        "Die Vorschau zeigt, wie groß der Download in der gewählten Qualität etwa wird und welche Auflösung das Video hat.",
+        "Einstellungen, Dateinamen: Setz den Namen aus Titel, Kanal, Datum und Qualität zusammen.",
+        "Einstellungen, Werbung im Video entfernen: schneidet Sponsoren, Vorspann und Abspann aus YouTube-Downloads, wenn du es anschaltest.",
+        "Einstellungen, Überall abspielbar: lädt Videos so, dass auch Fernseher und ältere Handys sie abspielen.",
+        "M4A und Opus übernehmen den Ton der Quelle, statt ihn noch einmal umzuwandeln. Das geht schneller und klingt so gut wie die Quelle.",
+      ],
+      en: [
+        "The preview shows roughly how large the download gets in the chosen quality, and the video's resolution.",
+        "Settings, File names: put the name together from title, channel, date and quality.",
+        "Settings, Remove ads inside videos: cuts sponsors, intros and outros out of YouTube downloads once you switch it on.",
+        "Settings, Plays everywhere: loads videos in a way TVs and older phones can play too.",
+        "M4A and Opus take over the source's sound instead of converting it once more. That is faster and sounds as good as the source.",
+      ],
+    },
+  },
+  {
     version: "1.20.0",
     date: "2026-12-31",
     notes: {
