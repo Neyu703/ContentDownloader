@@ -9,6 +9,36 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.23.0",
+    date: "2027-01-01",
+    notes: {
+      de: [
+        "Eine Playlist ist jetzt ein Eintrag mit ihrem Gesamtfortschritt. Tipp darauf, um die einzelnen Downloads zu sehen, und speichere alle auf einmal.",
+        "Spiel eine fertige Datei direkt ab: über „…“ am Download, auf Android auch im Verlauf.",
+        "Wisch einen fertigen Download zur Seite, um ihn von der Liste zu nehmen.",
+        "Die Qualität zeigt nur noch, was das Video wirklich hat, jetzt auch 1440p und 4K.",
+        "Einstellungen, Gleichzeitige Downloads: Lass einen bis vier auf einmal laufen.",
+        "Android: Hast du einen Link kopiert, bietet Reaper ihn beim Öffnen an.",
+        "Android: Das Handy vibriert kurz, wenn ein Download fertig ist oder fehlschlägt. Das kannst du in den Einstellungen abschalten.",
+        "Tablets: Im Querformat und neben einer anderen App stehen Formular und Downloads nebeneinander. Beim Drehen bleibt alles, wo es war.",
+        "Im Browser: 28 neue animierte Hintergründe.",
+        "Screenreader sagen an, wenn ein Download startet, fertig ist oder fehlschlägt.",
+      ],
+      en: [
+        "A playlist is now one entry with its overall progress. Tap it to see the single downloads, and save all of them at once.",
+        "Play a finished file right away: under “…” on the download, on Android in the history too.",
+        "Swipe a finished download aside to take it off the list.",
+        "The quality only lists what the video really has, now with 1440p and 4K.",
+        "Settings, Downloads at the same time: let one to four run.",
+        "Android: if you have copied a link, Reaper offers it when you open the app.",
+        "Android: the phone vibrates briefly when a download is done or fails. You can switch this off in the settings.",
+        "Tablets: in landscape and next to another app, form and downloads stand side by side. Turning keeps everything where it was.",
+        "In the browser: 28 new animated backgrounds.",
+        "Screen readers say when a download starts, is done or fails.",
+      ],
+    },
+  },
+  {
     version: "1.22.0",
     date: "2027-01-01",
     notes: {
