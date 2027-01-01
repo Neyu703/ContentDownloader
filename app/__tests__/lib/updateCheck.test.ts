@@ -65,3 +65,11 @@ it("keeps what is stored when a setting changes before the first look", async ()
   await Promise.all([check.setUpdateCheckOn(false), check.skipVersion("1.16.0")]);
   expect(JSON.parse((await AsyncStorage.getItem(KEY))!)).toMatchObject({ checkedAt: 5, isOn: false, skippedVersion: "1.16.0" });
 });
+
+it("leads to the setup in a browser", async () => {
+  const files = ["Reaper.apk", "Reaper-Setup.exe"].map((name) => ({ name, browser_download_url: `https://x.test/${name}` }));
+  const { check, AsyncStorage } = await start(undefined, release("2.0.0", files));
+  (require("react-native") as typeof import("react-native")).Platform.OS = "web";
+  await check.checkNow();
+  expect(JSON.parse((await AsyncStorage.getItem(KEY))!).latest.url).toBe("https://x.test/Reaper-Setup.exe");
+});

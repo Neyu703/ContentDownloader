@@ -1,24 +1,26 @@
 import { useEffect } from "react";
-import { Linking, Platform, Text, View } from "react-native";
+import { Linking, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Button } from "@neyu703/react-lib/native";
 import { checkOncePerDay, skipVersion, useUpdateCheck } from "../lib/updateCheck";
+import { useUpdateDownload } from "../hooks/useUpdateDownload";
 import { useStyles } from "../styles/useStyles";
 
 /** More would push the form off a small screen. */
 const MAX_NOTES = 4;
 
-/** Android: says that a new version is out. Browsers always load the current one from their server. */
+/** Says that a new version is out, where the user installs it: on Android and with the Windows setup. */
 export function UpdateNotice() {
   const styles = useStyles();
   const { t: translate } = useTranslation();
   const { isOn, release, isSkipped } = useUpdateCheck();
+  const download = useUpdateDownload();
 
   useEffect(() => {
-    if (Platform.OS === "android") void checkOncePerDay();
-  }, []);
+    if (download) void checkOncePerDay();
+  }, [download]);
 
-  if (!isOn || !release || isSkipped) return null;
+  if (!download || !isOn || !release || isSkipped) return null;
   return (
     <View style={[styles.panel, styles.updateNotice]}>
       <Text style={styles.updateNoticeTitle} accessibilityRole="header">
@@ -31,7 +33,7 @@ export function UpdateNotice() {
       ))}
       <View style={styles.jobActions}>
         <Button icon="download-outline" onClick={() => void Linking.openURL(release.url)}>
-          {translate("update.download")}
+          {translate(`update.download.${download}`)}
         </Button>
         <Button variant="plain" onClick={() => void skipVersion(release.version)}>
           {translate("update.skip")}

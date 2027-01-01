@@ -40,6 +40,7 @@ import { PresetsPage } from "../settings/PresetsPage";
 import { SegmentsPage } from "../settings/SegmentsPage";
 import { ThemePage } from "../settings/ThemePage";
 import { useLanguageNames } from "../settings/useLanguageNames";
+import { useUpdateDownload } from "../hooks/useUpdateDownload";
 import { useUpdateRows } from "../settings/useUpdateRows";
 import { withFeedback } from "../styles/interactive";
 import { MAX_TITLE_SCALE } from "../styles/settings";
@@ -173,6 +174,7 @@ export function SettingsScreen() {
 
   const backup = useBackup();
   const updateRows = useUpdateRows();
+  const updateDownload = useUpdateDownload();
   const installApp = useAppInstall();
 
   const chosenBackground = backgroundRegistry.find((entry) => entry.id === backgroundId);
@@ -332,7 +334,7 @@ export function SettingsScreen() {
           trailing="page"
           onClick={() => setIsChangelogVisible(true)}
         />
-        {Platform.OS === "android" && updateRows}
+        {updateDownload && updateRows}
         {installApp && <ListRow label={translate("settings.installApp")} icon="desktop" iconColor={TILE.green} onClick={installApp} />}
         <ListRow label={translate("settings.supportedSites")} icon="globe" iconColor={TILE.blue} trailing="page" onClick={() => setIsSitesOpen(true)} />
         <ListRow {...pageRow("engine")} icon="construct" iconColor={TILE.brown} />

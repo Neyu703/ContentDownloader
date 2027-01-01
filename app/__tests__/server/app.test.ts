@@ -169,8 +169,14 @@ it("GET /api/storage tells what the files take up and what is free", async () =>
 });
 
 describe("/api/engine", () => {
+  it("says on the computer itself that it came with the setup", async () => {
+    process.env.REAPER_PACKAGED = "1";
+    expect((await request(app).get("/api/engine")).body.isInstalled).toBe(true);
+    delete process.env.REAPER_PACKAGED;
+  });
+
   it("tells which yt-dlp is in use and updates it", async () => {
-    expect((await request(app).get("/api/engine")).body).toEqual({ version: "1", updatedAt: null });
+    expect((await request(app).get("/api/engine")).body).toEqual({ version: "1", updatedAt: null, isInstalled: false });
     expect((await request(app).post("/api/engine")).body).toEqual({ version: "2", updatedAt: 5 });
   });
 });

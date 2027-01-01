@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import { Linking, Platform, View } from "react-native";
 import { UpdateNotice } from "../../components/UpdateNotice";
 import { initI18n } from "../../i18n";
-import { setUpdateCheckOn } from "../../lib/updateCheck";
+import { checkNow, setUpdateCheckOn } from "../../lib/updateCheck";
 import { useUpdateRows } from "../../settings/useUpdateRows";
 
 initI18n("de");
@@ -10,6 +10,8 @@ initI18n("de");
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock")
 );
+const mockGetEngineStatus = jest.fn().mockResolvedValue({ isInstalled: false });
+jest.mock("../../downloader", () => ({ downloader: { getEngineStatus: () => mockGetEngineStatus() } }));
 jest.mock("expo-constants", () => ({ __esModule: true, default: {} }));
 
 const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
@@ -27,7 +29,7 @@ afterEach(() => {
 });
 
 // One story in order: the check keeps its state between the steps, as in the app.
-it("does not look anywhere but on Android", async () => {
+it("does not look where there is nothing to install", async () => {
   global.fetch = jest.fn() as never;
   await render(<UpdateNotice />);
   expect(fetch).not.toHaveBeenCalled();
@@ -58,6 +60,16 @@ it("shows the new version with a few of its changes until it is skipped", async 
   expect(open).toHaveBeenCalledWith("https://x.test/release");
   await fireEvent.press(screen.getByText("Überspringen"));
   await waitFor(() => expect(screen.queryByText("Reaper 9.0.0 ist da")).toBeNull());
+});
+
+it("offers the setup where Reaper was installed with it", async () => {
+  Platform.OS = "web";
+  mockGetEngineStatus.mockResolvedValueOnce({ isInstalled: true });
+  global.fetch = jest.fn().mockResolvedValueOnce(answer("9.1.0")) as never;
+  await act(() => checkNow());
+  await render(<UpdateNotice />);
+  expect(await screen.findByText("Reaper 9.1.0 ist da")).toBeTruthy();
+  expect(screen.getByText("Setup herunterladen")).toBeTruthy();
 });
 
 it("can be switched off", async () => {

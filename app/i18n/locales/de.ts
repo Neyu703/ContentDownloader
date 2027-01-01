@@ -279,7 +279,7 @@ export const de = {
   },
   update: {
     title: "Reaper {{version}} ist da",
-    download: "APK herunterladen",
+    download: { apk: "APK herunterladen", setup: "Setup herunterladen" },
     skip: "Überspringen",
     setting: "Neue Versionen melden",
     downloadVersion: "Version {{version}} herunterladen",

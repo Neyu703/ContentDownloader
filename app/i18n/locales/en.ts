@@ -278,7 +278,7 @@ export const en: typeof de = {
   },
   update: {
     title: "Reaper {{version}} is out",
-    download: "Download APK",
+    download: { apk: "Download APK", setup: "Download setup" },
     skip: "Skip",
     setting: "Announce new versions",
     downloadVersion: "Download version {{version}}",

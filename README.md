@@ -131,7 +131,7 @@ The downloads of the web app run through this repo's server **on your own comput
 
 ### Windows
 
-Download [Reaper-Setup.exe](https://github.com/Neyu703/Reaper/releases/latest/download/Reaper-Setup.exe) and run it. It brings everything that is needed, asks for no administrator and can start together with Windows. Reaper then opens in your browser; quit it with **Quit Reaper** in the start menu. To update, run a newer setup: settings and downloads stay.
+Download [Reaper-Setup.exe](https://github.com/Neyu703/Reaper/releases/latest/download/Reaper-Setup.exe) and run it. It brings everything that is needed, asks for no administrator and can start together with Windows. Reaper then opens in your browser; quit it with **Quit Reaper** in the start menu. Reaper says when a newer setup is out; run it to update, settings and downloads stay.
 
 The setup is not signed, so Windows may warn about an unknown publisher: **More info → Run anyway**.
 

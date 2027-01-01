@@ -71,6 +71,7 @@ function makeDownloader(overrides: Record<string, unknown> = {}) {
   return {
     subscribe,
     unsubscribe,
+    getEngineStatus: jest.fn().mockResolvedValue({ version: null, updatedAt: null }),
     async push(jobs: JobState[], setup: SetupState = { phase: "ready", message: "" }) {
       await act(() => {
         listener?.(jobs, setup);

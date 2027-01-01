@@ -203,6 +203,8 @@ export interface EngineStatus {
   hasFfmpeg?: boolean | null;
   /** Without it YouTube often refuses a download. */
   hasYoutubeToken?: boolean;
+  /** The server came with the Windows setup, and this is its computer. Servers before 1.30 don't say. */
+  isInstalled?: boolean;
   /** Why the last update failed, unless it worked; the version from before goes on working. */
   errorKey?: string;
   errorParams?: Record<string, string | number>;

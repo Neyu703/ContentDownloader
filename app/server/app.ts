@@ -694,7 +694,10 @@ const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: Ser
 
     if (method === "GET" && pathname === "/api/storage") return sendJson(res, 200, getStorage());
     if (method === "GET" && pathname === "/api/status") return sendJson(res, 200, getStatus());
-    if (method === "GET" && pathname === "/api/engine") return sendJson(res, 200, getEngineStatus());
+    if (method === "GET" && pathname === "/api/engine") {
+      // Only on the computer itself: another device could not run the setup there.
+      return sendJson(res, 200, { ...getEngineStatus(), isInstalled: isPackaged() && listensTo === "local" });
+    }
     if (method === "POST" && pathname === "/api/engine") return sendJson(res, 200, await updateEngineNow());
 
     if (method === "POST" && pathname === "/api/quit" && isPackaged()) return handleQuit(res);

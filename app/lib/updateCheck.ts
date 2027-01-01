@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import Constants from "expo-constants";
+import { Platform } from "react-native";
 import { createPersistedSetting } from "./persistedSetting";
 
 const LATEST_RELEASE_URL = "https://api.github.com/repos/Neyu703/Reaper/releases/latest";
@@ -7,7 +8,7 @@ const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export interface AppRelease {
   version: string;
-  /** The APK itself, or the release page if there is none. */
+  /** The APK or the Windows setup itself, or the release page if there is none. */
   url: string;
   /** What has changed, one entry per point. */
   notes: string[];
@@ -66,9 +67,10 @@ function parseRelease(data: unknown): AppRelease {
     body: string | null;
     assets: { name: string; browser_download_url: string }[];
   };
-  const apk = assets.find((asset) => asset.name.endsWith(".apk"));
+  const ending = Platform.OS === "web" ? ".exe" : ".apk";
+  const file = assets.find((asset) => asset.name.endsWith(ending));
   const notes = (body ?? "").split(/\r?\n/).filter((line) => line.startsWith("- "));
-  return { version: tag_name.replace(/^v/, ""), url: apk?.browser_download_url ?? html_url, notes: notes.map((line) => line.slice(2)) };
+  return { version: tag_name.replace(/^v/, ""), url: file?.browser_download_url ?? html_url, notes: notes.map((line) => line.slice(2)) };
 }
 
 /** Looks for a new release now; rejects without a connection. */
