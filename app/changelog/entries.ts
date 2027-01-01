@@ -9,6 +9,36 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.22.0",
+    date: "2027-01-01",
+    notes: {
+      de: [
+        "Teil einen Mix oder ein Album mit Kapiteln in einzelne, nummerierte Titel auf. Ohne Aufteilen bleiben die Kapitel als Sprungmarken in der Datei.",
+        "Ändere Titel, Künstler und Album einer fertigen Musikdatei, bevor du sie speicherst. Du findest das unter „…“ am Download.",
+        "Videos mit mehreren Sprachen: Such dir die Tonspur aus.",
+        "Playlists: Auf Wunsch stehen die Nummern vorn im Dateinamen, auf Android auch alles in einem eigenen Ordner. Das stellst du in den Einstellungen ein.",
+        "Einstellungen, Speicher: zeigt, wie viel Platz die Downloads belegen, und räumt auf. Passt ein Download nicht mehr, warnt Reaper vorher.",
+        "„Nicht in den Verlauf“ hält Downloads aus dem Verlauf und ihre Titel aus den Benachrichtigungen.",
+        "Einstellungen, Download-Engine: zeigt die Version von yt-dlp und aktualisiert sie auf Knopfdruck.",
+        "Geht etwas schief, kannst du den Fehlerbericht speichern oder teilen.",
+        "Entfernst du einen fertigen Download, verschwindet auch seine Datei in der App. Gespeicherte Kopien bleiben.",
+        "Android: Ein Download steht sofort in der Liste, auch während yt-dlp noch vorbereitet wird.",
+      ],
+      en: [
+        "Split a mix or an album with chapters into single, numbered tracks. Without splitting, the chapters stay in the file as marks to jump to.",
+        "Change title, artist and album of a finished music file before you save it. You find this under “…” on the download.",
+        "Videos in several languages: pick the audio track.",
+        "Playlists: if you like, the numbers go in front of the file names, and on Android everything into a folder of its own. You choose this in the settings.",
+        "Settings, Storage: shows how much space the downloads take and tidies up. If a download no longer fits, Reaper warns you first.",
+        "“Keep out of the history” leaves downloads out of the history and their titles out of notifications.",
+        "Settings, Download engine: shows the version of yt-dlp and updates it at the press of a button.",
+        "If something goes wrong, you can save or share the error report.",
+        "Removing a finished download also deletes its file inside the app. Saved copies stay.",
+        "Android: a download is listed at once, even while yt-dlp is still being prepared.",
+      ],
+    },
+  },
+  {
     version: "1.21.0",
     date: "2027-01-01",
     notes: {
