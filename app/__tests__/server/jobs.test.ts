@@ -55,6 +55,17 @@ it("goes on with interrupted downloads after a restart, and leaves paused ones p
   expect(after.log.info).toHaveBeenCalledWith("jobs.continue", "3 unterbrochene Downloads gehen weiter");
 });
 
+it("remembers a recording over a restart, even one that ends without notice", () => {
+  const before = startServer();
+  before.createJob("a", REQUEST);
+  saved();
+  before.noteRecording("a", { title: "T", uploader: null, uploadDate: null });
+
+  const after = startServer();
+  after.continueDownloads();
+  expect(after.getRecording("a")).toEqual({ title: "T", uploader: null, uploadDate: null });
+});
+
 it("keeps finished ones for as long as their files", () => {
   const before = startServer();
   before.createJob("a", REQUEST);

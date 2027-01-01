@@ -33,10 +33,19 @@ export type JobState = Omit<ProgressUpdate, "stage"> & {
   errorParams?: Record<string, string | number>;
 };
 
+/** What a recording needs to be finished when the stream may be over already. */
+export interface Recording {
+  title: string;
+  uploader: string | null;
+  uploadDate: string | null;
+}
+
 interface StoredJob {
   state: JobState;
   /** Only while there is something left to do. */
   request?: JobRequest;
+  /** Set while it records a live stream. */
+  recording?: Recording;
   finishedAt?: number;
 }
 
@@ -46,6 +55,7 @@ let saveTimer: NodeJS.Timeout | null = null;
 
 /** Writes the list, whole or not at all. */
 export function saveJobs(): void {
+  if (saveTimer) clearTimeout(saveTimer);
   saveTimer = null;
   try {
     writeDataFile(`${JOBS_FILE}.new`, JSON.stringify([...jobs]), "utf-8");
@@ -101,6 +111,16 @@ export function createJob(jobId: string, request?: JobRequest): void {
   jobs.set(jobId, { state: { stage: "starting", messageKey: "job.starting", progress: null }, request });
   save();
 }
+
+/** Saved at once: a server that ends without notice must still know that it was recording. */
+export function noteRecording(jobId: string, recording: Recording | undefined): void {
+  const job = jobs.get(jobId);
+  if (!job || (!recording && !job.recording)) return;
+  jobs.set(jobId, { ...job, recording });
+  saveJobs();
+}
+
+export const getRecording = (jobId: string): Recording | undefined => jobs.get(jobId)?.recording;
 
 /** Updates a still-running job's progress; not to be called for one that was removed. Only finishJob() schedules the eviction. */
 export function updateJob(jobId: string, update: JobState): void {

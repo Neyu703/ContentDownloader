@@ -14,6 +14,8 @@ jest.mock("node:fs", () => ({
     existsSync: jest.fn(),
     readFileSync: jest.fn(),
     rmSync: jest.fn(),
+    writeFileSync: jest.fn(),
+    renameSync: jest.fn(),
   },
 }));
 
@@ -34,6 +36,7 @@ import { DownloadPausedError } from "../../../server/downloadQueue.js";
 import { COOKIES_FILE } from "../../../server/cookies.js";
 import * as environment from "../../../server/environment.js";
 import { clearInfoCache } from "../../../server/infoCache.js";
+import { createJob, getRecording, noteRecording, removeJob } from "../../../server/jobStore.js";
 import { convertToGif, evenOutLoudness, finishRecording, splitByChapters } from "../../../server/mediaFile.js";
 import { endRecording } from "../../../server/recordings.js";
 import type { ProgressUpdate } from "../../../server/progress.js";
@@ -779,6 +782,48 @@ describe("live streams", () => {
     expect(spawn).toHaveBeenCalledTimes(1);
     // The second process was never asked for.
     jest.mocked(spawn).mockReset();
+  });
+
+  describe("after a restart of the server", () => {
+    const NOTED = { title: "Noted", uploader: "U", uploadDate: "20260101" };
+
+    beforeEach(() => createJob("job-1"));
+    afterEach(() => void removeJob("job-1"));
+
+    it("notes down at once that it is recording, and what the file is to be finished with", async () => {
+      const { child } = await startRecording({ files: [PART] });
+      expect(getRecording("job-1")).toEqual({ title: "T", uploader: null, uploadDate: null });
+      expect(fs.writeFileSync).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('"recording"'), "utf-8");
+      child.emit("close", 1);
+    });
+
+    it("finishes what is there without asking for the video, whose stream may be over", async () => {
+      noteRecording("job-1", NOTED);
+      jest.mocked(fs.readdirSync).mockReturnValue([PART] as never);
+      jest.mocked(fs.existsSync).mockImplementation((target) => !String(target).endsWith(".mp4"));
+
+      const result = await tiktok().download("video", "best", jest.fn(), undefined, "job-1", STANDARD_OPTIONS);
+
+      expect(result).toMatchObject(NOTED);
+      expect(finishRecording).toHaveBeenCalledWith(expect.stringContaining(PART), expect.stringContaining("job-1.mp4"), "best");
+      expect(spawn).not.toHaveBeenCalled();
+    });
+
+    it("takes the normal course if nothing was recorded, and forgets the note", async () => {
+      noteRecording("job-1", NOTED);
+      const infoChild = createFakeChild();
+      const downloadChild = createFakeChild();
+      mockNextSpawn(infoChild);
+      mockNextSpawn(downloadChild);
+      jest.mocked(fs.existsSync).mockReturnValue(false);
+
+      const result = tiktok().download("video", "best", jest.fn(), undefined, "job-1", STANDARD_OPTIONS);
+      await resolveSpawn(infoChild, JSON.stringify({ title: "Video" }));
+      await resolveSpawn(downloadChild, "");
+
+      await expect(result).resolves.toMatchObject({ title: "Video" });
+      expect(getRecording("job-1")).toBeUndefined();
+    });
   });
 
   it("fails if nothing was recorded", async () => {

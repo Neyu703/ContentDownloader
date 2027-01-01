@@ -8,6 +8,7 @@ import { deleteDownloadFiles, findPartialFile } from "../downloadFiles.js";
 import { DownloadPausedError } from "../downloadQueue.js";
 import { DownloadLogger } from "../downloadLog.js";
 import { cachedInfo, hasCachedInfo } from "../infoCache.js";
+import { getRecording, noteRecording } from "../jobStore.js";
 import { DOWNLOADS_DIR, getYtDlpVersion, isFfmpegAvailable } from "../environment.js";
 import { convertToGif, evenOutLoudness, finishRecording, readResolution, splitByChapters, type Chapter, type Track } from "../mediaFile.js";
 import { record } from "../recordings.js";
@@ -243,19 +244,13 @@ export abstract class BasePlatform implements Platform {
     logger.line(`yt-dlp=${getYtDlpVersion() ?? "unknown"} ffmpeg=${isFfmpegAvailable() ? "available" : "unavailable"}`);
 
     try {
-      onProgress({ stage: "fetching_info", messageKey: "job.fetchingInfo", progress: null });
-      logger.section("FETCH INFO");
-      if (hasCachedInfo(this.url)) logger.line("metadata reused from an earlier lookup");
-      else logger.command(this.infoArgs());
-      const infoStartedAt = Date.now();
-      const info = await this.whenOnline(() => this.lookUpInfo(), onProgress, logger, signal);
-      signal?.throwIfAborted();
-      logger.line(`resolved in ${BasePlatform.elapsedSince(infoStartedAt)}`);
-      logger.line(
-        `title="${info.title}" uploader=${info.uploader ?? "null"} uploadDate=${info.uploadDate ?? "null"} id=${info.videoId ?? "null"} duration=${info.duration}`
-      );
-
       const loadedExt = format === "audio" ? audioExt(quality) : "mp4";
+      const loadedPath = downloadPath(id, loadedExt);
+      // With something of a recording there, it is finished without a lookup: the link may be an ordinary video by now.
+      const noted = getRecording(id);
+      const recording = noted && (findPartialFile(id) || fs.existsSync(loadedPath)) ? noted : undefined;
+      const info = recording ? { ...recording, isLive: true } : await this.lookUpForDownload(onProgress, logger, signal);
+
       const ext: ConvertResult["ext"] = options.asGif ? "gif" : loadedExt;
       const chaptersPath = downloadPath(id, "chapters.json");
       const downloadArgs = [
@@ -273,8 +268,8 @@ export abstract class BasePlatform implements Platform {
         this.url,
       ];
 
-      const loadedPath = downloadPath(id, loadedExt);
       const filePath = downloadPath(id, ext);
+      noteRecording(id, info.isLive ? { title: info.title, uploader: info.uploader, uploadDate: info.uploadDate ?? null } : undefined);
       if (info.isLive) await this.recordStream(id, downloadArgs, loadedPath, quality, onProgress, logger, signal);
       else await this.downloadWithRetry(downloadArgs, loadedPath, format, options, info.title, onProgress, logger, signal);
       if (options.asGif) {
@@ -301,6 +296,22 @@ export abstract class BasePlatform implements Platform {
       logger.line(`FAILED after ${BasePlatform.elapsedSince(startedAt)} total: ${errorMessage(err)}`);
       throw err;
     }
+  }
+
+  /** The lookup of a download, waiting for the connection if need be, and noted in its log. */
+  private async lookUpForDownload(onProgress: (update: ProgressUpdate) => void, logger: DownloadLogger, signal?: AbortSignal): Promise<VideoInfo> {
+    onProgress({ stage: "fetching_info", messageKey: "job.fetchingInfo", progress: null });
+    logger.section("FETCH INFO");
+    if (hasCachedInfo(this.url)) logger.line("metadata reused from an earlier lookup");
+    else logger.command(this.infoArgs());
+    const infoStartedAt = Date.now();
+    const info = await this.whenOnline(() => this.lookUpInfo(), onProgress, logger, signal);
+    signal?.throwIfAborted();
+    logger.line(`resolved in ${BasePlatform.elapsedSince(infoStartedAt)}`);
+    logger.line(
+      `title="${info.title}" uploader=${info.uploader ?? "null"} uploadDate=${info.uploadDate ?? "null"} id=${info.videoId ?? "null"} duration=${info.duration}`
+    );
+    return info;
   }
 
   /** Records a live stream until it ends or is ended. There is no second attempt: that would begin again, over what is there. */
