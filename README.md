@@ -1,6 +1,6 @@
 # Reaper
 
-A multi-platform audio/video downloader. Paste a link, pick audio (MP3) or video (MP4), and watch live progress until the file is ready. Supports YouTube, TikTok, Instagram, Twitter/X, SoundCloud, Vimeo, and Twitch.
+A multi-platform audio/video downloader. Paste a link, pick audio (MP3) or video (MP4), and watch live progress until the file is ready. Supports YouTube, TikTok, Instagram, Twitter/X, SoundCloud, Vimeo, Twitch, Facebook, Reddit, Pinterest and Bandcamp; any other site that yt-dlp knows can be tried.
 
 > Formerly ContentDownloader. Not affiliated with or related to [REAPER](https://www.reaper.fm/), the digital audio workstation by Cockos.
 
@@ -18,6 +18,8 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - File names put together from title, channel, date and quality
 - Optionally cuts sponsors, intros and outros out of YouTube downloads (asks [SponsorBlock](https://sponsor.ajay.app/), off by default)
 - Optionally prefers H.264 and AAC, which TVs and older phones play too, and converts only if a source has neither
+- Searches YouTube and SoundCloud when the field holds words instead of a link
+- Channels and profiles open as a list with nothing selected, so that you pick what you want
 - Playlist links: search the entries, pick single ones, a range or all of them, and leave out what was downloaded before
 - Optional for playlists: the number in front of the name and as the track number, and on Android a folder for each playlist
 - Links can be collected one after another and are found in the middle of any text

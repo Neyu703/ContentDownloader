@@ -1,5 +1,10 @@
 import { detectPlatform } from "../../../server/platforms/registry.js";
+import { Bandcamp } from "../../../server/platforms/Bandcamp.js";
+import { Facebook } from "../../../server/platforms/Facebook.js";
 import { Instagram } from "../../../server/platforms/Instagram.js";
+import { OtherSite } from "../../../server/platforms/OtherSite.js";
+import { Pinterest } from "../../../server/platforms/Pinterest.js";
+import { Reddit } from "../../../server/platforms/Reddit.js";
 import { SoundCloud } from "../../../server/platforms/SoundCloud.js";
 import { TikTok } from "../../../server/platforms/TikTok.js";
 import { Twitch } from "../../../server/platforms/Twitch.js";
@@ -44,8 +49,20 @@ describe("detectPlatform", () => {
     expect(detectPlatform("https://clips.twitch.tv/SomeClipSlug")).toBeInstanceOf(Twitch);
   });
 
-  it("rejects a disallowed host", () => {
-    expect(detectPlatform("https://example.com/watch?v=x")).toBeNull();
+  it.each([
+    ["https://www.facebook.com/watch/?v=1", Facebook],
+    ["https://fb.watch/abc", Facebook],
+    ["https://old.reddit.com/r/videos/comments/a/b", Reddit],
+    ["https://pin.it/abc", Pinterest],
+    ["https://someone.bandcamp.com/track/x", Bandcamp],
+    ["https://example.com/watch?v=x", OtherSite],
+  ])("recognizes %s", (url, PlatformClass) => {
+    expect(detectPlatform(url)).toBeInstanceOf(PlatformClass);
+  });
+
+  it("rejects names that only exist at home", () => {
+    expect(detectPlatform("http://localhost:3001/x")).toBeNull();
+    expect(detectPlatform("http://nas/video")).toBeNull();
   });
 
   it("rejects a malformed URL", () => {

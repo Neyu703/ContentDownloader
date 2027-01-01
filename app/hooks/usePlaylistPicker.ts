@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import { downloader } from "../downloader";
 import type { DownloadRequest, MediaFormat, PlaylistInfo, PreviewPatch } from "../downloader/types";
 import { countUnloadedEntries, generateGroupId, isAllPlaylistEntriesSelected } from "../lib/format";
+import { isChannel } from "../lib/links";
 import { loadKnownMedia, mediaKey } from "../lib/mediaKey";
 
 /** State backing the playlist-selection picker; url is only needed to fetch further pages. */
@@ -73,8 +74,9 @@ export function usePlaylistPicker(params: {
       showPicker({
         url,
         info,
-        selected: new Set(info.entries.map((_, index) => index)),
-        isRestSelected: true,
+        // Hardly anyone wants a whole channel.
+        selected: new Set(isChannel(url) ? [] : info.entries.map((_, index) => index)),
+        isRestSelected: !isChannel(url),
         known: knownIndexes(info.entries, 0),
         isSkippingKnown: false,
         isLoadingMore: false,

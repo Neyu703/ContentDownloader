@@ -1,5 +1,9 @@
-import { detectPlatformId, PLATFORM_HOSTS } from "../../lib/platformDetection";
+import { detectPlatformId, PLATFORM_HOSTS, siteOfLink } from "../../lib/platformDetection";
+import { Bandcamp } from "../../server/platforms/Bandcamp";
+import { Facebook } from "../../server/platforms/Facebook";
 import { Instagram } from "../../server/platforms/Instagram";
+import { Pinterest } from "../../server/platforms/Pinterest";
+import { Reddit } from "../../server/platforms/Reddit";
 import { SoundCloud } from "../../server/platforms/SoundCloud";
 import { TikTok } from "../../server/platforms/TikTok";
 import { Twitch } from "../../server/platforms/Twitch";
@@ -67,7 +71,7 @@ describe("detectPlatformId", () => {
   it("every PLATFORM_HOSTS entry is itself recognized as its own platform", () => {
     for (const [platformId, hosts] of Object.entries(PLATFORM_HOSTS)) {
       for (const host of hosts) {
-        expect(detectPlatformId(`https://${host}/x`)).toBe(platformId);
+        expect(detectPlatformId(`https://${host.replace("*", "some")}/x`)).toBe(platformId);
       }
     }
   });
@@ -84,7 +88,27 @@ describe("PLATFORM_HOSTS stays in sync with the server platform classes' own HOS
     ["soundcloud", SoundCloud],
     ["vimeo", Vimeo],
     ["twitch", Twitch],
+    ["facebook", Facebook],
+    ["reddit", Reddit],
+    ["pinterest", Pinterest],
+    ["bandcamp", Bandcamp],
   ] as const)("%s", (platformId, PlatformClass) => {
     expect(PLATFORM_HOSTS[platformId]).toEqual(PlatformClass.HOSTS);
   });
+});
+
+it("takes \"*.\" for a subdomain and for nothing else", () => {
+  expect(detectPlatformId("https://someone.bandcamp.com/track/x")).toBe("bandcamp");
+  expect(detectPlatformId("https://notbandcamp.com/track/x")).toBeNull();
+});
+
+it.each([
+  ["https://www.dailymotion.com/video/x", "dailymotion.com"],
+  ["arte.tv/de", "arte.tv"],
+  ["some words", null],
+  ["localhost/x", null],
+  ["http://192.168.0.1/x", null],
+  ["ftp://example.com/x", null],
+])("names the site of %s", (text, site) => {
+  expect(siteOfLink(text)).toBe(site);
 });

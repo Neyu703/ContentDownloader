@@ -558,6 +558,13 @@ describe("getVideoInfo / getPlaylistInfo", () => {
     await expect(downloader.getVideoInfo!("u")).rejects.toThrow("bad url");
   });
 
+  it("search returns what the server found", async () => {
+    const downloader = freshDownloader();
+    jest.mocked(fetch).mockResolvedValueOnce(jsonResponse({ entries: [{ id: "1" }] }));
+    await expect(downloader.search("youtube", "a & b")).resolves.toEqual([{ id: "1" }]);
+    expect(jest.mocked(fetch).mock.calls.at(-1)![0]).toContain("/api/search?site=youtube&query=a%20%26%20b");
+  });
+
   it("getPlaylistInfo returns the parsed body on success", async () => {
     const downloader = freshDownloader();
     const info = { title: "P", entries: [], totalCount: 0 };

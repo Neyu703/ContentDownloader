@@ -14,6 +14,7 @@ import { Icon } from "../components/Icon";
 import { ReportSheet } from "../components/ReportSheet";
 import { StorageSheet } from "../components/StorageSheet";
 import { ServerKeyModal } from "../components/ServerKeyModal";
+import { SupportedSitesSheet } from "../components/SupportedSitesSheet";
 import { WifiAccessModal } from "../components/WifiAccessModal";
 import { useServerAccess } from "../hooks/useServerAccess";
 import { downloader } from "../downloader";
@@ -96,6 +97,7 @@ export function SettingsScreen() {
   const [isPickingFolder, setIsPickingFolder] = useState(false);
   /** null while it is not known, and with a server that always runs two. */
   const [parallelCount, setParallelCount] = useState<number | null>(null);
+  const [isSitesOpen, setIsSitesOpen] = useState(false);
   const [isParallelOpen, setIsParallelOpen] = useState(false);
   const [isAutoSaveOn, setIsAutoSaveOn] = useState(false);
 
@@ -304,6 +306,7 @@ export function SettingsScreen() {
           onClick={() => setIsChangelogVisible(true)}
         />
         {Platform.OS === "android" && updateRows}
+        <ListRow label={translate("settings.supportedSites")} icon="globe" iconColor={TILE.blue} trailing="page" onClick={() => setIsSitesOpen(true)} />
         <ListRow {...pageRow("engine")} icon="construct" iconColor={TILE.brown} />
         {downloader.saveDebugLog && (
           <ListRow label={translate("report.title")} icon="bug" iconColor={TILE.pink} trailing="page" onClick={() => setIsReportVisible(true)} />
@@ -361,6 +364,7 @@ export function SettingsScreen() {
         )}
         <Notice tone="info">{translate("settings.parallelHint")}</Notice>
       </Sheet>
+      <SupportedSitesSheet isOpen={isSitesOpen} onClose={() => setIsSitesOpen(false)} />
       <ChangelogModal visible={isChangelogVisible} onClose={() => setIsChangelogVisible(false)} />
       <CookieImportModal visible={isCookieImportVisible} onClose={() => setIsCookieImportVisible(false)} />
       <WifiAccessModal visible={isWifiVisible} onClose={() => setIsWifiVisible(false)} />

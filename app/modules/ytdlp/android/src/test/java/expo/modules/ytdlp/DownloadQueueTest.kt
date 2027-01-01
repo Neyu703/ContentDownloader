@@ -12,6 +12,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.mockkStatic
+import io.mockk.slot
 import io.mockk.unmockkObject
 import io.mockk.unmockkStatic
 import io.mockk.verify
@@ -761,11 +762,25 @@ class DownloadQueueTest {
 
     @Test
     fun `getPlaylistInfo rejects an unsupported url without touching the engine`() = runTest {
-        val error = runCatching { DownloadQueue.getPlaylistInfo(context, "https://example.com/x") }.exceptionOrNull()
+        val error = runCatching { DownloadQueue.getPlaylistInfo(context, "http://localhost/x") }.exceptionOrNull()
 
         assertTrue(error is IllegalArgumentException)
         assertEquals("errors.invalidUrl", error?.message)
         verify(exactly = 0) { engine.execute(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `search lists what the chosen site finds`() = runTest {
+        val request = slot<YoutubeDLRequest>()
+        every { engine.execute(capture(request), any(), any(), null) } returns
+            YoutubeDLResponse(emptyList(), 0, 0L, """{"id":"a","title":"Song","uploader":"U"}""", "")
+
+        val entries = DownloadQueue.search(context, "soundcloud", "a song") as List<*>
+        assertEquals("U", (entries.single() as Map<*, *>)["uploader"])
+        assertEquals("scsearch20:a song", request.captured.buildCommand().last())
+
+        DownloadQueue.search(context, "youtube", "a song")
+        assertEquals("ytsearch20:a song", request.captured.buildCommand().last())
     }
 
     @Test
@@ -952,7 +967,7 @@ class DownloadQueueTest {
 
     @Test
     fun `enqueue shows the title and picture known from the playlist until the download has its own`() {
-        val id = DownloadQueue.enqueue(context, "https://example.com/x", "audio", "320", "g", "List", JobMetadata("Known", "https://i/t.jpg", null, null))
+        val id = DownloadQueue.enqueue(context, "http://localhost/x", "audio", "320", "g", "List", JobMetadata("Known", "https://i/t.jpg", null, null))
         awaitEnqueuedJob(id)
 
         val job = (DownloadQueue.snapshot()["jobs"] as List<*>).single() as Map<*, *>
@@ -998,7 +1013,7 @@ class DownloadQueueTest {
         assertEquals(0.0, DownloadQueue.getVideoInfo(context, "https://youtu.be/x", "p")["duration"])
         assertEquals(
             "errors.invalidUrl",
-            runCatching { DownloadQueue.getVideoInfo(context, "https://example.com/x", "p") }.exceptionOrNull()?.message
+            runCatching { DownloadQueue.getVideoInfo(context, "http://localhost/x", "p") }.exceptionOrNull()?.message
         )
     }
 
@@ -1033,7 +1048,7 @@ class DownloadQueueTest {
 
     @Test
     fun `runJob sets ERROR for an unsupported url without touching the engine`() = runTest {
-        val job = DownloadJob("id-1", "https://example.com/x", "audio", "320")
+        val job = DownloadJob("id-1", "http://localhost/x", "audio", "320")
 
         DownloadQueue.runJob(context, job)
 

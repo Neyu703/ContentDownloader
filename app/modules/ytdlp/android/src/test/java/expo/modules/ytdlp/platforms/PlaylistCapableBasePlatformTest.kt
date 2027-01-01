@@ -85,6 +85,36 @@ class PlaylistCapableBasePlatformTest {
     }
 
     @Test
+    fun `takes the smallest picture that is large enough and falls back to the channel for the uploader`() = runTest {
+        every { engine.execute(any(), any(), any(), null) } returns response(
+            """{"id":"a","channel":"C","thumbnails":[{"url":"s","width":100},{"url":"m","width":300},{"url":"l","width":900}]}""" + "\n" +
+                """{"id":"b","uploader":"U","channel":"C","thumbnails":[{"url":"s"},{"url":"original"}]}"""
+        )
+
+        val entries = (soundcloud().fetchPlaylistInfo()["entries"] as List<*>).map { it as Map<*, *> }
+
+        assertEquals(listOf("m" to "C", "original" to "U"), entries.map { it["thumbnail"] to it["uploader"] })
+    }
+
+    @Test
+    fun `lists the uploads of a whole channel or profile`() = runTest {
+        val request = slot<YoutubeDLRequest>()
+        every { engine.execute(capture(request), any(), any(), null) } returns response("")
+        val listed = mapOf(
+            YouTube("https://www.youtube.com/@ted") to "https://www.youtube.com/@ted/videos",
+            YouTube("https://www.youtube.com/@ted/shorts") to "https://www.youtube.com/@ted/shorts",
+            SoundCloud("https://soundcloud.com/forss/") to "https://soundcloud.com/forss/tracks",
+            SoundCloud("https://soundcloud.com/forss/sets/a") to "https://soundcloud.com/forss/sets/a",
+            Vimeo("https://vimeo.com/channels/staffpicks") to "https://vimeo.com/channels/staffpicks"
+        )
+
+        listed.forEach { (platform, url) ->
+            platform.fetchPlaylistInfo()
+            assertEquals(url, request.captured.buildCommand().last())
+        }
+    }
+
+    @Test
     fun `requests the correct playlist-items range`() = runTest {
         val requestSlot = slot<YoutubeDLRequest>()
         every { engine.execute(capture(requestSlot), any(), any(), null) } returns response("")

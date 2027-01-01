@@ -5,40 +5,20 @@ import { useTranslation } from "react-i18next";
 import { downloader } from "../downloader";
 import { useDownloadOptions } from "../downloader/downloadOptions";
 import { DEFAULT_FORMAT_PREFERENCE, loadFormatPreference, saveFormatPreference, type FormatPreference } from "../downloader/formatPreference";
-import type { JobState, MediaFormat, StorageStatus } from "../downloader/types";
+import type { JobState, MediaFormat, SearchSite, StorageStatus } from "../downloader/types";
 import { inAudioLanguage, listAudioLanguages } from "../lib/audioLanguages";
-import { addLink, findLinks, isPlaylistOnly, parseLinkField, removeLink, videoOfPlaylistLink } from "../lib/links";
+import { addLink, checkLink, findLinks, isPlaylistOnly, parseLinkField, removeLink, videoOfPlaylistLink } from "../lib/links";
 import { nearestQuality, offeredVideoQualities, planMedia } from "../lib/mediaPlan";
 import { isTrack, wholeOf } from "../lib/tracks";
-import { detectPlatformId, type PlatformId } from "../lib/platformDetection";
+import { detectPlatformId, siteOfLink } from "../lib/platformDetection";
 import { useStoredSetting } from "../lib/restoredSettings";
+import { useMediaSearch } from "./useMediaSearch";
 import { usePlaylistPicker, type SubmitFn } from "./usePlaylistPicker";
 import { useKnownMedia } from "./useKnownMedia";
 import { usePreview } from "./usePreview";
 
 /** While it is put together and saved, a download takes up its size about twice. */
 const SPACE_FACTOR = 2;
-
-interface UrlValidation {
-  platformId: PlatformId | null;
-  isPlaylist: boolean;
-  /** Points to a video and to the playlist around it. */
-  isVideoInPlaylist: boolean;
-}
-
-/**
- * Live feedback for the URL field, evaluated on every keystroke/paste — null while the field is
- * empty or holds multiple lines (batch paste keeps its own per-line reporting via startBatch).
- */
-function classifySingleLineUrl(lines: string[]): UrlValidation | null {
-  if (lines.length !== 1) return null;
-  const targetUrl = lines[0];
-  return {
-    platformId: detectPlatformId(targetUrl),
-    isPlaylist: isPlaylistOnly(targetUrl),
-    isVideoInPlaylist: videoOfPlaylistLink(targetUrl) !== null,
-  };
-}
 
 /** The link field with its preview, the chosen format, and everything that starts a download from them. */
 export function useDownloadForm({
@@ -62,7 +42,11 @@ export function useDownloadForm({
   const [ambiguousLink, setAmbiguousLink] = useState<string | null>(null);
   const urlLines = useMemo(() => parseLinkField(url), [url]);
   const singleLink = urlLines.length === 1 ? (videoOfPlaylistLink(urlLines[0]) ?? urlLines[0]) : null;
-  const { preview, isPreviewLoading, hasPreviewError, isOffline, getPendingInfo } = usePreview(singleLink);
+  // Sites outside the tested ones that the user wants to try all the same.
+  const [acceptedSites, setAcceptedSites] = useState<ReadonlySet<string>>(new Set());
+  const isSupported = (link: string) => detectPlatformId(link) !== null || acceptedSites.has(siteOfLink(link) ?? "");
+  const { preview, isPreviewLoading, hasPreviewError, isOffline, getPendingInfo } = usePreview(singleLink && isSupported(singleLink) ? singleLink : null);
+  const search = useMediaSearch();
   const { playsEverywhere } = useDownloadOptions();
   // Belongs to one link, the next one starts with its original again.
   const [chosenLanguage, setChosenLanguage] = useState<{ url: string; language: string } | null>(null);
@@ -89,8 +73,9 @@ export function useDownloadForm({
   }, [preview]);
 
   const knownEntry = useKnownMedia(singleLink);
-  const urlValidation = useMemo(() => classifySingleLineUrl(urlLines), [urlLines]);
-  const isUrlInvalid = urlValidation !== null && urlValidation.platformId === null;
+  /** null while the field is empty or holds several lines, which are checked when they start. */
+  const linkCheck = useMemo(() => (urlLines.length === 1 ? checkLink(urlLines[0]) : null), [urlLines]);
+  const isUrlInvalid = linkCheck !== null && !isSupported(urlLines[0]);
 
   const playlist = usePlaylistPicker({
     format,
@@ -103,6 +88,8 @@ export function useDownloadForm({
   });
 
   const isBusy = isSubmitting || playlist.isPlaylistLoading;
+  // Greyed out until there's something valid to download, instead of a live button that silently no-ops.
+  const isDownloadDisabled = isBusy || isUrlInvalid || urlLines.length === 0;
 
   // Starts the form with whatever format/quality the user picked last time, instead of always
   // resetting to the hardcoded "Audio/320" default on every launch.
@@ -208,7 +195,7 @@ export function useDownloadForm({
    * one playlist after the other. Whatever didn't start goes back into the field.
    */
   async function startBatch(lines: string[], targetFormat: MediaFormat) {
-    const isUnsupported = (line: string) => detectPlatformId(line) === null;
+    const isUnsupported = (line: string) => !isSupported(line);
     const isPlaylist = (line: string) => !isUnsupported(line) && isPlaylistOnly(line);
     const unsupportedCount = lines.filter(isUnsupported).length;
     const playlists = lines.filter(isPlaylist);
@@ -236,6 +223,17 @@ export function useDownloadForm({
     if (!hadSubmitError && unsupportedCount > 0) setError(translate("home.unsupportedLinksKept", { count: unsupportedCount }));
     waitingPlaylists.current = playlists;
     await openNextPlaylist();
+  }
+
+  /** The Enter key: starts a link, or looks for anything that is none. */
+  function submitField() {
+    if (!isDownloadDisabled) void start();
+    else if (linkCheck && !linkCheck.platformId && !linkCheck.site) void search.search(search.site, urlLines[0]);
+  }
+
+  function pickSearchResult(link: string) {
+    search.close();
+    setUrl(link);
   }
 
   /** Starts what is in the field in a format chosen elsewhere, which then becomes the chosen one here too. */
@@ -273,8 +271,14 @@ export function useDownloadForm({
     clearUrl,
     pasteUrl,
     inputRef,
-    urlValidation,
+    linkCheck,
     isUrlInvalid,
+    // Only reachable from the question about the site in the field.
+    acceptSite: () => setAcceptedSites((sites) => new Set([...sites, linkCheck!.site!])),
+    search,
+    searchFor: (site: SearchSite) => void search.search(site, urlLines[0]),
+    pickSearchResult,
+    submitField,
     knownEntry,
     ambiguousLink,
     resolveAmbiguousLink,
@@ -306,8 +310,7 @@ export function useDownloadForm({
     playlist,
     isSubmitting,
     isBusy,
-    // Greyed out until there's something valid to download, instead of a live button that silently no-ops.
-    isDownloadDisabled: isBusy || isUrlInvalid || urlLines.length === 0,
+    isDownloadDisabled,
     start,
     startWithFormat,
     retry,

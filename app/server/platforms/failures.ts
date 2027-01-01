@@ -26,6 +26,7 @@ const FAILURES: Failure[] = [
   { key: "errors.membersOnly", pattern: /members.only|join this channel|only available (?:for|to) (?:subscribers|members)|subscriber.only/i, needsLogin: true },
   { key: "errors.privateVideo", pattern: /private video|(?:video|post|account|user'?s? account) is private|this (?:video|post) is protected/i, needsLogin: true },
   { key: "errors.loginRequired", pattern: /login required|log ?in (?:to|is) |requires? (?:authentication|login)|only available for registered users|use --cookies/i, needsLogin: true },
+  { key: "errors.siteNotSupported", pattern: /unsupported url|no suitable extractor/i },
   { key: "errors.drmProtected", pattern: /DRM.protected/i },
   { key: "errors.videoGone", pattern: /video unavailable|has been removed|no longer available|been (?:deleted|terminated)|does(?:n't| not) exist|(?:video|post|content) (?:is (?:un|not )|isn't )available|HTTP Error (?:404|410)/i },
   { key: "errors.noConnection", pattern: /getaddrinfo|name resolution|no address associated|unable to resolve|network is unreachable|failed to establish a new connection/i, isPassing: true },

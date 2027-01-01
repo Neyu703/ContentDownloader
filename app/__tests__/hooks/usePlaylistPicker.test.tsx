@@ -15,13 +15,13 @@ const page = (from: number) => ({
   entries: [from, from + 1].map((id) => ({ id: String(id), url: `https://youtu.be/${id}`, title: String(id), thumbnail: null, duration: 0 })),
 });
 
-async function open() {
+async function open(url = "list") {
   jest.mocked(loadHistory).mockResolvedValue([{ url: "https://youtube.com/watch?v=1" }, { url: "https://youtube.com/watch?v=2" }] as never);
   jest.mocked(downloader.getPlaylistInfo).mockResolvedValueOnce(page(0)).mockResolvedValueOnce(page(2));
   const { result } = await renderHook(() =>
     usePlaylistPicker({ format: "audio", quality: "320", submit: jest.fn(), setSubmitError: jest.fn(), onUrlConsumed: jest.fn(), onClosed: jest.fn(), translate: ((key: string) => key) as never })
   );
-  await act(() => result.current.startPlaylistFetch("list"));
+  await act(() => result.current.startPlaylistFetch(url));
   return result;
 }
 
@@ -42,4 +42,10 @@ it("selects exactly a range and nothing of the pages to come", async () => {
   await act(async () => result.current.selectOnlyPlaylistEntries([1]));
   await act(() => result.current.loadMorePlaylistEntries());
   expect([...result.current.playlistPicker!.selected]).toEqual([1]);
+});
+
+it("selects nothing of a channel by itself", async () => {
+  const result = await open("https://youtube.com/@ted");
+  await act(() => result.current.loadMorePlaylistEntries());
+  expect(result.current.playlistPicker!.selected.size).toBe(0);
 });

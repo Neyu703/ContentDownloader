@@ -185,6 +185,10 @@ export interface ThumbnailSource {
   title: string | null;
 }
 
+/** The sites that can be searched. */
+export const SEARCH_SITES = ["youtube", "soundcloud"] as const;
+export type SearchSite = (typeof SEARCH_SITES)[number];
+
 export interface Downloader {
   /** Current jobs plus setup state; fires once immediately and on every change. */
   subscribe(listener: (jobs: JobState[], setup: SetupState) => void): () => void;
@@ -275,6 +279,8 @@ export interface Downloader {
    * Implemented on both platforms.
    */
   getPlaylistInfo(url: string, start: number): Promise<PlaylistInfo>;
+  /** The videos or tracks a site finds for a text, the best match first. */
+  search(site: SearchSite, query: string): Promise<PlaylistEntry[]>;
   /** Stores a Netscape-format cookies.txt, read by every subsequent yt-dlp invocation. Implemented on both platforms. */
   importCookies(cookiesText: string): Promise<void>;
   /** Whether cookies are currently stored, and when they were last imported (native never reports a date). Implemented on both platforms. */

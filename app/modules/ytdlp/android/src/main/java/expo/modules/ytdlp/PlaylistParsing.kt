@@ -19,6 +19,9 @@ internal fun String.toJsonObjectOrNull(): JSONObject? = runCatching { JSONObject
 internal fun parsePlaylistJsonLines(output: String): List<JSONObject> =
     nonEmptyTrimmedLines(output).mapNotNull { it.toJsonObjectOrNull() }
 
+/** Wide enough for a list and a card; the largest one can be several MB. yt-dlp sorts them from small to large. */
+private const val THUMBNAIL_WIDTH = 300
+
 /**
  * Shapes one --flat-playlist JSON entry into the Map the JS bridge expects. [defaultThumbnail] is
  * the platform-specific fallback used when yt-dlp didn't return a thumbnail for this entry (e.g.
@@ -32,10 +35,8 @@ internal fun toEntryMap(
 ): Map<String, Any?> {
     val id = entry.optString("id", "")
     val thumbnails = entry.optJSONArray("thumbnails")
-    // getJSONObject() throws (never returns null) on a bad index, and optString(String) always
-    // returns a non-null string (defaulting to "") — no further null-checks are needed on either
-    // once thumbnails is confirmed non-empty.
-    val thumbnail = thumbnails?.takeIf { it.length() > 0 }?.let { it.getJSONObject(it.length() - 1).optString("url")!! }
+    val pictures = List(thumbnails?.length() ?: 0) { thumbnails!!.getJSONObject(it) }
+    val thumbnail = (pictures.firstOrNull { it.optInt("width") >= THUMBNAIL_WIDTH } ?: pictures.lastOrNull())?.optString("url")
         ?: id.takeIf(String::isNotEmpty)?.let(defaultThumbnail)
     val url = entry.textOrNull("webpage_url") ?: entry.optString("url")
     return mapOf(
@@ -43,6 +44,7 @@ internal fun toEntryMap(
         "url" to url,
         "title" to (entry.textOrNull("title") ?: defaultTitle(id, url)),
         "thumbnail" to thumbnail,
-        "duration" to if (entry.has("duration") && !entry.isNull("duration")) entry.optDouble("duration") else null
+        "duration" to if (entry.has("duration") && !entry.isNull("duration")) entry.optDouble("duration") else null,
+        "uploader" to (entry.textOrNull("uploader") ?: entry.textOrNull("channel"))
     )
 }

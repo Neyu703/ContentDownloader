@@ -273,7 +273,7 @@ bieten und was davon für Reaper übertragbar ist:
 - [ ] **[10-3] "Smart Mode"-Presets** — 4K Video Downloader merkt sich pro genutzter Einstellung ein
   Ein-Klick-Profil (Format+Qualität+Zielordner), statt bei jedem Download erneut zu wählen.
   Passt zum Settings-Screen aus Abschnitt 3. **Aufwand: klein–mittel**.
-- [ ] **[10-4] Weitere Quellen wie SoundCloud/Bandcamp/Vimeo** — NewPipe und 4K Video Downloader unterstützen
+- [x] **[10-4] Weitere Quellen wie SoundCloud/Bandcamp/Vimeo** — NewPipe und 4K Video Downloader unterstützen
   neben YouTube diverse weitere Plattformen; konkretisiert die Multi-Plattform-Idee aus
   Abschnitt 1 mit tatsächlich verbreiteten Zielseiten. **Aufwand: siehe Abschnitt 1** (mittel).
 - [ ] **[10-5] Kanal-/Playlist-Abos mit Auto-Download** — Kernfeature von 4K Video Downloader Plus

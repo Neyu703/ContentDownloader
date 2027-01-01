@@ -20,6 +20,9 @@ abstract class PlaylistCapableBasePlatform(url: String) : BasePlatform(url), Pla
 
     override fun defaultTitle(id: String, url: String): String = id
 
+    /** What to list for a link that leads to more than one list. */
+    protected open fun listingUrl(): String = url
+
     /**
      * Lists one page of a playlist's entries (1-indexed, inclusive range), without downloading
      * anything. Mirrors fetchPlaylistInfo() in server/platforms/PlaylistCapableBasePlatform.ts
@@ -28,7 +31,7 @@ abstract class PlaylistCapableBasePlatform(url: String) : BasePlatform(url), Pla
      * playlist upfront.
      */
     override suspend fun fetchPlaylistInfo(start: Int, count: Int, cookiesPath: String?): Map<String, Any?> = withContext(Dispatchers.IO) {
-        val request = YoutubeDLRequest(url)
+        val request = YoutubeDLRequest(listingUrl())
             .addOption("--flat-playlist")
             .addOption("--dump-json")
             .addOption("--no-warnings")

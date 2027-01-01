@@ -17,6 +17,7 @@ const MESSAGES: [string, string][] = [
   ["errors.membersOnly", "ERROR: [youtube] x: Join this channel to get access to members-only content like this video"],
   ["errors.privateVideo", "ERROR: [youtube] x: Private video. Sign in if you've been granted access to this video"],
   ["errors.loginRequired", "ERROR: [vimeo] 1: The web client only works when logged-in. Use --cookies"],
+  ["errors.siteNotSupported", "ERROR: Unsupported URL: https://example.com/"],
   ["errors.drmProtected", "ERROR: [soundcloud] 1: This track is DRM protected"],
   ["errors.videoGone", "ERROR: [youtube] x: Video unavailable. This video has been removed by the uploader"],
   ["errors.videoGone", "ERROR: [tiktok] 1: Video is not available, status code 10204"],

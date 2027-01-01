@@ -438,6 +438,12 @@ describe("getPlaylistInfo", () => {
     expect(mockYtdlp.initialize).toHaveBeenCalledTimes(1);
     expect(mockYtdlp.getPlaylistInfo).toHaveBeenCalledWith("u", 5);
   });
+
+  it("does the same for a search", async () => {
+    expect(await freshDownloader().search("soundcloud", "a song")).toEqual([]);
+    expect(mockYtdlp.initialize).toHaveBeenCalledTimes(1);
+    expect(mockYtdlp.search).toHaveBeenCalledWith("soundcloud", "a song");
+  });
 });
 
 describe("cancel", () => {

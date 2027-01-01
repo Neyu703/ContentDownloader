@@ -37,6 +37,7 @@ import { clearInfoCache } from "../../../server/infoCache.js";
 import { splitByChapters } from "../../../server/mediaFile.js";
 import type { ProgressUpdate } from "../../../server/progress.js";
 import { STANDARD_OPTIONS, type DownloadOptions } from "../../../server/platforms/Platform.js";
+import { OtherSite } from "../../../server/platforms/OtherSite.js";
 import { TikTok } from "../../../server/platforms/TikTok.js";
 
 /**
@@ -92,6 +93,17 @@ describe("checkAvailability", () => {
 
   it("throws for a non-http(s) protocol", () => {
     expect(() => tiktok("ftp://www.tiktok.com/@u/video/1").checkAvailability()).toThrow("Unsupported URL scheme: ftp:");
+  });
+});
+
+describe("a site that is only tried", () => {
+  it("keeps the extractor for unknown pages switched off", async () => {
+    const child = createFakeChild();
+    mockNextSpawn(child);
+    const promise = new OtherSite("https://example.com/x").fetchInfo();
+    await resolveSpawn(child, JSON.stringify({ title: "T" }));
+    await promise;
+    expect(jest.mocked(spawn).mock.calls.at(-1)![1].join(" ")).toContain("--use-extractors all,-generic");
   });
 });
 

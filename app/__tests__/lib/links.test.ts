@@ -1,4 +1,4 @@
-import { addLink, findLinks, isPlaylistOnly, parseLinkField, removeLink, videoOfPlaylistLink } from "../../lib/links";
+import { addLink, checkLink, findLinks, isChannel, isPlaylistOnly, parseLinkField, removeLink, videoOfPlaylistLink } from "../../lib/links";
 
 it.each([
   ["Schau mal: https://youtu.be/a. Oder (https://vimeo.com/1)!", ["https://youtu.be/a", "https://vimeo.com/1"]],
@@ -6,6 +6,7 @@ it.each([
   ["„https://x.com/a/status/1“ und noch einmal https://x.com/a/status/1", ["https://x.com/a/status/1"]],
   ["https://de.wikipedia.org/wiki/Nebel_(Film)", ["https://de.wikipedia.org/wiki/Nebel_(Film)"]],
   ["# Kommentar https://youtu.be/no\nhttps://youtu.be/a\n\nhttps://example.com/b", ["https://youtu.be/a", "https://example.com/b"]],
+  ["hör mal someone.bandcamp.com/track/x", ["someone.bandcamp.com/track/x"]],
   ["foryoutube.com/a und mail@youtube.com/a und Datei.txt", []],
 ])("finds the links in %s", (text, links) => {
   expect(findLinks(text)).toEqual(links);
@@ -37,4 +38,41 @@ it("tells a video inside a playlist from a playlist", () => {
   expect(isPlaylistOnly("https://vimeo.com/showcase/3717822")).toBe(true);
   expect(isPlaylistOnly("https://vimeo.com/showcase/3717822/video/1")).toBe(false);
   expect(isPlaylistOnly("https://vimeo.com/79761619")).toBe(false);
+});
+
+it.each([
+  "https://youtube.com/@ted",
+  "https://www.youtube.com/@ted/shorts",
+  "https://youtube.com/channel/UC1/",
+  "https://youtube.com/user/ted/featured",
+  "https://soundcloud.com/forss",
+  "https://soundcloud.com/forss/tracks",
+  "https://vimeo.com/channels/staffpicks",
+  "https://vimeo.com/user123",
+])("knows %s as a channel", (link) => {
+  expect(isChannel(link)).toBe(true);
+  expect(isPlaylistOnly(link)).toBe(true);
+});
+
+it.each([
+  "https://youtube.com/watch?v=a",
+  "https://soundcloud.com/discover",
+  "https://soundcloud.com/forss/flickermood",
+  "https://on.soundcloud.com/AbC",
+  "https://vimeo.com/79761619",
+  "https://tiktok.com/@someone",
+  "some words",
+])("does not take %s for a channel", (link) => {
+  expect(isChannel(link)).toBe(false);
+});
+
+it.each([
+  ["https://youtu.be/a", { platformId: "youtube", site: null, kind: "video" }],
+  ["https://youtube.com/watch?v=a&list=PL1", { platformId: "youtube", site: null, kind: "videoInPlaylist" }],
+  ["https://someone.bandcamp.com/album/x", { platformId: "bandcamp", site: null, kind: "playlist" }],
+  ["https://youtube.com/@ted", { platformId: "youtube", site: null, kind: "channel" }],
+  ["https://www.example.com/a", { platformId: null, site: "example.com", kind: "video" }],
+  ["some words", { platformId: null, site: null, kind: "video" }],
+])("checks %s", (text, check) => {
+  expect(checkLink(text)).toEqual(check);
 });

@@ -7,6 +7,7 @@ import { PassThrough } from "node:stream";
 import request from "supertest";
 
 jest.mock("../../server/platforms/registry.js", () => ({ detectPlatform: jest.fn() }));
+jest.mock("../../server/platforms/search.js", () => ({ searchOn: jest.fn() }));
 // The real functions already write to server/data/cookies.txt — a path shared with a locally
 // running dev server's actual imported cookies. Mocked here so this test file never touches that
 // real file (confirmed the hard way: a host-side test run once deleted a real cookies.txt while
@@ -28,6 +29,7 @@ jest.mock("../../server/environment.js", () => ({
 import { app } from "../../server/app.js";
 import { deleteCookies, getCookiesStatus, saveCookies } from "../../server/cookies.js";
 import { detectPlatform } from "../../server/platforms/registry.js";
+import { searchOn } from "../../server/platforms/search.js";
 import { DOWNLOADS_DIR } from "../../server/environment.js";
 import { readTags, writeTags } from "../../server/mediaFile.js";
 import { readReport } from "../../server/report.js";
@@ -287,6 +289,26 @@ describe("GET /api/playlist-info", () => {
     platform.fetchPlaylistInfo.mockRejectedValueOnce(new Error("nope"));
     const res = await request(app).get("/api/playlist-info").query({ url: VALID_URL });
     expect(res.status).toBe(502);
+  });
+});
+
+describe("GET /api/search", () => {
+  const search = (query: Record<string, string>) => request(app).get("/api/search").query(query);
+
+  it("400s without a text or for a site that cannot be searched", async () => {
+    jest.mocked(searchOn).mockReturnValueOnce(null);
+    expect((await search({ site: "tiktok", query: "a" })).status).toBe(400);
+    expect((await search({ site: "youtube", query: " " })).status).toBe(400);
+    expect((await search({ site: "youtube" })).status).toBe(400);
+  });
+
+  it("returns what was found, and says why nothing could be looked up", async () => {
+    jest.mocked(searchOn).mockReturnValue(platform as never);
+    platform.fetchPlaylistInfo.mockResolvedValueOnce({ title: "P", entries: [{ id: "1" }], totalCount: 3 });
+    expect((await search({ site: "youtube", query: " a song " })).body).toEqual({ entries: [{ id: "1" }] });
+    expect(searchOn).toHaveBeenLastCalledWith("youtube", "a song");
+    platform.fetchPlaylistInfo.mockRejectedValueOnce(new Error("nope"));
+    expect((await search({ site: "youtube", query: "a" })).status).toBe(502);
   });
 });
 

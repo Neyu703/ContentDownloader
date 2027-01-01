@@ -4,6 +4,14 @@ import { PLAYLIST_PAGE_SIZE } from "../environment.js";
 import { BasePlatform } from "./BasePlatform.js";
 import type { PlaylistCapablePlatform, PlaylistEntry, PlaylistInfo } from "./Platform.js";
 
+/** Wide enough for a list and a card; the largest one can be several MB. */
+const THUMBNAIL_WIDTH = 300;
+
+/** yt-dlp sorts them from small to large. Mirrored in PlaylistParsing.kt. */
+function pickThumbnail(thumbnails: { url: string; width?: number }[] | undefined): string | null {
+  return (thumbnails?.find(({ width }) => width !== undefined && width >= THUMBNAIL_WIDTH) ?? thumbnails?.at(-1))?.url ?? null;
+}
+
 /**
  * Adds generic playlist listing to BasePlatform's generic single-item behavior. Only platforms
  * that yt-dlp can list via --flat-playlist extend this instead of BasePlatform directly.
@@ -15,6 +23,11 @@ export abstract class PlaylistCapableBasePlatform extends BasePlatform implement
 
   defaultTitle(entryId: string, entryUrl: string): string {
     return entryId;
+  }
+
+  /** What to list for a link that leads to more than one list. */
+  protected listingUrl(): string {
+    return this.url;
   }
 
   /**
@@ -34,7 +47,7 @@ export abstract class PlaylistCapableBasePlatform extends BasePlatform implement
       ...cookiesArgs(),
       "--playlist-items",
       `${start}-${start + count - 1}`,
-      this.url,
+      this.listingUrl(),
     ]);
     const entries: PlaylistEntry[] = [];
     let title = "Playlist";
@@ -49,14 +62,14 @@ export abstract class PlaylistCapableBasePlatform extends BasePlatform implement
         title = data.playlist_title ?? data.playlist ?? "Playlist";
         totalCount = typeof data.playlist_count === "number" ? data.playlist_count : null;
       }
-      const thumbnails = Array.isArray(data.thumbnails) ? data.thumbnails : [];
       const url = data.webpage_url ?? data.url;
       entries.push({
         id: data.id,
         url,
         title: data.title ?? this.defaultTitle(data.id, url ?? ""),
-        thumbnail: thumbnails.at(-1)?.url ?? (data.id ? this.defaultThumbnail(data.id) : null),
+        thumbnail: pickThumbnail(data.thumbnails) ?? (data.id ? this.defaultThumbnail(data.id) : null),
         duration: data.duration ?? null,
+        uploader: data.uploader ?? data.channel ?? null,
       });
     }
 

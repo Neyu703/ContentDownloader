@@ -67,6 +67,16 @@ class YouTubeTest {
     // --- fetchMetadata ---
 
     @Test
+    fun `a site that is only tried keeps the extractor for unknown pages switched off`() {
+        val request = slot<YoutubeDLRequest>()
+        every { engine.execute(capture(request), any(), any(), null) } returns response("""{"title":"T"}""")
+
+        OtherSite("https://example.com/x").fetchMetadata(DownloadJob("id-1", "https://example.com/x", "audio", "320"))
+
+        assertEquals("all,-generic", request.captured.getOption("--use-extractors"))
+    }
+
+    @Test
     fun `fetchMetadata leaves out the player script, which only the download needs`() {
         val request = slot<YoutubeDLRequest>()
         every { engine.execute(capture(request), any(), any(), null) } returns response("""{"title":"Me at the zoo","uploader":"jawed"}""")

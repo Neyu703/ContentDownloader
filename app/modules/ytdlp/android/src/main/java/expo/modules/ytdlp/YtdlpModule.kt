@@ -89,6 +89,10 @@ class YtdlpModule : Module() {
             DownloadQueue.getPlaylistInfo(context, url, start)
         }
 
+        AsyncFunction("search") Coroutine { site: String, query: String ->
+            DownloadQueue.search(context, site, query)
+        }
+
         AsyncFunction("cancel") { id: String ->
             DownloadQueue.cancel(id)
         }

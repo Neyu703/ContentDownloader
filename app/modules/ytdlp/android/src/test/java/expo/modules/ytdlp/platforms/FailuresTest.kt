@@ -18,6 +18,7 @@ class FailuresTest {
             "Join this channel to get access to members-only content" to "errors.membersOnly",
             "Private video" to "errors.privateVideo",
             "login required" to "errors.loginRequired",
+            "Unsupported URL: https://example.com" to "errors.siteNotSupported",
             "This track is DRM protected" to "errors.drmProtected",
             "Video unavailable. This video has been removed by the uploader" to "errors.videoGone",
             "getaddrinfo failed" to "errors.noConnection",

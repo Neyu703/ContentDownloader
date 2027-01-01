@@ -70,6 +70,12 @@ export function makeFormStyles(colors: ThemeColors, scale = 1) {
     foldedAbove: {
       paddingBottom: 16,
     },
+    searchActions: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+      paddingTop: 12,
+    },
     formControls: {
       marginTop: 12,
       gap: 12,

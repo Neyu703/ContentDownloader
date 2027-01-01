@@ -9,7 +9,7 @@ import { autoSaveSetting } from "./autoSavePreference";
 import { loadDownloadOptions, segmentsToSkip } from "./downloadOptions";
 import { notifyEnded, requestFinishedNotifications } from "./finishedNotification";
 import { forgetJob, loadJob, loadJobs, storeJob } from "./jobStore.web";
-import type { AudioTags, Downloader, DownloadRequest, EngineStatus, JobPhase, JobState, PlaylistInfo, PreviewPatch, ServerAccess, SetupState, StorageStatus, VideoInfo, WifiStatus } from "./types";
+import type { AudioTags, Downloader, DownloadRequest, EngineStatus, JobPhase, JobState, PlaylistEntry, PlaylistInfo, PreviewPatch, ServerAccess, SetupState, StorageStatus, VideoInfo, WifiStatus } from "./types";
 
 // In dev (`expo start --web`) the API runs as a separate process on its own port. In a production
 // export, the same Node process that serves this bundle also serves the API, so relative paths
@@ -402,6 +402,11 @@ export const downloader: Downloader = {
 
   async getPlaylistInfo(url: string, start: number) {
     return fetchJson<PlaylistInfo>(`/api/playlist-info?url=${encodeURIComponent(url)}&start=${start}`);
+  },
+
+  async search(site, query) {
+    const { entries } = await fetchJson<{ entries: PlaylistEntry[] }>(`/api/search?site=${site}&query=${encodeURIComponent(query)}`);
+    return entries;
   },
 
   async importCookies(cookiesText: string) {

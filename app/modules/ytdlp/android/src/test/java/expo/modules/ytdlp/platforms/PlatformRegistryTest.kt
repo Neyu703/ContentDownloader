@@ -58,8 +58,17 @@ class PlatformRegistryTest {
     }
 
     @Test
-    fun `rejects a disallowed host`() {
-        assertNull(detectPlatform("https://example.com/watch?v=x"))
+    fun `recognizes the newer sites and their subdomains`() {
+        assertTrue(detectPlatform("https://fb.watch/abc") is Facebook)
+        assertTrue(detectPlatform("https://old.reddit.com/r/videos/comments/a/b") is Reddit)
+        assertTrue(detectPlatform("https://pin.it/abc") is Pinterest)
+        assertTrue(detectPlatform("https://someone.bandcamp.com/track/x") is Bandcamp)
+    }
+
+    @Test
+    fun `tries any other site on the internet, but no name that only exists at home`() {
+        assertTrue(detectPlatform("https://example.com/watch?v=x") is OtherSite)
+        assertNull(detectPlatform("http://localhost/x"))
     }
 
     @Test

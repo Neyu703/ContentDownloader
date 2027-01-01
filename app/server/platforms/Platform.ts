@@ -67,6 +67,7 @@ export interface PlaylistEntry {
   title: string;
   thumbnail: string | null;
   duration: number | null;
+  uploader: string | null;
 }
 
 export interface PlaylistInfo {

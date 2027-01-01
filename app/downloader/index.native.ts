@@ -2,7 +2,7 @@ import { AppState } from "react-native";
 import i18n from "../i18n";
 import Ytdlp, { type NativeEngineStatus, type NativeJob, type NativeState } from "../modules/ytdlp";
 import { loadDownloadOptions, segmentsToSkip } from "./downloadOptions";
-import type { Downloader, DownloadRequest, EngineStatus, JobState, MediaExt, SetupState, SourceFormat } from "./types";
+import type { Downloader, DownloadRequest, EngineStatus, JobState, MediaExt, SearchSite, SetupState, SourceFormat } from "./types";
 import { mimeTypeForExt, sanitizeFilename, toFileUri } from "../lib/format";
 import { REPORT_FILENAME } from "../lib/report";
 import { displayTitle } from "../lib/title";
@@ -184,6 +184,11 @@ export const downloader: Downloader = {
   async getPlaylistInfo(url: string, start: number) {
     await ensureInitialized();
     return withTranslatedErrors(["errors.lookupTimedOut"], Ytdlp.getPlaylistInfo(url, start));
+  },
+
+  async search(site: SearchSite, query: string) {
+    await ensureInitialized();
+    return withTranslatedErrors(["errors.lookupTimedOut"], Ytdlp.search(site, query));
   },
 
   async retrySetup() {

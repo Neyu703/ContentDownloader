@@ -14,6 +14,8 @@ import { formatDuration, formatMB, hasPositiveDuration } from "../lib/format";
 import { displayTitle } from "../lib/title";
 import { useStyles } from "../styles/useStyles";
 import { useTheme } from "../theme/ThemeContext";
+import { LinkStatus } from "./LinkStatus";
+import { SearchSheet } from "./SearchSheet";
 import { ServerNotice } from "./ServerNotice";
 import { StorageSheet } from "./StorageSheet";
 import { ThumbnailSaveButton } from "./ThumbnailSaveButton";
@@ -36,7 +38,7 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
   const { t: translate, i18n } = useTranslation();
   const { preferences } = useDisplayPreferences();
   const formScale = SIZE_SCALE_FACTORS[preferences.formSize];
-  const { urlValidation, preview, plan, knownEntry } = form;
+  const { linkCheck, preview, plan, knownEntry } = form;
   const planLine = plan && [plan.resolution && `${plan.resolution}p`, plan.sizeMB && `≈ ${formatMB(plan.sizeMB)}`].filter(Boolean).join(" · ");
   const formatId = useId();
   const qualityId = useId();
@@ -67,7 +69,7 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
   function handleUrlKeyPress(event: NativeSyntheticEvent<TextInputKeyPressEventData>) {
     if (!isSubmitKeyPress(event)) return;
     event.preventDefault();
-    if (!form.isDownloadDisabled) form.start();
+    form.submitField();
   }
 
   return (
@@ -112,20 +114,10 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
           </Notice>
         </View>
       </Fold>
-      <Fold isOpen={urlValidation !== null}>
-        {urlValidation && (
+      <Fold isOpen={linkCheck !== null}>
+        {linkCheck && (
           <View style={styles.foldedBelow}>
-            <Notice tone={urlValidation.platformId ? "ok" : "error"}>
-              {urlValidation.platformId
-                ? translate(urlValidation.isPlaylist
-                    ? "home.urlPlaylistDetected"
-                    : urlValidation.isVideoInPlaylist
-                      ? "home.urlVideoInPlaylist"
-                      : "home.urlRecognizedPlatform", {
-                    platform: translate(`platforms.${urlValidation.platformId}`),
-                  })
-                : translate("home.urlNotSupported")}
-            </Notice>
+            <LinkStatus check={linkCheck} isSiteAccepted={!form.isUrlInvalid} onAcceptSite={form.acceptSite} onSearch={form.searchFor} />
           </View>
         )}
       </Fold>
@@ -269,6 +261,7 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
           <Notice tone="info">{translate("home.privateHint")}</Notice>
         </View>
       </Fold>
+      <SearchSheet media={form.search} onPick={form.pickSearchResult} />
       <StorageSheet isOpen={isStorageOpen} onClose={() => setIsStorageOpen(false)} />
       <Fold isOpen={error !== null}>
         <View style={styles.foldedBelow}>{error && <Notice tone="error">{error}</Notice>}</View>

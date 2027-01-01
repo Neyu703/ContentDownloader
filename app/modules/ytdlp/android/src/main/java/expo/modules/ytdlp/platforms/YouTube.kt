@@ -2,6 +2,9 @@ package expo.modules.ytdlp.platforms
 
 import expo.modules.ytdlp.DownloadJob
 
+/** A channel without one of its tabs, for which yt-dlp would list the tabs themselves. */
+private val WHOLE_CHANNEL = Regex("^(https?://[^/]+/(?:@[^/?#]+|(?:channel|c|user)/[^/?#]+))(?:/featured)?/?(?:[?#].*)?$")
+
 class YouTube(url: String) : PlaylistCapableBasePlatform(url) {
     companion object {
         val HOSTS = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be")
@@ -21,6 +24,8 @@ class YouTube(url: String) : PlaylistCapableBasePlatform(url) {
         val segments = job.options.skipSegments
         return if (segments.isEmpty()) options else options + ("--sponsorblock-remove" to segments.joinToString(","))
     }
+
+    override fun listingUrl(): String = url.replace(WHOLE_CHANNEL, "$1/videos")
 
     override fun defaultThumbnail(id: String): String = "https://i.ytimg.com/vi/$id/hqdefault.jpg"
 }

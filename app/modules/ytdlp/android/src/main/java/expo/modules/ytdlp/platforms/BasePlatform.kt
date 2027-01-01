@@ -61,6 +61,9 @@ abstract class BasePlatform(protected val url: String) : Platform {
     /** Time limit for one lookup as a whole, overridden by tests. */
     internal var queryTimeoutMs: Long = QUERY_TIMEOUT_MS
 
+    /** Extra options of every call for this site. */
+    protected open val siteOptions: List<Pair<String, String?>> = emptyList()
+
     /** Extra options of the title lookup, for what a platform can leave out as long as nothing is downloaded. */
     protected open val metadataOptions: List<Pair<String, String?>> = emptyList()
 
@@ -82,7 +85,7 @@ abstract class BasePlatform(protected val url: String) : Platform {
             .addOption("--print", METADATA_TEMPLATE)
             .addOption("--print", FORMATS_TEMPLATE)
             .withCookies(cookiesPath)
-        metadataOptions.forEach { (name, value) -> if (value == null) request.addOption(name) else request.addOption(name, value) }
+        (siteOptions + metadataOptions).forEach { (name, value) -> if (value == null) request.addOption(name) else request.addOption(name, value) }
         val output = DownloadQueue.engine.executeQuery(request, job.id, System.currentTimeMillis() + queryTimeoutMs).out
         val lines = nonEmptyTrimmedLines(output)
         val json = lines.firstNotNullOfOrNull { it.toJsonObjectOrNull() } ?: return JobMetadata(job.url, null)
@@ -129,6 +132,7 @@ abstract class BasePlatform(protected val url: String) : Platform {
         }
         options += "--no-playlist" to null
         options += "--no-warnings" to null
+        options += siteOptions
         if (cookiesPath != null) options += "--cookies" to cookiesPath
         // Without a folder of its own youtubedl-android switches the cache off, and every YouTube download
         // would prepare the same player script again, which takes a phone the longest.

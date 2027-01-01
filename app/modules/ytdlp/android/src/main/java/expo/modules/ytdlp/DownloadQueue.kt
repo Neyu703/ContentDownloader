@@ -15,6 +15,7 @@ import expo.modules.ytdlp.platforms.PlaylistCapablePlatform
 import expo.modules.ytdlp.platforms.describeErrorRaw
 import expo.modules.ytdlp.platforms.describeFailure
 import expo.modules.ytdlp.platforms.detectPlatform
+import expo.modules.ytdlp.platforms.searchOn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -365,6 +366,12 @@ object DownloadQueue {
         if (platform !is PlaylistCapablePlatform) throw IllegalArgumentException("errors.playlistNotSupported")
         prepare(context.applicationContext)
         platform.fetchPlaylistInfo(start, count, CookiesStore.path(context.applicationContext))
+    }
+
+    /** The videos or tracks a site finds for a text. */
+    suspend fun search(context: Context, site: String, query: String): Any? = withContext(Dispatchers.IO) {
+        prepare(context.applicationContext)
+        searchOn(site, query).fetchPlaylistInfo(cookiesPath = CookiesStore.path(context.applicationContext))["entries"]
     }
 
     fun cancel(id: String) = cancelWhere { it.id == id }

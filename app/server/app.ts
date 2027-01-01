@@ -19,6 +19,7 @@ import { AUDIO_QUALITIES, DOWNLOADS_DIR, getEngineStatus, SEGMENT_KINDS, updateE
 import { readTags, writeTags, type AudioTags } from "./mediaFile.js";
 import { createJob, finishJob, getJob, markPaused, markResumed, removeJob, updateJob } from "./jobStore.js";
 import { detectPlatform } from "./platforms/registry.js";
+import { searchOn } from "./platforms/search.js";
 import type { ProgressUpdate } from "./progress.js";
 import { readReport } from "./report.js";
 import { isHttpOrHttps } from "./utils.js";
@@ -287,6 +288,20 @@ async function handlePlaylistInfo(res: ServerResponse, query: URLSearchParams): 
   try {
     const info = await platform.fetchPlaylistInfo(start);
     sendJson(res, 200, info);
+  } catch (err) {
+    respondWithPlatformError(res, platform, err);
+  }
+}
+
+async function handleSearch(res: ServerResponse, query: URLSearchParams): Promise<void> {
+  const text = query.get("query")?.trim();
+  const platform = text ? searchOn(query.get("site"), text) : null;
+  if (!platform) {
+    sendJson(res, 400, { errorKey: "errors.unknown" });
+    return;
+  }
+  try {
+    sendJson(res, 200, { entries: (await platform.fetchPlaylistInfo()).entries });
   } catch (err) {
     respondWithPlatformError(res, platform, err);
   }
@@ -613,6 +628,7 @@ const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: Ser
     if (method === "POST" && pathname === "/api/wifi") return await handlePostWifi(req, res);
     if (method === "GET" && pathname === "/api/info") return await handleInfo(res, searchParams);
     if (method === "GET" && pathname === "/api/thumbnail") return await handleThumbnail(res, searchParams);
+    if (method === "GET" && pathname === "/api/search") return await handleSearch(res, searchParams);
     if (method === "GET" && pathname === "/api/playlist-info") return await handlePlaylistInfo(res, searchParams);
     if (method === "POST" && pathname === "/api/convert") return await handleConvert(req, res);
     if (method === "GET" && pathname === "/api/cookies") return await handleGetCookies(res);

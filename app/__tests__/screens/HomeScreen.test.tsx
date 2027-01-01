@@ -113,7 +113,7 @@ function makeJob(overrides: Partial<JobState> = {}): JobState {
   };
 }
 
-const URL_PLACEHOLDER = "Link hier einfügen";
+const URL_PLACEHOLDER = "Link einfügen oder Titel suchen";
 
 /** Sets what expo-share-intent's hook reports for the next render; defaults to "nothing shared". */
 function mockShareIntent(webUrl: string | null = null, title?: string) {
@@ -212,7 +212,7 @@ describe("paste", () => {
     await render(<HomeScreen />);
     await fireEvent.press(screen.getByLabelText("Einfügen"));
     await waitFor(() => {
-      expect(screen.getByPlaceholderText("Link hier einfügen").props.value).toBe(
+      expect(screen.getByPlaceholderText("Link einfügen oder Titel suchen").props.value).toBe(
         "https://youtu.be/abc"
       );
     });
@@ -224,7 +224,7 @@ describe("paste", () => {
     await fireEvent.press(screen.getByLabelText("Einfügen"));
     expect(await screen.findByText("Im kopierten Text steht kein Link.")).toBeTruthy();
     await waitFor(() => {
-      expect(screen.getByPlaceholderText("Link hier einfügen").props.value).toBe("");
+      expect(screen.getByPlaceholderText("Link einfügen oder Titel suchen").props.value).toBe("");
     });
   });
 });
@@ -236,7 +236,7 @@ describe("preview debounce", () => {
 
   it("does nothing when the downloader has no getVideoInfo (native)", async () => {
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/abc");
     await act(async () => {
       await jest.advanceTimersByTimeAsync(1000);
@@ -248,7 +248,7 @@ describe("preview debounce", () => {
     const getVideoInfo = jest.fn().mockResolvedValue({ title: "A Video", duration: 90, thumbnail: null, uploader: null });
     mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview: jest.fn() });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/abc");
     expect(screen.getByText("Suche Video…")).toBeTruthy();
 
@@ -350,7 +350,7 @@ describe("preview debounce", () => {
     const getVideoInfo = jest.fn().mockResolvedValue({ title: "A Video", duration: 90, thumbnail: "https://example.com/thumb.jpg", uploader: null });
     mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview: jest.fn() });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/abc");
     await act(async () => {
       await jest.advanceTimersByTimeAsync(600);
@@ -362,7 +362,7 @@ describe("preview debounce", () => {
     const getVideoInfo = jest.fn().mockResolvedValue({ title: "A Video", duration: 90, thumbnail: null, uploader: null });
     mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview: jest.fn() });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtube.com/playlist?list=PL123");
     await act(async () => {
       await jest.advanceTimersByTimeAsync(1000);
@@ -375,7 +375,7 @@ describe("preview debounce", () => {
     const getVideoInfo = jest.fn().mockResolvedValue({ title: "A Video", duration: 90, thumbnail: null, uploader: null });
     mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview: jest.fn() });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/abc");
     await act(async () => {
       await jest.advanceTimersByTimeAsync(600);
@@ -389,7 +389,7 @@ describe("preview debounce", () => {
     const getVideoInfo = jest.fn().mockRejectedValue(new Error("Keine Verbindung zum Internet. Versuch es noch einmal, sobald du wieder online bist."));
     mockDownloader = makeDownloader({ getVideoInfo });
     await render(<HomeScreen />);
-    await fireEvent.changeText(screen.getByPlaceholderText("Link hier einfügen"), "https://youtu.be/abc");
+    await fireEvent.changeText(screen.getByPlaceholderText("Link einfügen oder Titel suchen"), "https://youtu.be/abc");
     await act(async () => {
       await jest.advanceTimersByTimeAsync(600);
     });
@@ -400,7 +400,7 @@ describe("preview debounce", () => {
     const getVideoInfo = jest.fn().mockRejectedValue(new Error("nope"));
     mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview: jest.fn() });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/abc");
     await act(async () => {
       await jest.advanceTimersByTimeAsync(600);
@@ -417,7 +417,7 @@ describe("preview debounce", () => {
     const getVideoInfo = jest.fn().mockResolvedValue({ title: "A Video", duration, thumbnail: null, uploader: "Band" });
     mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview: jest.fn() });
     await render(<HomeScreen />);
-    await fireEvent.changeText(screen.getByPlaceholderText("Link hier einfügen"), "https://youtu.be/abc");
+    await fireEvent.changeText(screen.getByPlaceholderText("Link einfügen oder Titel suchen"), "https://youtu.be/abc");
     await act(async () => {
       await jest.advanceTimersByTimeAsync(600);
     });
@@ -431,7 +431,7 @@ describe("preview debounce", () => {
       .mockRejectedValueOnce(new Error("nope"));
     mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview: jest.fn() });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/abc");
     await act(async () => {
       await jest.advanceTimersByTimeAsync(600);
@@ -449,7 +449,7 @@ describe("preview debounce", () => {
     const getVideoInfo = jest.fn().mockResolvedValue({ title: "Second", duration: 30, thumbnail: null, uploader: null });
     mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview: jest.fn() });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/first");
     await act(async () => {
       await jest.advanceTimersByTimeAsync(300);
@@ -474,7 +474,7 @@ describe("preview debounce", () => {
     );
     mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview: jest.fn() });
     const { unmount } = await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/abc");
     await act(async () => {
       await jest.advanceTimersByTimeAsync(600);
@@ -500,7 +500,7 @@ describe("handleConvert — single video", () => {
 
   it("submits the trimmed url and clears the input", async () => {
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "  https://youtu.be/abc  ");
     await fireEvent.press(screen.getByText("Herunterladen"));
     await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalled());
@@ -513,7 +513,7 @@ describe("handleConvert — single video", () => {
   it("shows the enqueue error message and re-enables the button", async () => {
     mockDownloader = makeDownloader({ enqueue: jest.fn().mockRejectedValue(new Error("Server down")) });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/abc");
     await fireEvent.press(screen.getByText("Herunterladen"));
     await waitFor(() => expect(screen.getByRole("alert").props.children).toBe("Server down"));
@@ -540,7 +540,7 @@ describe("handleConvert — single video", () => {
   it("shows a generic error message when enqueue throws a non-Error value", async () => {
     mockDownloader = makeDownloader({ enqueue: jest.fn().mockRejectedValue("boom") });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/abc");
     await fireEvent.press(screen.getByText("Herunterladen"));
     await waitFor(() => expect(screen.getByText("Herunterladen fehlgeschlagen.")).toBeTruthy());
@@ -552,7 +552,7 @@ describe("handleConvert — single video", () => {
     const getVideoInfo = jest.fn().mockResolvedValue({ title: "Late Title", duration: 42, thumbnail: null, uploader: null });
     mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/abc");
     await fireEvent.press(screen.getByText("Herunterladen"));
     await act(async () => {
@@ -568,7 +568,7 @@ describe("handleConvert — single video", () => {
     const updateJobPreview = jest.fn();
     mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/abc");
     await act(async () => {
       await jest.advanceTimersByTimeAsync(600);
@@ -589,7 +589,7 @@ describe("handleConvert — single video", () => {
     const updateJobPreview = jest.fn();
     mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/abc");
     // Pressed immediately, well before the 600ms debounce fires — no pending preview request exists.
     await fireEvent.press(screen.getByText("Herunterladen"));
@@ -599,7 +599,7 @@ describe("handleConvert — single video", () => {
 
   it("does not patch preview info when getVideoInfo/updateJobPreview are absent (native)", async () => {
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/abc");
     await fireEvent.press(screen.getByText("Herunterladen"));
     await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalled());
@@ -610,7 +610,7 @@ describe("handleConvert — single video", () => {
     const getVideoInfo = jest.fn().mockResolvedValue({ title: "Matched", duration: 15, thumbnail: null, uploader: null });
     mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview: jest.fn() });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/abc");
     await act(async () => {
       await jest.advanceTimersByTimeAsync(600);
@@ -627,7 +627,7 @@ describe("handleConvert — single video", () => {
 describe("handleConvert — batch queue (multi-line input)", () => {
   it("submits one job per line and clears the input", async () => {
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/a\nhttps://youtu.be/b");
     await fireEvent.press(screen.getByText("Herunterladen"));
     await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledTimes(2));
@@ -638,7 +638,7 @@ describe("handleConvert — batch queue (multi-line input)", () => {
 
   it("ignores blank lines within the pasted block", async () => {
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/a\n\n  \nhttps://youtu.be/b");
     await fireEvent.press(screen.getByText("Herunterladen"));
     await waitFor(() => expect(mockDownloader.enqueue).toHaveBeenCalledTimes(2));
@@ -807,7 +807,7 @@ describe("handleConvert — playlist", () => {
     const getPlaylistInfo = jest.fn().mockResolvedValue(makePlaylistInfo());
     mockDownloader = makeDownloader({ getPlaylistInfo });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtube.com/playlist?list=PL1");
     await fireEvent.press(screen.getByText("Herunterladen"));
     await waitFor(() => expect(screen.getByText("Video 1")).toBeTruthy());
@@ -818,7 +818,7 @@ describe("handleConvert — playlist", () => {
     const getPlaylistInfo = jest.fn().mockRejectedValue(new Error("Playlist kaputt"));
     mockDownloader = makeDownloader({ getPlaylistInfo });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtube.com/playlist?list=PL1");
     await fireEvent.press(screen.getByText("Herunterladen"));
     await waitFor(() => expect(screen.getByText("Playlist kaputt")).toBeTruthy());
@@ -829,7 +829,7 @@ describe("handleConvert — playlist", () => {
     const getPlaylistInfo = jest.fn().mockRejectedValue("boom");
     mockDownloader = makeDownloader({ getPlaylistInfo });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtube.com/playlist?list=PL1");
     await fireEvent.press(screen.getByText("Herunterladen"));
     await waitFor(() => expect(screen.getByText("Playlist konnte nicht geladen werden.")).toBeTruthy());
@@ -839,7 +839,7 @@ describe("handleConvert — playlist", () => {
     const getPlaylistInfo = jest.fn().mockResolvedValue(makePlaylistInfo({ entries: [], totalCount: 0 }));
     mockDownloader = makeDownloader({ getPlaylistInfo });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtube.com/playlist?list=PL1");
     await fireEvent.press(screen.getByText("Herunterladen"));
     await waitFor(() => expect(screen.getByTestId("playlist-entry-list")).toBeTruthy());
@@ -858,7 +858,7 @@ describe("handleConvert — playlist", () => {
     );
     mockDownloader = makeDownloader({ getPlaylistInfo });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtube.com/playlist?list=PL1");
     // Not awaited: handleConvert is async and won't settle until getPlaylistInfo resolves below,
     // so awaiting this press would block on that still-pending promise.
@@ -879,7 +879,7 @@ describe("playlist picker interactions", () => {
   async function openPicker(getPlaylistInfo = jest.fn().mockResolvedValue(makePlaylistInfo())) {
     mockDownloader = makeDownloader({ getPlaylistInfo });
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtube.com/playlist?list=PL1");
     await fireEvent.press(screen.getByText("Herunterladen"));
     await waitFor(() => expect(screen.getByText("Video 1")).toBeTruthy());
@@ -1747,34 +1747,39 @@ describe("live URL validation banner", () => {
   it("shows nothing for an empty field", async () => {
     await render(<HomeScreen />);
     expect(screen.queryByText(/erkannt/)).toBeNull();
-    expect(screen.queryByText("Nicht unterstützte Plattform")).toBeNull();
+    expect(screen.queryByText(/nicht getestet|kein Link/)).toBeNull();
   });
 
   it("shows the recognized-platform message for a supported url", async () => {
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/abc");
     expect(screen.getByText("YouTube erkannt")).toBeTruthy();
   });
 
   it("shows the playlist-detected message for a supported playlist url", async () => {
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtube.com/playlist?list=PL1");
     expect(screen.getByText("YouTube · Playlist erkannt")).toBeTruthy();
   });
 
-  it("shows the unsupported message and disables the download button for an unrecognized url", async () => {
+  it("asks before it tries a site that is not tested, and remembers the answer", async () => {
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://example.com/video");
-    expect(screen.getByText("Nicht unterstützte Plattform")).toBeTruthy();
+    expect(screen.getByText("example.com ist nicht getestet.")).toBeTruthy();
     expect(screen.getByText("Herunterladen").parent!.props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(screen.getByText("Trotzdem versuchen"));
+    expect(screen.getByText("example.com ist nicht getestet, du probierst es trotzdem.")).toBeTruthy();
+    await fireEvent.changeText(input, "https://www.example.com/another");
+    await fireEvent.press(screen.getByText("Herunterladen"));
+    expect(mockDownloader.enqueue).toHaveBeenCalledWith(expect.objectContaining({ url: "https://www.example.com/another" }));
   });
 
   it("re-enables the download button once the url becomes supported again", async () => {
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://example.com/video");
     await fireEvent.changeText(input, "https://youtu.be/abc");
     expect(screen.getByText("Herunterladen").parent!.props.accessibilityState.disabled).toBe(false);
@@ -1782,10 +1787,82 @@ describe("live URL validation banner", () => {
 
   it("shows nothing for multi-line (batch) input, valid or not", async () => {
     await render(<HomeScreen />);
-    const input = screen.getByPlaceholderText("Link hier einfügen");
+    const input = screen.getByPlaceholderText("Link einfügen oder Titel suchen");
     await fireEvent.changeText(input, "https://youtu.be/a\nhttps://example.com/unsupported");
     expect(screen.queryByText(/erkannt/)).toBeNull();
-    expect(screen.queryByText("Nicht unterstützte Plattform")).toBeNull();
+    expect(screen.queryByText(/nicht getestet|kein Link/)).toBeNull();
+  });
+});
+
+describe("searching", () => {
+  const song = { id: "1", url: "https://youtu.be/found", title: "Found song", thumbnail: "https://i/1.jpg", duration: 75, uploader: "Singer" };
+  // The skeleton pulses for as long as the site takes, which the instant animations of these tests cannot do.
+  beforeEach(() => {
+    jest.spyOn(Animated, "loop").mockReturnValue({ start: jest.fn(), stop: jest.fn(), reset: jest.fn() });
+  });
+  const openSearch = async (search: jest.Mock, label = "Auf YouTube suchen") => {
+    mockDownloader = makeDownloader({ search });
+    await render(<HomeScreen />);
+    await fireEvent.changeText(screen.getByPlaceholderText(URL_PLACEHOLDER), "a song");
+    await fireEvent.press(screen.getByLabelText(label));
+  };
+
+  it("offers it for words, and puts the picked result into the field", async () => {
+    const search = jest.fn().mockResolvedValue([song, { id: "2", url: "https://youtu.be/2", title: "Bare", thumbnail: null, duration: null }]);
+    await openSearch(search);
+    expect(search).toHaveBeenCalledWith("youtube", "a song");
+    expect(screen.getByText("Suche nach „a song“")).toBeTruthy();
+    expect(screen.getByLabelText("Bare")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Found song, Singer · 1:15"));
+    expect(screen.getByPlaceholderText(URL_PLACEHOLDER).props.value).toBe("https://youtu.be/found");
+    await waitFor(() => expect(screen.queryByText("Found song")).toBeNull());
+  });
+
+  it("starts with Enter (web), on the site chosen last, and ignores answers that come too late", async () => {
+    let answer!: (entries: unknown[]) => void;
+    const search = jest.fn().mockReturnValueOnce(new Promise((resolve) => (answer = resolve))).mockResolvedValue([]);
+    await openSearch(search);
+    await fireEvent.press(screen.getByRole("radio", { name: "SoundCloud" }));
+    expect(search).toHaveBeenLastCalledWith("soundcloud", "a song");
+    await act(async () => answer([song]));
+    expect(screen.queryByText("Found song")).toBeNull();
+    expect(await screen.findByText("Nichts gefunden")).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText("Schließen"));
+    Platform.OS = "web";
+    await fireEvent(screen.getByPlaceholderText(URL_PLACEHOLDER), "keyPress", { nativeEvent: { key: "Enter" }, preventDefault: jest.fn() });
+    expect(search).toHaveBeenCalledTimes(3);
+    expect(search).toHaveBeenLastCalledWith("soundcloud", "a song");
+  });
+
+  it("leaves Enter (web) alone for an empty field and a site that was not accepted", async () => {
+    Platform.OS = "web";
+    const search = jest.fn();
+    mockDownloader = makeDownloader({ search });
+    await render(<HomeScreen />);
+    const pressEnter = () =>
+      fireEvent(screen.getByPlaceholderText(URL_PLACEHOLDER), "keyPress", { nativeEvent: { key: "Enter" }, preventDefault: jest.fn() });
+    await pressEnter();
+    await fireEvent.changeText(screen.getByPlaceholderText(URL_PLACEHOLDER), "https://example.com/x");
+    await pressEnter();
+    expect(search).not.toHaveBeenCalled();
+    expect(mockDownloader.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("says why it failed and tries again", async () => {
+    let fail!: (error: Error) => void;
+    const search = jest
+      .fn()
+      .mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+      .mockRejectedValueOnce(new Error("Keine Verbindung"))
+      .mockResolvedValue([song]);
+    await openSearch(search);
+    await fireEvent.press(screen.getByRole("radio", { name: "SoundCloud" }));
+    await act(async () => fail(new Error("Zu spät")));
+    expect(screen.queryByText("Zu spät")).toBeNull();
+    expect(screen.getByText("Keine Verbindung")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Erneut versuchen"));
+    expect(screen.getByText("Found song")).toBeTruthy();
   });
 });
 
@@ -1932,7 +2009,7 @@ describe("sheet after sharing a link", () => {
   it("stays away for a link no platform knows", async () => {
     mockShareIntent("https://example.com/unsupported");
     await render(<HomeScreen />);
-    await screen.findByText("Nicht unterstützte Plattform");
+    await screen.findByText("example.com ist nicht getestet.");
     expect(screen.queryByText("Herunterladen als")).toBeNull();
   });
 });

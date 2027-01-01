@@ -516,3 +516,12 @@ describe("files", () => {
     expect(screen.getByTestId("file-name-example")).toBeTruthy();
   });
 });
+
+it("lists the tested sites", async () => {
+  mockDownloader = makeDownloader();
+  await renderSettings();
+  await fireEvent.press(screen.getByText("Unterstützte Seiten"));
+  expect(screen.getByText("Bandcamp")).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText("Schließen"));
+  await waitFor(() => expect(screen.queryByText("Bandcamp")).toBeNull());
+});

@@ -38,6 +38,7 @@ private val FAILURES = listOf(
         "login required|log ?in (?:to|is) |requires? (?:authentication|login)|only available for registered users|use --cookies",
         needsLogin = true
     ),
+    Failure("errors.siteNotSupported", "unsupported url|no suitable extractor"),
     Failure("errors.drmProtected", "DRM.protected"),
     Failure(
         "errors.videoGone",

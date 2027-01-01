@@ -1,7 +1,12 @@
 import { isHttpOrHttps } from "../utils.js";
 import { normalizeUrl } from "../url.js";
+import { Bandcamp } from "./Bandcamp.js";
+import { Facebook } from "./Facebook.js";
 import { Instagram } from "./Instagram.js";
+import { OtherSite } from "./OtherSite.js";
+import { Pinterest } from "./Pinterest.js";
 import type { Platform } from "./Platform.js";
+import { Reddit } from "./Reddit.js";
 import { SoundCloud } from "./SoundCloud.js";
 import { TikTok } from "./TikTok.js";
 import { Twitch } from "./Twitch.js";
@@ -9,9 +14,14 @@ import { Twitter } from "./Twitter.js";
 import { Vimeo } from "./Vimeo.js";
 import { YouTube } from "./YouTube.js";
 
+/** A host of the list, in which "*." stands for any subdomain. */
+function matchesHost(hosts: string[], hostname: string): boolean {
+  return hosts.some((host) => (host.startsWith("*.") ? hostname.endsWith(host.slice(1)) : hostname === host));
+}
+
 /**
- * Normalizes `rawUrl` and instantiates the matching Platform, or returns null if no supported
- * platform's host list matches (or the URL doesn't parse as http/https at all). Deliberately an
+ * Normalizes `rawUrl` and instantiates the matching Platform, OtherSite for a site without one, or returns null
+ * if it isn't a link to a site on the internet. Deliberately an
  * explicit if/else chain naming each class instead of looping over a class array — a stack trace
  * or "go to definition" then points straight at the concrete platform being constructed.
  *
@@ -32,14 +42,18 @@ export function detectPlatform(rawUrl: string): Platform | null {
   }
 
   let platform: Platform;
-  if (YouTube.HOSTS.includes(hostname)) platform = new YouTube(normalizedUrl);
-  else if (TikTok.HOSTS.includes(hostname)) platform = new TikTok(normalizedUrl);
-  else if (Instagram.HOSTS.includes(hostname)) platform = new Instagram(normalizedUrl);
-  else if (Twitter.HOSTS.includes(hostname)) platform = new Twitter(normalizedUrl);
-  else if (SoundCloud.HOSTS.includes(hostname)) platform = new SoundCloud(normalizedUrl);
-  else if (Vimeo.HOSTS.includes(hostname)) platform = new Vimeo(normalizedUrl);
-  else if (Twitch.HOSTS.includes(hostname)) platform = new Twitch(normalizedUrl);
-  else return null;
+  if (matchesHost(YouTube.HOSTS, hostname)) platform = new YouTube(normalizedUrl);
+  else if (matchesHost(TikTok.HOSTS, hostname)) platform = new TikTok(normalizedUrl);
+  else if (matchesHost(Instagram.HOSTS, hostname)) platform = new Instagram(normalizedUrl);
+  else if (matchesHost(Twitter.HOSTS, hostname)) platform = new Twitter(normalizedUrl);
+  else if (matchesHost(SoundCloud.HOSTS, hostname)) platform = new SoundCloud(normalizedUrl);
+  else if (matchesHost(Vimeo.HOSTS, hostname)) platform = new Vimeo(normalizedUrl);
+  else if (matchesHost(Twitch.HOSTS, hostname)) platform = new Twitch(normalizedUrl);
+  else if (matchesHost(Facebook.HOSTS, hostname)) platform = new Facebook(normalizedUrl);
+  else if (matchesHost(Reddit.HOSTS, hostname)) platform = new Reddit(normalizedUrl);
+  else if (matchesHost(Pinterest.HOSTS, hostname)) platform = new Pinterest(normalizedUrl);
+  else if (matchesHost(Bandcamp.HOSTS, hostname)) platform = new Bandcamp(normalizedUrl);
+  else platform = new OtherSite(normalizedUrl);
 
   try {
     platform.checkAvailability();

@@ -47,7 +47,7 @@ describe("RootTabs", () => {
         <RootTabs />
       </NavigationContainer>
     );
-    expect(screen.getByPlaceholderText("Link hier einfügen")).toBeTruthy();
+    expect(screen.getByPlaceholderText("Link einfügen oder Titel suchen")).toBeTruthy();
   });
 
   it("labels the three tabs via i18n", async () => {

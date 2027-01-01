@@ -119,6 +119,7 @@ declare class NativeYtdlp extends NativeModule<YtdlpEvents> {
   getVideoInfo(url: string, requestId: string): Promise<NativeVideoInfo>;
   cancelLookup(requestId: string): Promise<void>;
   getPlaylistInfo(url: string, start: number): Promise<NativePlaylistInfo>;
+  search(site: string, query: string): Promise<NativePlaylistEntry[]>;
   cancel(id: string): Promise<void>;
   /** Stops a download but keeps what it has loaded. No-op while it is being converted. */
   pause(id: string): Promise<void>;

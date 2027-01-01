@@ -81,9 +81,14 @@ export abstract class BasePlatform implements Platform {
     }
   }
 
+  /** Extra arguments of every call for this site. */
+  protected siteArgs(): string[] {
+    return [];
+  }
+
   /** The exact yt-dlp argv used for a metadata-only lookup, shared by fetchInfo() and its download-log entry. */
   private infoArgs(): string[] {
-    return ["--dump-json", "--no-playlist", "--no-warnings", "--no-plugin-dirs", ...cookiesArgs(), this.url];
+    return ["--dump-json", "--no-playlist", "--no-warnings", "--no-plugin-dirs", ...this.siteArgs(), ...cookiesArgs(), this.url];
   }
 
   lookUpInfo(): Promise<VideoInfo> {
@@ -217,6 +222,7 @@ export abstract class BasePlatform implements Platform {
         ...(options.splitChapters ? ["--print-to-file", "after_move:%(chapters)j", chaptersPath.replaceAll("%", "%%")] : []),
         "--no-playlist",
         "--no-warnings",
+        ...this.siteArgs(),
         ...cookiesArgs(),
         "-o",
         outputTemplate,

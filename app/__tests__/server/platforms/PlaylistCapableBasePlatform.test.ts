@@ -4,7 +4,10 @@ jest.mock("node:child_process", () => ({ spawn: jest.fn() }));
 
 import { spawn } from "node:child_process";
 import * as cookies from "../../../server/cookies.js";
+import { searchOn } from "../../../server/platforms/search.js";
 import { SoundCloud } from "../../../server/platforms/SoundCloud.js";
+import { Vimeo } from "../../../server/platforms/Vimeo.js";
+import { YouTube } from "../../../server/platforms/YouTube.js";
 
 /**
  * PlaylistCapableBasePlatform's playlist listing is generic across every platform that supports
@@ -77,6 +80,7 @@ describe("fetchPlaylistInfo", () => {
       title: "Track A",
       thumbnail: "large.jpg",
       duration: 100,
+      uploader: null,
     });
     // second entry has no thumbnails at all: falls back to defaultThumbnail(), which is null generically.
     expect(info.entries[1]).toEqual({
@@ -85,7 +89,43 @@ describe("fetchPlaylistInfo", () => {
       title: "Track B",
       thumbnail: null,
       duration: null,
+      uploader: null,
     });
+  });
+
+  it("takes the smallest picture that is large enough, and names the uploader or the channel", async () => {
+    const child = createFakeChild();
+    mockNextSpawn(child);
+    const promise = soundcloud().fetchPlaylistInfo();
+    const thumbnails = [{ url: "100.jpg", width: 100 }, { url: "300.jpg", width: 300 }, { url: "original.jpg" }];
+    await resolveSpawn(child, [{ id: "1", thumbnails, uploader: "U", channel: "C" }, { id: "2", channel: "C" }].map((entry) => JSON.stringify(entry)).join("\n"));
+    expect((await promise).entries).toEqual([
+      expect.objectContaining({ thumbnail: "300.jpg", uploader: "U" }),
+      expect.objectContaining({ uploader: "C" }),
+    ]);
+  });
+
+  it.each([
+    [new YouTube("https://www.youtube.com/@ted"), "https://www.youtube.com/@ted/videos"],
+    [new YouTube("https://www.youtube.com/channel/UC1/featured?x=1"), "https://www.youtube.com/channel/UC1/videos"],
+    [new YouTube("https://www.youtube.com/@ted/shorts"), "https://www.youtube.com/@ted/shorts"],
+    [new YouTube("https://www.youtube.com/playlist?list=PL1"), "https://www.youtube.com/playlist?list=PL1"],
+    [new SoundCloud("https://soundcloud.com/forss/"), "https://soundcloud.com/forss/tracks"],
+    [new SoundCloud("https://soundcloud.com/forss/sets/soulhack"), "https://soundcloud.com/forss/sets/soulhack"],
+    [new Vimeo("https://vimeo.com/channels/staffpicks"), "https://vimeo.com/channels/staffpicks"],
+    [searchOn("youtube", "a song")!, "ytsearch20:a song"],
+    [searchOn("soundcloud", "a song")!, "scsearch20:a song"],
+  ])("lists the right page (%#)", async (platform, listed) => {
+    const child = createFakeChild();
+    mockNextSpawn(child);
+    const promise = platform.fetchPlaylistInfo();
+    await resolveSpawn(child, "");
+    await promise;
+    expect(jest.mocked(spawn).mock.calls[0][1].at(-1)).toBe(listed);
+  });
+
+  it("searches nowhere else", () => {
+    expect(searchOn("tiktok", "a song")).toBeNull();
   });
 
   it("falls back to the legacy playlist field, then to a literal default title", async () => {
