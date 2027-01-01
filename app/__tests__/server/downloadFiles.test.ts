@@ -65,6 +65,11 @@ describe("findPartialFile", () => {
     const part = write(`${ID}.mp4.part`);
     expect(findPartialFile(ID)).toBe(part);
   });
+
+  it("finds nothing once the folder is gone", () => {
+    fs.rmSync(mockDirectory, { recursive: true });
+    expect(findPartialFile(ID)).toBeNull();
+  });
 });
 
 describe("deleteDownloadFiles", () => {
