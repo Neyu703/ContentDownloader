@@ -88,6 +88,10 @@ class DownloadJob(
     @Volatile
     var isLive: Boolean = false
 
+    /** Its recording broke off when Android closed the app; what there is becomes the file, nothing is loaded. */
+    @Volatile
+    var hasRecording: Boolean = false
+
     /** Percent 0..100, or null while unknown. */
     @Volatile
     var progress: Double? = null

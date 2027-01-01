@@ -62,8 +62,8 @@ class MediaFilesTest {
         val part = file("a.mp4.part")
         val video = File(folder.root, "a.mp4")
         val song = File(folder.root, "a.mp3")
-        MediaFiles.finishRecording(context, part, video, "best")
-        MediaFiles.finishRecording(context, part, song, "320")
+        MediaFiles.finishRecording(context, listOf(part), video, "best")
+        MediaFiles.finishRecording(context, listOf(part), song, "320")
         assertEquals(
             listOf(
                 listOf("-i", part.path, "-c", "copy", video.path),

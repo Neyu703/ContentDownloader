@@ -38,13 +38,18 @@ describe("canReach", () => {
   });
 
   it.each([
-    ["http://example.com/v", 80],
-    ["http://example.com:8080/v", 8080],
-    ["https://example.com:8443/v", 8443],
-  ])("asks for %s on port %i", async (url, port) => {
+    ["http://a.example/x", 80],
+    ["https://a.example:8443/x", 8443],
+  ])("asks %s on port %i", async (url, port) => {
     answer("connect");
     await canReach(url);
-    expect(connect).toHaveBeenCalledWith(expect.objectContaining({ host: "example.com", port }));
+    expect(connect.mock.calls).toEqual([[expect.objectContaining({ host: "a.example", port })]]);
+  });
+
+  it("is online when only the site does not answer", async () => {
+    answer("error", "connect");
+    await expect(canReach(URL_OF_VIDEO)).resolves.toBe(true);
+    expect(connect).toHaveBeenLastCalledWith(expect.objectContaining({ host: "github.com", port: 443 }));
   });
 });
 
@@ -79,7 +84,6 @@ describe("whenOnline", () => {
 
   it("waits until the site can be reached and tries again", async () => {
     useClock();
-    // Twice neither the site nor the other one answers.
     answer("error", "error", "error", "error", "connect");
     const attempt = jest.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce("done");
     const onWaiting = jest.fn();

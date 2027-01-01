@@ -382,7 +382,7 @@ export abstract class BasePlatform implements Platform {
     return splitByChapters(filePath, chapters, title, signal);
   }
 
-  /** Runs `attempt`, waiting for the connection as long as the computer is offline. */
+  /** Runs `attempt`, waiting for the connection as long as the server is offline. */
   private whenOnline<T>(
     attempt: () => Promise<T>,
     onProgress: (update: ProgressUpdate) => void,

@@ -296,6 +296,71 @@ class DownloadQueueTest {
         assertEquals(JobPhase.CANCELLED, runRecording { it.writeText("x"); DownloadQueue.cancel("id-1") }.phase)
     }
 
+    /** Restarts the app after it was closed in the middle of a recording that left [parts], then waits for its end. */
+    private fun restartRecording(vararg parts: String, ffmpeg: (List<String>) -> Unit): DownloadJob {
+        val outputDir = File(context.cacheDir, "ytdlp").apply { mkdirs() }
+        parts.forEach { File(outputDir, it).writeText("x") }
+        JobStore.save(context, listOf(DownloadJob("r", "https://youtu.be/r", "video", "best").apply {
+            phase = JobPhase.DOWNLOADING
+            title = "Live"
+            isLive = true
+        }))
+        val original = MediaFiles.runFfmpeg
+        MediaFiles.runFfmpeg = { _, arguments -> "".also { ffmpeg(arguments) } }
+        try {
+            DownloadQueue.restore(context)
+            @Suppress("UNCHECKED_CAST")
+            val job = (privateField("jobs").get(DownloadQueue) as List<DownloadJob>).single()
+            // A cancelled one leaves the list before its run has ended.
+            waitUntil { (privateField("runningIds").get(DownloadQueue) as Set<*>).isEmpty() && job.phase.isFinished }
+            return job
+        } finally {
+            MediaFiles.runFfmpeg = original
+        }
+    }
+
+    @Test
+    fun `a recording that the closing of the app broke off becomes a file, without asking the site or waiting`() {
+        DownloadQueue.isOnline = { false }
+        DownloadQueue.isOnWifi = { false }
+        WifiOnlyPreference.set(context, true)
+        var inputs = emptyList<String>()
+
+        val job = restartRecording("r.f140.mp4.part", "r.f299.mp4.part") { arguments ->
+            inputs = arguments.filterIndexed { index, _ -> index > 0 && arguments[index - 1] == "-i" }.map { File(it).name }
+            File(arguments.last()).writeText("recording")
+        }
+
+        assertEquals(JobPhase.DONE, job.phase)
+        assertFalse(job.isFromLastRun)
+        assertEquals(listOf("r.f140.mp4.part", "r.f299.mp4.part"), inputs)
+        assertEquals("recording", File(job.filePath!!).readText())
+        assertEquals(listOf(File(job.filePath!!).name), outputFiles())
+        verify(exactly = 0) { engine.execute(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a broken off recording that ffmpeg cannot finish is an error and goes`() {
+        DownloadQueue.isOnline = { false }
+
+        val job = restartRecording("r.mp4.part") { throw IllegalStateException("Invalid data") }
+
+        assertEquals(JobPhase.ERROR, job.phase)
+        assertEquals("errors.raw", job.error)
+        assertTrue(outputFiles().isEmpty())
+    }
+
+    @Test
+    fun `cancelling while a broken off recording is finished leaves nothing`() {
+        val job = restartRecording("r.mp4.part") { arguments ->
+            File(arguments.last()).writeText("recording")
+            DownloadQueue.cancel("r")
+        }
+
+        assertEquals(JobPhase.CANCELLED, job.phase)
+        assertTrue(outputFiles().isEmpty())
+    }
+
     @Test
     fun `a failure that comes from pausing is not shown`() = runTest {
         val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320").apply { title = "T"; uploader = "U" }
@@ -483,9 +548,49 @@ class DownloadQueueTest {
         assertEquals("errors.noConnection", runCatching { DownloadQueue.getVideoInfo(context, "https://youtu.be/x", "r") }.exceptionOrNull()?.message)
     }
 
+    /** Asks canReach about [url] while only [reachable] answer, and returns who was asked. */
+    private fun askedFor(url: String, vararg reachable: String, expected: Boolean): List<String> {
+        val original = connects
+        val asked = mutableListOf<String>()
+        connects = { host, port -> "$host:$port".also(asked::add) in reachable }
+        try {
+            assertEquals(expected, canReach(url))
+        } finally {
+            connects = original
+        }
+        return asked
+    }
+
     @Test
-    fun `canReach is false for a site that does not answer`() {
-        assertFalse(canReach("https://no-such-site.invalid/x"))
+    fun `canReach asks the port of the link, or the one of its scheme`() {
+        assertEquals(listOf("a.example:443"), askedFor("https://a.example/x", "a.example:443", expected = true))
+        assertEquals(listOf("a.example:80"), askedFor("HTTP://a.example/x", "a.example:80", expected = true))
+        assertEquals(listOf("a.example:8080"), askedFor("http://a.example:8080/x", "a.example:8080", expected = true))
+    }
+
+    @Test
+    fun `canReach is only false when the phone is offline`() {
+        assertEquals(listOf("a.example:443", "github.com:443"), askedFor("https://a.example/x", "github.com:443", expected = true))
+        assertEquals(listOf("a.example:443", "github.com:443"), askedFor("https://a.example/x", expected = false))
+        assertEquals(listOf("github.com:443"), askedFor("no link at all", expected = false))
+    }
+
+    @Test
+    fun `a port that nothing listens on does not connect`() {
+        val port = java.net.ServerSocket(0).use { server ->
+            assertTrue(connects("127.0.0.1", server.localPort))
+            server.localPort
+        }
+        assertFalse(connects("127.0.0.1", port))
+    }
+
+    @Test
+    fun `no change gets lost when several downloads report at once`() {
+        val reports = List(8) { Thread { repeat(20_000) { DownloadQueue.touch() } } }
+        reports.forEach(Thread::start)
+        reports.forEach(Thread::join)
+
+        assertEquals(160_000L, DownloadQueue.revision.value)
     }
 
     // --- restore() ---

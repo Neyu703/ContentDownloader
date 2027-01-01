@@ -3,17 +3,15 @@ import { delay } from "./utils.js";
 
 const HTTP_PORT = 80;
 const HTTPS_PORT = 443;
-/** Where yt-dlp's updates come from: as long as it answers, the computer is not offline. */
-const REFERENCE_SITE = "https://github.com";
+/** Asked for updates of yt-dlp anyway, so it tells whether the server is online at all. */
+const REFERENCE_HOST = "github.com";
 const CONNECTION_TIMEOUT_MS = 5000;
 const CHECK_INTERVAL_MS = 5000;
 
-/** Whether the site behind `url` can be reached, on the port of the link. */
-export function canReach(url: string): Promise<boolean> {
+/** Whether a connection to this port can be opened. */
+function connects(host: string, port: number): Promise<boolean> {
   return new Promise((resolve) => {
-    const { hostname, port, protocol } = new URL(url);
-    const usedPort = Number(port) || (protocol === "http:" ? HTTP_PORT : HTTPS_PORT);
-    const socket = net.connect({ host: hostname, port: usedPort, timeout: CONNECTION_TIMEOUT_MS });
+    const socket = net.connect({ host, port, timeout: CONNECTION_TIMEOUT_MS });
     const finish = (isReachable: boolean) => {
       socket.destroy();
       resolve(isReachable);
@@ -24,11 +22,18 @@ export function canReach(url: string): Promise<boolean> {
   });
 }
 
-/** False only if neither the site of the link nor the reference site answers: a site that is down alone is no reason to wait. */
-const isOnline = async (url: string): Promise<boolean> => (await canReach(url)) || canReach(REFERENCE_SITE);
+/**
+ * Whether the site behind `url` can be reached or the server is online at all.
+ * A site that does not answer while others do is no reason to wait. Mirrors canReach() in DownloadQueue.kt.
+ */
+export async function canReach(url: string): Promise<boolean> {
+  const { hostname, port, protocol } = new URL(url);
+  const isSiteThere = await connects(hostname, Number(port) || (protocol === "http:" ? HTTP_PORT : HTTPS_PORT));
+  return isSiteThere || connects(REFERENCE_HOST, HTTPS_PORT);
+}
 
 /**
- * Runs `attempt`. If it fails while the computer is offline, it calls `onWaiting`, waits until that is
+ * Runs `attempt`. If it fails while the server is offline, it calls `onWaiting`, waits until that is
  * over and tries again, however long that takes. Mirrors whenOnline() in DownloadQueue.kt.
  */
 export async function whenOnline<T>(url: string, attempt: () => Promise<T>, onWaiting: () => void, signal?: AbortSignal): Promise<T> {
@@ -36,10 +41,10 @@ export async function whenOnline<T>(url: string, attempt: () => Promise<T>, onWa
     try {
       return await attempt();
     } catch (err) {
-      if (signal?.aborted || (await isOnline(url))) throw err;
+      if (signal?.aborted || (await canReach(url))) throw err;
     }
     onWaiting();
     do await delay(CHECK_INTERVAL_MS, signal);
-    while (!(await isOnline(url)));
+    while (!(await canReach(url)));
   }
 }

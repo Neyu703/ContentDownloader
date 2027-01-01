@@ -95,6 +95,24 @@ class JobStoreTest {
     }
 
     @Test
+    fun `a recording that left something behind is queued again`() {
+        val outputDir = File(context.cacheDir, "ytdlp").apply { mkdirs() }
+        listOf("a", "c", "d").forEach { File(outputDir, "$it.mp4.part").writeText("x") }
+
+        val (recorded, nothing, notLive, failed) = reload(
+            job("a") { phase = JobPhase.DOWNLOADING; isLive = true },
+            job("b") { phase = JobPhase.DOWNLOADING; isLive = true },
+            job("c") { phase = JobPhase.DOWNLOADING },
+            job("d") { phase = JobPhase.ERROR; isLive = true }
+        )
+        outputDir.deleteRecursively()
+
+        assertEquals(listOf(JobPhase.QUEUED, true, false, null), listOf(recorded.phase, recorded.hasRecording, recorded.isFromLastRun, recorded.finishedAt))
+        assertEquals(listOf("errors.interrupted", "errors.interrupted"), listOf(nothing.error, notLive.error))
+        assertEquals(JobPhase.ERROR to false, failed.phase to failed.hasRecording)
+    }
+
+    @Test
     fun `a paused download stays paused`() {
         val (known, unknown) = reload(
             job("a") { phase = JobPhase.PAUSED; progress = 40.0 },
