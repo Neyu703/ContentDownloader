@@ -172,11 +172,11 @@ export async function evenOutLoudness(filePath: string, quality: string): Promis
 }
 
 /** Makes the wanted file of an unfinished recording. Mirrored in MediaFiles.kt. */
-export async function finishRecording(partPath: string, filePath: string, quality: string): Promise<void> {
+export async function finishRecording(partPaths: string[], filePath: string, quality: string): Promise<void> {
   const ext = path.extname(filePath);
   const sound = ext === ".mp4" ? ["-c", "copy"] : ["-vn", ...encoderFor(ext, quality)];
-  await spawnForOutput("ffmpeg", ["-v", "error", "-nostdin", "-y", "-i", partPath, ...sound, filePath]);
-  fs.rmSync(partPath, { force: true });
+  await spawnForOutput("ffmpeg", ["-v", "error", "-nostdin", "-y", ...partPaths.flatMap((part) => ["-i", part]), ...sound, filePath]);
+  for (const part of partPaths) fs.rmSync(part, { force: true });
 }
 
 /** Fits into a square of this many pixels, or keeps its size if it is smaller. */

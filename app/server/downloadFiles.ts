@@ -38,13 +38,12 @@ export function findDownloadFile(id: string, accept: (name: string) => boolean):
   return name ? path.join(DOWNLOADS_DIR, name) : null;
 }
 
-/** What yt-dlp has loaded of a download that it did not finish, or null. */
-export function findPartialFile(id: string): string | null {
-  try {
-    return findDownloadFile(id, (name) => name.endsWith(".part"));
-  } catch {
-    return null;
-  }
+/** What yt-dlp has not finished writing of a download; picture and sound can come in a file each. Mirrored in DownloadQueue.kt. */
+export function findPartialFiles(id: string): string[] {
+  return listDownloadFiles()
+    .filter((name) => name.startsWith(`${id}.`) && name.endsWith(".part"))
+    .sort()
+    .map((name) => path.join(DOWNLOADS_DIR, name));
 }
 
 function isExpired(name: string): boolean {

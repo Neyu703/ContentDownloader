@@ -770,8 +770,19 @@ describe("live streams", () => {
     const { result, child } = await startRecording({ files: [PART] });
     child.emit("close", 1);
     await expect(result).resolves.toMatchObject({ id: "job-1" });
-    expect(finishRecording).toHaveBeenCalledWith(expect.stringContaining(PART), expect.stringContaining("job-1.mp4"), "best");
+    expect(finishRecording).toHaveBeenCalledWith([expect.stringContaining(PART)], expect.stringContaining("job-1.mp4"), "best");
     expect(spawn).toHaveBeenCalledTimes(2);
+  });
+
+  it("makes the file of both when picture and sound are recorded apart", async () => {
+    const { result, child } = await startRecording({ files: ["job-1.f299.mp4.part", "job-1.f140.mp4.part"] });
+    child.emit("close", 1);
+    await expect(result).resolves.toMatchObject({ id: "job-1" });
+    expect(finishRecording).toHaveBeenCalledWith(
+      [expect.stringContaining("job-1.f140.mp4.part"), expect.stringContaining("job-1.f299.mp4.part")],
+      expect.stringContaining("job-1.mp4"),
+      "best"
+    );
   });
 
   it.each([[{ files: [PART] }, 1], [{ files: [], hadFile: true }, 0]])("keeps a recording from before a restart instead of beginning again over it: %j", async (found, finished) => {
@@ -805,7 +816,7 @@ describe("live streams", () => {
       const result = await tiktok().download("video", "best", jest.fn(), undefined, "job-1", STANDARD_OPTIONS);
 
       expect(result).toMatchObject(NOTED);
-      expect(finishRecording).toHaveBeenCalledWith(expect.stringContaining(PART), expect.stringContaining("job-1.mp4"), "best");
+      expect(finishRecording).toHaveBeenCalledWith([expect.stringContaining(PART)], expect.stringContaining("job-1.mp4"), "best");
       expect(spawn).not.toHaveBeenCalled();
     });
 

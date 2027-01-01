@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { delay, errorMessage, isHttpOrHttps } from "../utils.js";
 import { whenOnline } from "../connection.js";
 import { cookiesArgs } from "../cookies.js";
-import { deleteDownloadFiles, findPartialFile } from "../downloadFiles.js";
+import { deleteDownloadFiles, findPartialFiles } from "../downloadFiles.js";
 import { DownloadPausedError } from "../downloadQueue.js";
 import { DownloadLogger } from "../downloadLog.js";
 import { cachedInfo, hasCachedInfo } from "../infoCache.js";
@@ -248,7 +248,7 @@ export abstract class BasePlatform implements Platform {
       const loadedPath = downloadPath(id, loadedExt);
       // With something of a recording there, it is finished without a lookup: the link may be an ordinary video by now.
       const noted = getRecording(id);
-      const recording = noted && (findPartialFile(id) || fs.existsSync(loadedPath)) ? noted : undefined;
+      const recording = noted && (findPartialFiles(id).length > 0 || fs.existsSync(loadedPath)) ? noted : undefined;
       const info = recording ? { ...recording, isLive: true } : await this.lookUpForDownload(onProgress, logger, signal);
 
       const ext: ConvertResult["ext"] = options.asGif ? "gif" : loadedExt;
@@ -327,7 +327,7 @@ export abstract class BasePlatform implements Platform {
     logger.section("RECORDING");
     const finishing: ProgressUpdate = { stage: "converting", messageKey: "job.finishingRecording", progress: null };
     // One from before a restart of the server is finished instead: a new one would begin again over it.
-    if (!findPartialFile(id) && !fs.existsSync(filePath)) {
+    if (findPartialFiles(id).length === 0 && !fs.existsSync(filePath)) {
       await record(id, async (end) => {
         logger.command(downloadArgs);
         onProgress({ stage: "downloading", messageKey: "job.recording", progress: null, recordingSince: Date.now() });
@@ -335,16 +335,16 @@ export abstract class BasePlatform implements Platform {
         try {
           await runYtDlp(downloadArgs, (line) => logger.line(line), signal, end);
         } catch (err) {
-          if (signal?.aborted || !findPartialFile(id)) throw err;
+          if (signal?.aborted || findPartialFiles(id).length === 0) throw err;
           logger.line(`recording broke off: ${errorMessage(err)}`);
         }
       });
     }
     if (fs.existsSync(filePath)) return;
-    const partPath = findPartialFile(id);
-    if (!partPath) throw new Error("Nothing was recorded.");
+    const partPaths = findPartialFiles(id);
+    if (partPaths.length === 0) throw new Error("Nothing was recorded.");
     onProgress(finishing);
-    await finishRecording(partPath, filePath, quality);
+    await finishRecording(partPaths, filePath, quality);
   }
 
   /** The file is good without it too, so a failure is only noted down. */

@@ -114,8 +114,18 @@ describe("tags and chapters", () => {
     ["a.mp3", "-vn -c:a libmp3lame -b:a 320k"],
   ])("makes %s of an unfinished recording", async (name, encoder) => {
     const part = file("a.mp4.part");
-    await finishRecording(part, path.join(folder, name), "320");
+    await finishRecording([part], path.join(folder, name), "320");
     expect(calls[0].join(" ")).toBe(`-i ${part} ${encoder} ${path.join(folder, name)}`);
+    expect(fs.readdirSync(folder)).toEqual([name]);
+  });
+
+  it.each([
+    ["a.mp4", "-c copy"],
+    ["a.mp3", "-vn -c:a libmp3lame -b:a 320k"],
+  ])("makes %s of picture and sound recorded in a file each", async (name, encoder) => {
+    const parts = [file("a.f140.mp4.part"), file("a.f299.mp4.part")];
+    await finishRecording(parts, path.join(folder, name), "320");
+    expect(calls[0].join(" ")).toBe(`-i ${parts[0]} -i ${parts[1]} ${encoder} ${path.join(folder, name)}`);
     expect(fs.readdirSync(folder)).toEqual([name]);
   });
 

@@ -9,7 +9,7 @@ jest.mock("../../server/environment.js", () => ({
   },
 }));
 
-import { DOWNLOAD_TTL_MS, deleteDownloadFiles, findPartialFile, getStorage, startDownloadSweeps, sweepExpiredDownloads } from "../../server/downloadFiles.js";
+import { DOWNLOAD_TTL_MS, deleteDownloadFiles, findPartialFiles, getStorage, startDownloadSweeps, sweepExpiredDownloads } from "../../server/downloadFiles.js";
 
 const ID = "11111111-2222-3333-4444-555555555555";
 const OTHER_ID = "99999999-2222-3333-4444-555555555555";
@@ -57,18 +57,26 @@ describe("getStorage", () => {
   });
 });
 
-describe("findPartialFile", () => {
+describe("findPartialFiles", () => {
   it("finds what was loaded of that download", () => {
     write(`${ID}.mp3`);
     write(`${OTHER_ID}.mp4.part`);
-    expect(findPartialFile(ID)).toBeNull();
+    expect(findPartialFiles(ID)).toEqual([]);
     const part = write(`${ID}.mp4.part`);
-    expect(findPartialFile(ID)).toBe(part);
+    expect(findPartialFiles(ID)).toEqual([part]);
+  });
+
+  it("finds picture and sound in order, without the fragments", () => {
+    const picture = write(`${ID}.f299.mp4.part`);
+    const sound = write(`${ID}.f140.mp4.part`);
+    write(`${ID}.f299.mp4.part-Frag7`);
+    write(`${ID}.f299.mp4.ytdl`);
+    expect(findPartialFiles(ID)).toEqual([sound, picture]);
   });
 
   it("finds nothing once the folder is gone", () => {
     fs.rmSync(mockDirectory, { recursive: true });
-    expect(findPartialFile(ID)).toBeNull();
+    expect(findPartialFiles(ID)).toEqual([]);
   });
 });
 
