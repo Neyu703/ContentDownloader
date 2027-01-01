@@ -40,15 +40,24 @@ function newCode(): string {
   return Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
 }
 
-function load(): State {
-  if (state) return state;
+function read(): State {
   try {
     const { isOn, devices } = JSON.parse(fs.readFileSync(STATE_FILE, "utf-8")) as State;
-    state = { isOn: isOn === true, devices: Array.isArray(devices) ? devices : [] };
+    return { isOn: isOn === true, devices: Array.isArray(devices) ? devices : [] };
   } catch {
     // Not there yet, or damaged: closed is the safe start.
-    state = { isOn: false, devices: [] };
+    return { isOn: false, devices: [] };
   }
+}
+
+/** A pairing lasts as long as the browser's cookie; one without a date has ended. */
+const isCurrent = (device: StoredDevice | null): boolean => Date.now() - Date.parse(device?.pairedAt ?? "") < COOKIE_MAX_AGE_SECONDS * 1000;
+
+/** The state without the devices whose pairing has ended since. */
+function load(): State {
+  state ??= read();
+  const devices = state.devices.filter(isCurrent);
+  if (devices.length < state.devices.length) save({ ...state, devices });
   return state;
 }
 

@@ -130,3 +130,23 @@ describe("devices", () => {
     expect(devices.pairedDevices().map(({ lastSeenAt }) => lastSeenAt)).toEqual(["2026-12-31T12:00:00.000Z", "2026-12-31T14:00:00.000Z"]);
   });
 });
+
+describe("the end of a pairing", () => {
+  const MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
+
+  it("comes on the server too, when the browser's cookie has run out", () => {
+    const devices = start();
+    const cookie = pair(devices);
+    jest.advanceTimersByTime(MAX_AGE_MS - 1000);
+    expect(devices.isPaired(request(cookie))).toBe(true);
+    jest.advanceTimersByTime(1000);
+    expect(devices.isPaired(request(cookie))).toBe(false);
+    expect(devices.pairedDevices()).toEqual([]);
+    expect(JSON.parse(stored!).devices).toEqual([]);
+  });
+
+  it("has come for a device without a date", () => {
+    stored = JSON.stringify({ isOn: true, devices: [{ id: "a", name: "?", tokenHash: "x" }, null] });
+    expect(start().pairedDevices()).toEqual([]);
+  });
+});
