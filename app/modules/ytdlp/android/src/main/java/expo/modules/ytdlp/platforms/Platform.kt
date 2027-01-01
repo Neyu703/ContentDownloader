@@ -26,10 +26,12 @@ interface Platform {
 }
 
 /** Applies a requestOptions()-style flag list to a YoutubeDLRequest for [url]. */
-fun buildRequestFrom(url: String, options: List<Pair<String, String?>>): YoutubeDLRequest {
-    val request = YoutubeDLRequest(url)
-    options.forEach { (flag, value) -> if (value != null) request.addOption(flag, value) else request.addOption(flag) }
-    return request
+fun buildRequestFrom(url: String, options: List<Pair<String, String?>>): YoutubeDLRequest =
+    YoutubeDLRequest(url).addOptions(options)
+
+/** A flag without a value is added on its own. */
+internal fun YoutubeDLRequest.addOptions(options: List<Pair<String, String?>>): YoutubeDLRequest = apply {
+    options.forEach { (flag, value) -> if (value != null) addOption(flag, value) else addOption(flag) }
 }
 
 /** Appends --cookies <path> when a cookies file is stored; a no-op otherwise. Mirrors cookiesArgs() in server/cookies.ts. */

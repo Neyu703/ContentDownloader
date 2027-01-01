@@ -1,5 +1,6 @@
 package expo.modules.ytdlp.platforms
 
+import expo.modules.ytdlp.DATE
 import expo.modules.ytdlp.nonEmptyTrimmedLines
 
 /** yt-dlp's own synthesized placeholders when a post has no real title (Instagram) or a bare hashtag caption (TikTok). */
@@ -22,10 +23,7 @@ private fun truncate(text: String, maxLength: Int): String =
     if (text.length > maxLength) "${text.take(maxLength).trimEnd()}…" else text
 
 /** yt-dlp's upload_date is an unseparated YYYYMMDD string. */
-private fun formatUploadDate(uploadDate: String?): String? {
-    if (uploadDate == null || !Regex("^\\d{8}$").matches(uploadDate)) return null
-    return "${uploadDate.substring(0, 4)}-${uploadDate.substring(4, 6)}-${uploadDate.substring(6, 8)}"
-}
+private fun formatUploadDate(uploadDate: String?): String? = uploadDate?.takeIf(DATE::matches)?.replace(DATE, "$1-$2-$3")
 
 /** Everything from yt-dlp's info-dict that pickTitle() can draw on. */
 internal data class TitleSource(

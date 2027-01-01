@@ -25,8 +25,6 @@ private const val STATE_EVENT = "onStateChange"
 /** yt-dlp reports progress far more often than anyone can read it. */
 private const val EVENT_INTERVAL_MS = 250L
 
-private const val FOLDER_GRANT_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-
 /**
  * Thin bridge between JS and [DownloadQueue]. Holds no download logic itself, only forwards calls
  * and mirrors [DownloadQueue.revision] into the "onStateChange" event while JS is listening.

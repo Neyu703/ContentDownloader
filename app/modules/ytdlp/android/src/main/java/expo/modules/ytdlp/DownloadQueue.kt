@@ -184,8 +184,11 @@ object DownloadQueue {
         if (days == 0) return
         val oldest = System.currentTimeMillis() - days * DAY_MS
         val outdated = synchronized(lock) { jobs.filter { it.phase.isFinished && (it.finishedAt ?: it.updatedAt) < oldest } }
-        outdated.forEach { removeIfFinished(it.id) }
-        if (outdated.isNotEmpty()) DebugLog.add("cleaned up ${outdated.size} downloads older than $days days")
+        if (outdated.isEmpty()) return
+        outdated.forEach { discard(it.id) }
+        persist()
+        touch()
+        DebugLog.add("cleaned up ${outdated.size} downloads older than $days days")
     }
 
     private fun persist() {
@@ -489,15 +492,21 @@ object DownloadQueue {
 
     /** Dismisses a single finished (done/error/cancelled) job together with its file, e.g. right before retrying it. No-op for an active job. */
     fun removeIfFinished(id: String) {
+        if (!discard(id)) return
+        persist()
+        touch()
+    }
+
+    /** [removeIfFinished] without making it known, for several in a row; false if there was nothing to remove. */
+    private fun discard(id: String): Boolean {
         val removed = synchronized(lock) {
             jobs.firstOrNull { it.id == id && it.phase.isFinished }?.also { jobs.remove(it) }
-        } ?: return
+        } ?: return false
         // Only the copy in the app's own storage; what was saved lies somewhere else.
         removed.filePath?.let { File(it).delete() }
         // Its buttons would lead to that file. The one of a playlist stands for the others too.
         if (removed.groupId == null) storeContext?.notificationManager()?.cancel(EndNotification.idOf(removed))
-        persist()
-        touch()
+        return true
     }
 
     internal suspend fun runJob(context: Context, job: DownloadJob) {
@@ -574,6 +583,9 @@ object DownloadQueue {
         }
     }
 
+    /** Pausing and cancelling end a download, which is no failure of it. */
+    private fun isStop(error: Throwable): Boolean = error is YoutubeDL.CanceledException || error is CancellationException
+
     /**
      * Runs [attempt]. If it fails while the site can't be reached, it waits until that is over and tries again,
      * however long that takes.
@@ -584,12 +596,8 @@ object DownloadQueue {
             if (job.shouldStop) throw YoutubeDL.CanceledException()
             try {
                 return attempt()
-            } catch (stopped: YoutubeDL.CanceledException) {
-                throw stopped
-            } catch (stopped: CancellationException) {
-                throw stopped
             } catch (error: Throwable) {
-                if (job.shouldStop || isOnline(job.url)) throw error
+                if (isStop(error) || job.shouldStop || isOnline(job.url)) throw error
                 DebugLog.add("job ${job.id}: no connection: ${describeErrorRaw(error)}")
             }
             val phase = job.phase
@@ -612,10 +620,16 @@ object DownloadQueue {
             ?.forEach { it.delete() }
     }
 
+    /** Shows a text of the app in place of the last output of yt-dlp. */
+    private fun showStatus(job: DownloadJob, key: String, params: Map<String, Any?>? = null) {
+        job.lastLineKey = key
+        job.lastLineParams = params
+        touch()
+    }
+
     private fun convertToGif(context: Context, job: DownloadJob) {
         advance(job, JobPhase.CONVERTING)
-        job.lastLineKey = "job.makingGif"
-        touch()
+        showStatus(job, "job.makingGif")
         val video = File(job.filePath!!)
         job.filePath = null
         val gif = File(video.parentFile, "${video.nameWithoutExtension}.gif")
@@ -636,8 +650,7 @@ object DownloadQueue {
     /** The file is good without it too, so a failure is only noted down. */
     private fun evenOutLoudness(context: Context, job: DownloadJob) {
         advance(job, JobPhase.CONVERTING)
-        job.lastLineKey = "job.eveningLoudness"
-        touch()
+        showStatus(job, "job.eveningLoudness")
         try {
             DebugLog.add("job ${job.id}: loudness changed by ${MediaFiles.evenOutLoudness(context, File(job.filePath!!), job.quality)} dB")
         } catch (error: Exception) {
@@ -655,9 +668,7 @@ object DownloadQueue {
         DebugLog.add("job ${job.id}: splitting into ${chapters.size} chapters")
         if (chapters.size < 2) return emptyList()
         advance(job, JobPhase.CONVERTING)
-        job.lastLineKey = "job.splitting"
-        job.lastLineParams = mapOf("count" to chapters.size)
-        touch()
+        showStatus(job, "job.splitting", mapOf("count" to chapters.size))
         val whole = File(job.filePath!!)
         val tracks = mutableListOf<DownloadJob>()
         try {
@@ -881,20 +892,13 @@ object DownloadQueue {
         // knows it never completes normally, so every line here is genuinely reachable and tested.
         while (true) {
             DebugLog.add("--- job ${job.id}: attempt $attempt/$MAX_ATTEMPTS ---")
-            if (attempt > 1) {
-                job.lastLineKey = "job.retrying"
-                job.lastLineParams = mapOf("attempt" to attempt, "maxAttempts" to MAX_ATTEMPTS)
-                touch()
-            }
+            if (attempt > 1) showStatus(job, "job.retrying", mapOf("attempt" to attempt, "maxAttempts" to MAX_ATTEMPTS))
             val attemptStartedAt = System.currentTimeMillis()
             try {
                 whenOnline(job) { downloadAndFinalize(platform, job, outputDir, ext, cookiesPath) }
                 return
-            } catch (cancelled: YoutubeDL.CanceledException) {
-                throw cancelled
-            } catch (cancelled: CancellationException) {
-                throw cancelled
             } catch (error: Throwable) {
+                if (isStop(error)) throw error
                 DebugLog.add(
                     "job ${job.id}: attempt $attempt/$MAX_ATTEMPTS failed after ${elapsedSeconds(attemptStartedAt)}s: ${describeErrorRaw(error)}"
                 )

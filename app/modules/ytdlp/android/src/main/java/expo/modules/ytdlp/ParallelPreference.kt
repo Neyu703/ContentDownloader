@@ -14,9 +14,9 @@ private val CHOICES = 1..4
 /** How many downloads run at the same time. Mirrored by server/downloadQueue.ts. */
 object ParallelPreference {
     fun get(context: Context): Int =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getInt(KEY_PARALLEL, DEFAULT_PARALLEL)
+        context.prefs.getInt(KEY_PARALLEL, DEFAULT_PARALLEL)
 
     fun set(context: Context, count: Int) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putInt(KEY_PARALLEL, count.coerceIn(CHOICES)).apply()
+        context.prefs.edit().putInt(KEY_PARALLEL, count.coerceIn(CHOICES)).apply()
     }
 }

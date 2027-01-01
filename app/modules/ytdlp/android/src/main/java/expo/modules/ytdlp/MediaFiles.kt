@@ -2,7 +2,6 @@ package expo.modules.ytdlp
 
 import android.content.Context
 import android.media.MediaMetadataRetriever
-import com.yausername.youtubedl_android.YoutubeDL
 import org.json.JSONArray
 import java.io.File
 import kotlin.math.abs
@@ -41,7 +40,7 @@ object MediaFiles {
 
     /** Returns what ffmpeg says, or throws it if it fails. */
     internal fun execute(context: Context, arguments: List<String>): String {
-        val packages = File(File(context.noBackupFilesDir, YoutubeDL.baseName), "packages")
+        val packages = packagesDirectory(context)
         val program = File(context.applicationInfo.nativeLibraryDir, FFMPEG_PROGRAM).path
         val builder = ProcessBuilder(listOf(program, "-v", "error", "-nostdin", "-y") + arguments).redirectErrorStream(true)
         builder.environment()["LD_LIBRARY_PATH"] = File(packages, "ffmpeg/usr/lib").path

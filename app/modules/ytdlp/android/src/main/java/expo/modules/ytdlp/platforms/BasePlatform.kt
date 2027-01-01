@@ -95,7 +95,7 @@ abstract class BasePlatform(protected val url: String) : Platform {
             .addOption("--print", "$SUBTITLES_MARK%(subtitles|)l")
             .addOption("--print", "$CAPTIONS_MARK%(automatic_captions|)l")
             .withCookies(cookiesPath)
-        (siteOptions + metadataOptions).forEach { (name, value) -> if (value == null) request.addOption(name) else request.addOption(name, value) }
+            .addOptions(siteOptions + metadataOptions)
         val output = DownloadQueue.engine.executeQuery(request, job.id, System.currentTimeMillis() + queryTimeoutMs).out
         val lines = nonEmptyTrimmedLines(output)
         val json = lines.firstNotNullOfOrNull { it.toJsonObjectOrNull() } ?: return JobMetadata(job.url, null)

@@ -44,8 +44,8 @@ class EndNotification(private val context: Context) {
             .setAutoCancel(true)
             // Posted again after saving, which needs no second sound.
             .setOnlyAlertOnce(true)
+            .setContentIntent(context.openAppIntent())
         detail(jobs, done)?.let { builder.setStyle(NotificationCompat.BigTextStyle().bigText("$name\n$it")) }
-        context.openAppIntent()?.let { builder.setContentIntent(it) }
         addActions(builder, first, done)
         context.notificationManager().notify(idOf(first), builder.build())
     }

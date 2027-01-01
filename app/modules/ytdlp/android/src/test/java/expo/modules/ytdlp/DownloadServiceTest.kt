@@ -449,35 +449,36 @@ class DownloadServiceTest {
 
     // --- phaseLabel() ---
 
+    private val presenter by lazy { DownloadNotificationPresenter(context) }
+
     @Test
     fun `phaseLabel covers every JobPhase, including ones never actually shown as the active job`() {
-        assertEquals(context.getString(R.string.phase_queued), controller.get().phaseLabel(JobPhase.QUEUED))
-        assertEquals(context.getString(R.string.phase_fetching_info), controller.get().phaseLabel(JobPhase.FETCHING_INFO))
-        assertEquals(context.getString(R.string.phase_downloading), controller.get().phaseLabel(JobPhase.DOWNLOADING))
-        assertEquals(context.getString(R.string.phase_converting), controller.get().phaseLabel(JobPhase.CONVERTING))
-        assertEquals(context.getString(R.string.phase_merging), controller.get().phaseLabel(JobPhase.MERGING))
-        assertEquals(context.getString(R.string.phase_waiting), controller.get().phaseLabel(JobPhase.WAITING))
-        assertEquals(context.getString(R.string.phase_waiting_for_wifi), controller.get().phaseLabel(JobPhase.WAITING_FOR_WIFI))
-        assertEquals(context.getString(R.string.phase_paused), controller.get().phaseLabel(JobPhase.PAUSED))
-        assertEquals(context.getString(R.string.phase_done), controller.get().phaseLabel(JobPhase.DONE))
-        assertEquals(context.getString(R.string.phase_error), controller.get().phaseLabel(JobPhase.ERROR))
-        assertEquals(context.getString(R.string.phase_cancelled), controller.get().phaseLabel(JobPhase.CANCELLED))
+        assertEquals(context.getString(R.string.phase_queued), presenter.phaseLabel(JobPhase.QUEUED))
+        assertEquals(context.getString(R.string.phase_fetching_info), presenter.phaseLabel(JobPhase.FETCHING_INFO))
+        assertEquals(context.getString(R.string.phase_downloading), presenter.phaseLabel(JobPhase.DOWNLOADING))
+        assertEquals(context.getString(R.string.phase_converting), presenter.phaseLabel(JobPhase.CONVERTING))
+        assertEquals(context.getString(R.string.phase_merging), presenter.phaseLabel(JobPhase.MERGING))
+        assertEquals(context.getString(R.string.phase_waiting), presenter.phaseLabel(JobPhase.WAITING))
+        assertEquals(context.getString(R.string.phase_waiting_for_wifi), presenter.phaseLabel(JobPhase.WAITING_FOR_WIFI))
+        assertEquals(context.getString(R.string.phase_paused), presenter.phaseLabel(JobPhase.PAUSED))
+        assertEquals(context.getString(R.string.phase_done), presenter.phaseLabel(JobPhase.DONE))
+        assertEquals(context.getString(R.string.phase_error), presenter.phaseLabel(JobPhase.ERROR))
+        assertEquals(context.getString(R.string.phase_cancelled), presenter.phaseLabel(JobPhase.CANCELLED))
     }
 
     // --- setupPhaseLabel() ---
 
     @Test
     fun `setupPhaseLabel returns the preparing label for every non-UPDATING phase`() {
-        val service = controller.get()
-        assertEquals(context.getString(R.string.notification_preparing), service.setupPhaseLabel(SetupPhase.IDLE))
-        assertEquals(context.getString(R.string.notification_preparing), service.setupPhaseLabel(SetupPhase.PREPARING))
-        assertEquals(context.getString(R.string.notification_preparing), service.setupPhaseLabel(SetupPhase.READY))
-        assertEquals(context.getString(R.string.notification_preparing), service.setupPhaseLabel(SetupPhase.FAILED))
+        assertEquals(context.getString(R.string.notification_preparing), presenter.setupPhaseLabel(SetupPhase.IDLE))
+        assertEquals(context.getString(R.string.notification_preparing), presenter.setupPhaseLabel(SetupPhase.PREPARING))
+        assertEquals(context.getString(R.string.notification_preparing), presenter.setupPhaseLabel(SetupPhase.READY))
+        assertEquals(context.getString(R.string.notification_preparing), presenter.setupPhaseLabel(SetupPhase.FAILED))
     }
 
     @Test
     fun `setupPhaseLabel returns the updating label for UPDATING`() {
-        assertEquals(context.getString(R.string.notification_updating), controller.get().setupPhaseLabel(SetupPhase.UPDATING))
+        assertEquals(context.getString(R.string.notification_updating), presenter.setupPhaseLabel(SetupPhase.UPDATING))
     }
 
     // --- openAppIntent()'s found-a-launcher-activity branch ---

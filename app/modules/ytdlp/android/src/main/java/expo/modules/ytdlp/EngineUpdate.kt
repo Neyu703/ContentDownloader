@@ -8,9 +8,9 @@ private const val KEY_UPDATED_AT = "engineUpdatedAt"
 object EngineUpdate {
     /** Milliseconds since 1970, or null if it never worked. */
     fun lastSuccess(context: Context): Long? =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getLong(KEY_UPDATED_AT, 0).takeIf { it > 0 }
+        context.prefs.getLong(KEY_UPDATED_AT, 0).takeIf { it > 0 }
 
     fun rememberSuccess(context: Context) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putLong(KEY_UPDATED_AT, System.currentTimeMillis()).apply()
+        context.prefs.edit().putLong(KEY_UPDATED_AT, System.currentTimeMillis()).apply()
     }
 }

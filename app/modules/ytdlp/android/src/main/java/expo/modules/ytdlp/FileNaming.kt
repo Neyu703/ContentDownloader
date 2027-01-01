@@ -6,7 +6,7 @@ import java.io.File
 /** Characters not allowed in a filename on common filesystems. */
 private val ILLEGAL_FILENAME_CHARS = Regex("[\\\\/:*?\"<>|]")
 
-private val DATE = Regex("^(\\d{4})(\\d{2})(\\d{2})$")
+internal val DATE = Regex("^(\\d{4})(\\d{2})(\\d{2})$")
 
 /** File systems allow 255 bytes per name; the rest is kept free for a counter and the extension. */
 private const val MAX_NAME_BYTES = 240
