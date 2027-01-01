@@ -37,3 +37,16 @@ it("maps every video of the history to its latest entry", async () => {
   expect([...known.keys()]).toEqual(["youtube:a"]);
   expect(known.get("youtube:a")!.id).toBe("new");
 });
+
+it.each([
+  ["https://www.facebook.com/watch?v=1", "https://www.facebook.com/watch?v=2"],
+  ["https://www.facebook.com/story.php?story_fbid=1&id=9", "https://www.facebook.com/story.php?story_fbid=2&id=9"],
+  ["https://m.facebook.com/photo.php?fbid=1", "https://m.facebook.com/photo.php?fbid=2"],
+  ["https://one.bandcamp.com/track/song", "https://two.bandcamp.com/track/song"],
+])("tells %s from %s", (first, second) => {
+  expect(mediaKey(first)).not.toBe(mediaKey(second));
+});
+
+it("still leaves out what only tracks a Facebook video", () => {
+  expect(mediaKey("https://facebook.com/watch/?mibextid=x&v=1")).toBe(mediaKey("https://m.facebook.com/watch?v=1"));
+});
