@@ -133,9 +133,10 @@ class SubscriptionsTest {
         listing("a")
         Subscriptions.follow(context, LIST, "audio", "320", DownloadOptions())
         listing("b", "a")
-        val service = Robolectric.setupService(SubscriptionJobService::class.java)
-        /** Runs the service until it says that it is done; the lookup is on another thread. */
-        fun wake() {
+        /** Runs a new service until it says that it is done; the lookup is on another thread. */
+        fun wake(): SubscriptionJobService {
+            // A new one every time: the shadow never forgets that a service has finished.
+            val service = Robolectric.setupService(SubscriptionJobService::class.java)
             assertTrue(service.onStartJob(null))
             val end = System.currentTimeMillis() + TIMEOUT_MS
             while (!shadowOf(service).isJobFinished && System.currentTimeMillis() < end) {
@@ -143,6 +144,7 @@ class SubscriptionsTest {
                 Thread.sleep(10)
             }
             assertTrue(shadowOf(service).isJobFinished)
+            return service
         }
 
         // Just looked at.
@@ -150,7 +152,7 @@ class SubscriptionsTest {
         assertTrue(jobs.isEmpty())
 
         SubscriptionStore.save(context, listOf(subscription().copy(checkedAt = null)))
-        wake()
+        val service = wake()
         assertEquals(listOf("Title b"), jobs.map { it.title })
         assertFalse(shadowOf(service).isRescheduleNeeded)
         assertFalse(service.onStopJob(null))
