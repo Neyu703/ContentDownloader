@@ -22,6 +22,9 @@ export interface MediaItem {
   thumbnail?: string | null;
   isPrivate?: boolean;
   clip?: ClipRange | null;
+  audioLanguage?: string | null;
+  subtitleLanguage?: string | null;
+  splitChapters?: boolean;
 }
 
 /** Browsers on a desktop often cannot share. */
@@ -70,8 +73,21 @@ export function MediaActionsSheet({
     setError(null);
     setIsStarting(true);
     try {
-      const { url, title, thumbnail, isPrivate, clip } = media;
-      await downloader.enqueue({ url, format, quality, title, uploader: reusableUploader(media), thumbnail, isPrivate, clip });
+      const { url, title, thumbnail, isPrivate, clip, audioLanguage, splitChapters } = media;
+      await downloader.enqueue({
+        url,
+        format,
+        quality,
+        title,
+        uploader: reusableUploader(media),
+        thumbnail,
+        isPrivate,
+        clip,
+        audioLanguage,
+        splitChapters,
+        // Only a video has a place for them. A GIF is not asked for again: choosing a format means wanting the file itself.
+        subtitleLanguage: format === "video" ? media.subtitleLanguage : undefined,
+      });
       onClose();
       onStarted?.();
     } catch (err) {

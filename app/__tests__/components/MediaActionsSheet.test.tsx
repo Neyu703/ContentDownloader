@@ -51,6 +51,18 @@ it("has a live stream looked up again for another format", async () => {
 });
 
 it.each([
+  ["720p", "video", "de"],
+  ["Opus", "audio", undefined],
+])("keeps the extras that fit the chosen format (%s)", async (label, format, subtitleLanguage) => {
+  await render(<MediaActionsSheet item={{ ...item, audioLanguage: "fr", subtitleLanguage: "de", splitChapters: true }} onClose={onClose} />);
+  await fireEvent.press(screen.getByText("In anderem Format laden"));
+  await fireEvent.press(screen.getByText(label));
+  const [request] = jest.mocked(downloader.enqueue).mock.calls[0];
+  expect(request).toMatchObject({ format, audioLanguage: "fr", splitChapters: true });
+  expect(request.subtitleLanguage).toBe(subtitleLanguage);
+});
+
+it.each([
   [new Error("Server weg"), "Server weg"],
   ["boom", "Herunterladen fehlgeschlagen."],
 ])("stays open and says why a download did not start (%s)", async (reason, text) => {
