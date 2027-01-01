@@ -13,8 +13,7 @@ private const val MAX_LINES = 5000
 /**
  * In-memory ring buffer capturing setup/job phase transitions, every raw yt-dlp output line, and
  * full stack traces, so a crash or a stuck download can be sent back as one complete, traceable
- * report instead of debugged blind — there is no way to pull logcat from a device that only
- * Herbert (not this laptop) has physical access to.
+ * report instead of debugged blind, also from a device whose logcat nobody can read.
  */
 object DebugLog {
     private val lines = ArrayDeque<String>()
@@ -38,9 +37,9 @@ object DebugLog {
     }
 
     fun add(message: String) {
-        val timestamp = timeFormat.format(java.util.Date())
         synchronized(lock) {
-            lines.addLast("[$timestamp] $message")
+            // Inside the lock: SimpleDateFormat must not be used by two threads at once.
+            lines.addLast("[${timeFormat.format(java.util.Date())}] $message")
             while (lines.size > MAX_LINES) lines.removeFirst()
         }
     }

@@ -43,6 +43,22 @@ class DebugLogTest {
     }
 
     @Test
+    fun `add formats the time while no other thread can`() {
+        val lock = DebugLog::class.java.getDeclaredField("lock").apply { isAccessible = true }.get(DebugLog)!!
+        val adding = Thread { DebugLog.add("late") }
+        val released = synchronized(lock) {
+            adding.start()
+            while (adding.state != Thread.State.BLOCKED) Thread.sleep(1)
+            Thread.sleep(20)
+            java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.US).format(java.util.Date())
+        }
+        adding.join()
+
+        // A time taken before the lock was free would be older.
+        assertTrue(DebugLog.snapshot().substring(1, 13) >= released)
+    }
+
+    @Test
     fun `snapshot joins multiple lines with newlines, in insertion order`() {
         DebugLog.add("first")
         DebugLog.add("second")
