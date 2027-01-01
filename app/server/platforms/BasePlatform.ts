@@ -75,6 +75,17 @@ function audioExt(quality: string): "mp3" | "m4a" | "opus" | "flac" {
 /** A file of one download: all of them are named after its id. */
 const downloadPath = (id: string, ext: string): string => path.join(DOWNLOADS_DIR, `${id}.${ext}`);
 
+/** One running download: what all of its steps work with. */
+interface DownloadRun {
+  readonly id: string;
+  readonly format: MediaFormat;
+  readonly quality: string;
+  readonly options: DownloadOptions;
+  readonly onProgress: (update: ProgressUpdate) => void;
+  readonly logger: DownloadLogger;
+  readonly signal?: AbortSignal;
+}
+
 /**
  * Generic yt-dlp behavior shared by every platform: metadata lookup, format-arg selection, and a
  * retrying download. Concrete platforms only override what actually differs (see YouTube).
@@ -237,6 +248,7 @@ export abstract class BasePlatform implements Platform {
   ): Promise<ConvertResult> {
     signal?.throwIfAborted();
     const logger = new DownloadLogger(id, unfinishedJobIds());
+    const run: DownloadRun = { id, format, quality, options, onProgress, logger, signal };
     const startedAt = Date.now();
 
     logger.section(`DOWNLOAD job=${id} platform=${this.id}`);
@@ -249,7 +261,7 @@ export abstract class BasePlatform implements Platform {
       // With something of a recording there, it is finished without a lookup: the link may be an ordinary video by now.
       const noted = getRecording(id);
       const recording = noted && (findPartialFiles(id).length > 0 || fs.existsSync(loadedPath)) ? noted : undefined;
-      const info = recording ? { ...recording, isLive: true } : await this.lookUpForDownload(onProgress, logger, signal);
+      const info = recording ? { ...recording, isLive: true } : await this.lookUpForDownload(run);
 
       const ext: ConvertResult["ext"] = options.asGif ? "gif" : loadedExt;
       const chaptersPath = downloadPath(id, "chapters.json");
@@ -270,20 +282,20 @@ export abstract class BasePlatform implements Platform {
 
       const filePath = downloadPath(id, ext);
       noteRecording(id, info.isLive ? { title: info.title, uploader: info.uploader, uploadDate: info.uploadDate ?? null } : undefined);
-      if (info.isLive) await this.recordStream(id, downloadArgs, loadedPath, quality, onProgress, logger, signal);
-      else await this.downloadWithRetry(downloadArgs, loadedPath, format, options, info.title, onProgress, logger, signal);
+      if (info.isLive) await this.recordStream(run, downloadArgs, loadedPath);
+      else await this.downloadWithRetry(run, downloadArgs, loadedPath, info.title);
       if (options.asGif) {
         onProgress({ stage: "converting", messageKey: "job.makingGif", progress: null });
         await convertToGif(loadedPath, filePath);
         signal?.throwIfAborted();
       }
-      if (options.evenLoudness && format === "audio") await this.evenOut(filePath, quality, onProgress, logger, signal);
+      if (options.evenLoudness && format === "audio") await this.evenOut(run, filePath);
 
       const sizeMB = BasePlatform.fileSizeMB(filePath);
       logger.section("RESULT");
       logger.line(`SUCCESS after ${BasePlatform.elapsedSince(startedAt)} total, file=${filePath} size=${sizeMB}MB`);
       const resolution = format === "video" ? await readResolution(filePath) : null;
-      const tracks = options.splitChapters ? await this.split(filePath, chaptersPath, info.title, onProgress, logger, signal) : undefined;
+      const tracks = options.splitChapters ? await this.split(run, filePath, chaptersPath, info.title) : undefined;
       if (tracks) deleteDownloadFiles(id);
       return { id, title: info.title, ext, uploader: info.uploader, uploadDate: info.uploadDate, resolution, tracks };
     } catch (err) {
@@ -299,13 +311,14 @@ export abstract class BasePlatform implements Platform {
   }
 
   /** The lookup of a download, waiting for the connection if need be, and noted in its log. */
-  private async lookUpForDownload(onProgress: (update: ProgressUpdate) => void, logger: DownloadLogger, signal?: AbortSignal): Promise<VideoInfo> {
+  private async lookUpForDownload(run: DownloadRun): Promise<VideoInfo> {
+    const { onProgress, logger, signal } = run;
     onProgress({ stage: "fetching_info", messageKey: "job.fetchingInfo", progress: null });
     logger.section("FETCH INFO");
     if (hasCachedInfo(this.url)) logger.line("metadata reused from an earlier lookup");
     else logger.command(this.infoArgs());
     const infoStartedAt = Date.now();
-    const info = await this.whenOnline(() => this.lookUpInfo(), onProgress, logger, signal);
+    const info = await this.whenOnline(run, () => this.lookUpInfo());
     signal?.throwIfAborted();
     logger.line(`resolved in ${BasePlatform.elapsedSince(infoStartedAt)}`);
     logger.line(
@@ -315,15 +328,7 @@ export abstract class BasePlatform implements Platform {
   }
 
   /** Records a live stream until it ends or is ended. There is no second attempt: that would begin again, over what is there. */
-  private async recordStream(
-    id: string,
-    downloadArgs: string[],
-    filePath: string,
-    quality: string,
-    onProgress: (update: ProgressUpdate) => void,
-    logger: DownloadLogger,
-    signal?: AbortSignal
-  ): Promise<void> {
+  private async recordStream({ id, quality, onProgress, logger, signal }: DownloadRun, downloadArgs: string[], filePath: string): Promise<void> {
     logger.section("RECORDING");
     const finishing: ProgressUpdate = { stage: "converting", messageKey: "job.finishingRecording", progress: null };
     // One from before a restart of the server is finished instead: a new one would begin again over it.
@@ -348,13 +353,7 @@ export abstract class BasePlatform implements Platform {
   }
 
   /** The file is good without it too, so a failure is only noted down. */
-  private async evenOut(
-    filePath: string,
-    quality: string,
-    onProgress: (update: ProgressUpdate) => void,
-    logger: DownloadLogger,
-    signal?: AbortSignal
-  ): Promise<void> {
+  private async evenOut({ quality, onProgress, logger, signal }: DownloadRun, filePath: string): Promise<void> {
     onProgress({ stage: "converting", messageKey: "job.eveningLoudness", progress: null });
     try {
       logger.line(`loudness changed by ${await evenOutLoudness(filePath, quality)} dB`);
@@ -365,14 +364,7 @@ export abstract class BasePlatform implements Platform {
   }
 
   /** One file per chapter, or undefined if there is nothing to split. */
-  private async split(
-    filePath: string,
-    chaptersPath: string,
-    title: string,
-    onProgress: (update: ProgressUpdate) => void,
-    logger: DownloadLogger,
-    signal?: AbortSignal
-  ): Promise<Track[] | undefined> {
+  private async split({ onProgress, logger, signal }: DownloadRun, filePath: string, chaptersPath: string, title: string): Promise<Track[] | undefined> {
     const chapters = readChapters(chaptersPath);
     // Whatever is named after the download counts as its result.
     fs.rmSync(chaptersPath, { force: true });
@@ -383,12 +375,7 @@ export abstract class BasePlatform implements Platform {
   }
 
   /** Runs `attempt`, waiting for the connection as long as the server is offline. */
-  private whenOnline<T>(
-    attempt: () => Promise<T>,
-    onProgress: (update: ProgressUpdate) => void,
-    logger: DownloadLogger,
-    signal?: AbortSignal
-  ): Promise<T> {
+  private whenOnline<T>({ onProgress, logger, signal }: DownloadRun, attempt: () => Promise<T>): Promise<T> {
     const reportWaiting = () => {
       logger.line("no connection, waiting for it");
       onProgress({ stage: "waiting", messageKey: "job.waiting", progress: null });
@@ -401,16 +388,8 @@ export abstract class BasePlatform implements Platform {
    * a fixed delay in between. A permanent failure (per isRetryableError()) or a cancelled download
    * is never retried.
    */
-  private async downloadWithRetry(
-    downloadArgs: string[],
-    filePath: string,
-    format: MediaFormat,
-    { clip }: DownloadOptions,
-    title: string,
-    onProgress: (update: ProgressUpdate) => void,
-    logger: DownloadLogger,
-    signal?: AbortSignal
-  ): Promise<void> {
+  private async downloadWithRetry(run: DownloadRun, downloadArgs: string[], filePath: string, title: string): Promise<void> {
+    const { format, options: { clip }, onProgress, logger, signal } = run;
     let hasStartedOver = false;
     const handleLine = (line: string) => {
       logger.line(line);
@@ -437,7 +416,7 @@ export abstract class BasePlatform implements Platform {
         return runYtDlp(downloadArgs, handleLine, signal);
       };
       try {
-        await this.whenOnline(runAttempt, onProgress, logger, signal);
+        await this.whenOnline(run, runAttempt);
         return;
       } catch (err) {
         if (isOnlySponsorBlockMissing(err) && fs.existsSync(filePath)) {
