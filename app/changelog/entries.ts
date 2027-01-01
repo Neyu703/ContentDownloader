@@ -9,6 +9,18 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.36.0",
+    date: "2027-01-01",
+    notes: {
+      de: [
+        "Laufende Downloads verbrauchen am Handy weniger Akku: Benachrichtigung und App werden seltener aktualisiert, solange niemand hinschaut.",
+      ],
+      en: [
+        "Running downloads use less battery on the phone: the notification and the app are updated less often while nobody is looking.",
+      ],
+    },
+  },
+  {
     version: "1.35.0",
     date: "2027-01-01",
     notes: {
