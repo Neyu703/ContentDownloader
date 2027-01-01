@@ -8,6 +8,7 @@ import type { JobListState } from "../hooks/useJobList";
 import { useColumns } from "../hooks/useColumns";
 import { useIsFirstStart } from "../hooks/useIsFirstStart";
 import { isActivePhase, isFinishedPhase } from "../lib/format";
+import { Enter } from "../motion/Enter";
 import { useStyles } from "../styles/useStyles";
 import { FirstSteps } from "./FirstSteps";
 import { JobGroupRow } from "./JobGroupRow";
@@ -31,6 +32,7 @@ export function JobList({
   onRetryAll,
   onSaveZip,
   columns,
+  fillsHeight,
 }: {
   list: JobListState;
   sharingId: string | null;
@@ -40,6 +42,8 @@ export function JobList({
   /** Web only, see `saveAsZip`. */
   onSaveZip: (finished: JobState[], title: string) => void;
   columns: number;
+  /** Desktop: the panel reaches down to the end of the window, and an empty one offers a place to drop a link. */
+  fillsHeight?: boolean;
 }) {
   const styles = useStyles();
   const { t: translate } = useTranslation();
@@ -112,8 +116,14 @@ export function JobList({
     );
   };
 
+  const emptyState = (
+    <EmptyState icon="cloud-download-outline" title={translate("home.empty")}>
+      {isFirstStart ? <FirstSteps /> : translate(fillsHeight ? "home.emptyHintDesktop" : "home.emptyHint")}
+    </EmptyState>
+  );
+
   return (
-    <View style={styles.panel}>
+    <View style={[styles.panel, fillsHeight && styles.downloadsFill]}>
       <View style={styles.downloadsHeader}>
         <Text style={styles.downloadsTitle} accessibilityRole="header">
           {translate("home.downloadsTitle")}
@@ -145,11 +155,15 @@ export function JobList({
           </View>
         ))}
       </View>
-      <Fold isOpen={visibleJobs.length === 0} startsOpen>
-        <EmptyState icon="cloud-download-outline" title={translate("home.empty")}>
-          {isFirstStart ? <FirstSteps /> : translate("home.emptyHint")}
-        </EmptyState>
-      </Fold>
+      {fillsHeight && visibleJobs.length === 0 ? (
+        <Enter fromY={12} style={styles.downloadsDropZone}>
+          {emptyState}
+        </Enter>
+      ) : (
+        <Fold isOpen={visibleJobs.length === 0} startsOpen>
+          {emptyState}
+        </Fold>
+      )}
       <Fold isOpen={list.cancelledCount > 0}>
         <View style={styles.downloadsFooter}>
           <UndoBar onUndo={list.undoCancelAll}>{translate("home.cancelledAll", { count: list.cancelledCount })}</UndoBar>

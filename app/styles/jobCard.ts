@@ -16,6 +16,20 @@ export function makeJobCardStyles(colors: ThemeColors, scale = 1) {
       paddingLeft: 16,
       paddingRight: 8,
     },
+    // Desktop: down to the end of the window.
+    downloadsFill: {
+      flexGrow: 1,
+    },
+    downloadsDropZone: {
+      flexGrow: 1,
+      justifyContent: "center",
+      margin: 16,
+      marginTop: 0,
+      borderWidth: 1.5,
+      borderStyle: "dashed",
+      borderColor: colors.borderStrong,
+      borderRadius: 12,
+    },
     downloadsTitle: {
       color: colors.textPrimary,
       fontSize: 17,

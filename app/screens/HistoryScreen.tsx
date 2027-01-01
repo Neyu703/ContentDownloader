@@ -9,6 +9,7 @@ import { HistoryRow, type HistoryRowActions } from "../components/HistoryRow";
 import { MediaActionsSheet } from "../components/MediaActionsSheet";
 import { useAndroidBack } from "../hooks/useAndroidBack";
 import { useBackup } from "../hooks/useBackup";
+import { countColumns, useDesktop } from "../hooks/useDesktop";
 import { useStableActions } from "../hooks/useStableActions";
 import { downloader } from "../downloader";
 import { appendHistoryEntries, loadHistory, removeHistoryEntries, setHistoryEntriesPinned, type HistoryEntry } from "../lib/downloadHistory";
@@ -22,6 +23,9 @@ import { MAX_TITLE_SCALE } from "../styles/settings";
 import { useStyles } from "../styles/useStyles";
 import { useTopInset } from "../styles/useInsets";
 import { useTheme } from "../theme/ThemeContext";
+
+const DESKTOP_TILE_WIDTH = 380;
+const DESKTOP_MAX_COLUMNS = 5;
 
 export function HistoryScreen() {
   const styles = useStyles();
@@ -45,6 +49,9 @@ export function HistoryScreen() {
   const [leavingIds, setLeavingIds] = useState<ReadonlySet<string>>(new Set());
   const [restoredIds, setRestoredIds] = useState<ReadonlySet<string>>(new Set());
   const topInset = useTopInset();
+  // A desktop window shows the entries as tiles side by side.
+  const { isDesktop, contentWidth, fontScale } = useDesktop();
+  const columns = isDesktop ? countColumns(contentWidth, DESKTOP_TILE_WIDTH, fontScale, DESKTOP_MAX_COLUMNS) : 1;
   const matches = useMemo(() => filterHistory(searchHistory(entries, query), filter), [entries, query, filter]);
   const sites = useMemo(() => sitesOf(entries), [entries]);
   // Only what is on the list counts: nothing may happen to an entry that a filter hides.
@@ -175,7 +182,7 @@ export function HistoryScreen() {
   });
   const isAllSelected = selectedEntries.length === matches.length;
   const header = (
-    <View style={styles.historyHeader}>
+    <View style={[styles.historyHeader, isDesktop && styles.historyHeaderDesktop]}>
       <View style={styles.historyTitleRow}>
         <Text style={styles.settingsTitle} maxFontSizeMultiplier={MAX_TITLE_SCALE} accessibilityRole="header">
           {isSelecting ? translate("history.selected", { count: selectedEntries.length }) : translate("history.title")}
@@ -239,7 +246,11 @@ export function HistoryScreen() {
     <View style={styles.settingsPage}>
       <FlatList
         testID="history-list"
-        style={styles.settingsColumn}
+        // A list cannot change its number of columns once it is there.
+        key={columns}
+        numColumns={columns}
+        columnWrapperStyle={columns > 1 ? styles.historyTiles : undefined}
+        style={[styles.settingsColumn, isDesktop && styles.historyColumnDesktop]}
         contentContainerStyle={[styles.settingsColumnContent, styles.settingsColumnFill, styles.historyList, { paddingTop: 24 + topInset }, isSelecting && styles.historyListAboveBar]}
         keyboardShouldPersistTaps="handled"
         data={matches}
@@ -253,7 +264,7 @@ export function HistoryScreen() {
               action={activeFilters.length > 0 && <Button onClick={() => setFilter(NO_FILTER)}>{translate("history.clearFilters")}</Button>}
             />
           ) : (
-            <View style={styles.panel}>
+            <View style={[styles.panel, isDesktop && styles.historyEmptyDesktop]}>
               <EmptyState
                 icon="time-outline"
                 title={translate("history.empty")}
@@ -285,6 +296,7 @@ export function HistoryScreen() {
             isSubmitting={redownloadingId === item.id}
             isLocked={redownloadingId !== null}
             isSelected={selectedIds?.has(item.id)}
+            tileColumns={isDesktop ? columns : undefined}
             actions={rowActions}
           />
         )}

@@ -61,6 +61,14 @@ export function makeLayoutStyles(colors: ThemeColors, isBackgroundActive: boolea
     homeTwoColumns: {
       maxWidth: 1100,
     },
+    // A desktop window: the downloads take all the width and height that the form leaves.
+    homeDesktopDownloads: {
+      maxWidth: "100%",
+    },
+    homeDesktopContent: {
+      maxWidth: "100%",
+      flexGrow: 1,
+    },
     label: {
       fontSize: 13,
       color: colors.textSecondary,

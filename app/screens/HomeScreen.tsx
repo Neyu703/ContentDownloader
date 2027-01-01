@@ -16,6 +16,7 @@ import { PlaylistQuestion } from "../components/PlaylistQuestion";
 import { ReportButton } from "../components/ReportButton";
 import { ShareSheet, type SharedLink } from "../components/ShareSheet";
 import { UpdateNotice } from "../components/UpdateNotice";
+import { countColumns, useDesktop } from "../hooks/useDesktop";
 import { useDownloadForm } from "../hooks/useDownloadForm";
 import { useHomeScroll } from "../hooks/useHomeScroll";
 import { useIncomingLink } from "../hooks/useIncomingLink";
@@ -39,6 +40,10 @@ const canScroll = (isItsTurn: boolean) => isItsTurn || Platform.OS === "web";
 const WIDE_LAYOUT_BREAKPOINT = 840;
 /** From here on two downloads fit next to each other beside the form. */
 const TWO_COLUMNS_BREAKPOINT = 1240;
+/** On a desktop the form keeps its width and the downloads get the rest, minus both paddings. */
+const DESKTOP_FORM_SPACE = 468;
+const DESKTOP_COLUMN_WIDTH = 360;
+const DESKTOP_MAX_COLUMNS = 4;
 
 export function HomeScreen() {
   const styles = useStyles();
@@ -52,7 +57,11 @@ export function HomeScreen() {
   const { width, fontScale } = useWindowDimensions();
   const isWide = width >= WIDE_LAYOUT_BREAKPOINT;
   // Large text needs the whole width for one download.
-  const hasTwoColumns = width / fontScale >= TWO_COLUMNS_BREAKPOINT;
+  const { isDesktop, contentWidth } = useDesktop();
+  const columns = isDesktop
+    ? countColumns(contentWidth - DESKTOP_FORM_SPACE, DESKTOP_COLUMN_WIDTH, fontScale, DESKTOP_MAX_COLUMNS)
+    : width / fontScale >= TWO_COLUMNS_BREAKPOINT ? 2 : 1;
+  const hasTwoColumns = !isDesktop && columns === 2;
   const scroll = useHomeScroll(isWide);
   const topInset = useTopInset();
 
@@ -165,8 +174,12 @@ export function HomeScreen() {
         </ScrollView>
         <ScrollView
           {...scroll.downloads}
-          style={isWide ? [styles.homeWideDownloads, hasTwoColumns && styles.homeTwoColumns] : styles.homeSection}
-          contentContainerStyle={isWide ? [contentStyle, hasTwoColumns && styles.homeTwoColumns] : styles.homeSectionContent}
+          style={isWide ? [styles.homeWideDownloads, hasTwoColumns && styles.homeTwoColumns, isDesktop && styles.homeDesktopDownloads] : styles.homeSection}
+          contentContainerStyle={
+            isWide
+              ? [contentStyle, hasTwoColumns && styles.homeTwoColumns, isDesktop && styles.homeDesktopContent]
+              : styles.homeSectionContent
+          }
           scrollEnabled={canScroll(isWide)}
           keyboardShouldPersistTaps="handled"
         >
@@ -176,7 +189,8 @@ export function HomeScreen() {
             actions={jobActions}
             onRetryAll={form.retryAll}
             onSaveZip={(jobs, title) => changeJob(downloader.saveAsZip!(jobs, title))}
-            columns={hasTwoColumns ? 2 : 1}
+            columns={columns}
+            fillsHeight={isDesktop}
           />
         </ScrollView>
       </ScrollView>

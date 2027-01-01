@@ -40,6 +40,7 @@ export const de = {
     downloadsTitle: "Downloads",
     empty: "Noch keine Downloads",
     emptyHint: "Füge einen Link ein oder such nach einem Titel. Es klappt mit YouTube, TikTok, Instagram, SoundCloud und mehr.",
+    emptyHintDesktop: "Füg einen Link mit Strg+V ein oder zieh ihn in dieses Fenster. Geht mit YouTube, TikTok, Instagram, SoundCloud und mehr.",
     previewFailed: "Dazu gibt es gerade keine Vorschau. Herunterladen kannst du trotzdem.",
     willConvert: "„Überall abspielbar“ ist an: Dieses Video wird nach dem Laden umgewandelt. Das dauert länger.",
     isReduced: "Überall abspielbar gibt es dieses Video nur bis {{resolution}}p. In den Einstellungen kannst du das ändern.",
