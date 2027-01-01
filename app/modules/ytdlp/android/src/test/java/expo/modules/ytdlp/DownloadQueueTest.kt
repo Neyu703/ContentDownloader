@@ -1250,6 +1250,13 @@ class DownloadQueueTest {
     }
 
     @Test
+    fun `a download cancelled before it took its first step gives its slot back`() {
+        repeat(50) { DownloadQueue.cancel(enqueueKnown("v$it")) }
+
+        waitUntil { (privateField("runningIds").get(DownloadQueue) as Set<*>).isEmpty() }
+    }
+
+    @Test
     fun `changes from several threads at once all end up stored`() {
         // Made by whoever comes first, as a download may be stopped before it got to the engine.
         val gates = java.util.concurrent.ConcurrentHashMap<String, CountDownLatch>()
