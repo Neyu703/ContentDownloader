@@ -50,7 +50,7 @@ class DownloadNotificationPresenter(private val context: Context) {
             if (queuedCount > 0) append(" · ${context.getString(R.string.notification_queue_suffix, queuedCount)}")
         }
 
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+        return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
@@ -61,9 +61,8 @@ class DownloadNotificationPresenter(private val context: Context) {
             .setProgress(100, percent, indeterminate)
             .addAction(0, context.getString(R.string.notification_pause), serviceIntent(ACTION_PAUSE_ALL))
             .addAction(0, context.getString(R.string.notification_cancel_all), serviceIntent(ACTION_CANCEL_ALL))
-
-        context.openAppIntent()?.let { builder.setContentIntent(it) }
-        return builder.build()
+            .setContentIntent(context.openAppIntent())
+            .build()
     }
 
     /** Stays behind when everything is paused, so that it can go on without opening the app. */
@@ -79,14 +78,13 @@ class DownloadNotificationPresenter(private val context: Context) {
 
     private fun onHold(title: Int, jobs: List<DownloadJob>): NotificationCompat.Builder {
         val first = jobs.first()
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+        return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_pause)
             .setContentTitle(context.resources.getQuantityString(title, jobs.size, jobs.size))
             .setContentText(context.nameOf(first, first.title))
             .setAutoCancel(true)
             .setSilent(true)
-        context.openAppIntent()?.let { builder.setContentIntent(it) }
-        return builder
+            .setContentIntent(context.openAppIntent())
     }
 
     fun phaseLabel(phase: JobPhase): String = when (phase) {

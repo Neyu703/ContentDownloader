@@ -140,10 +140,6 @@ class DownloadService : Service() {
     private fun buildNotification(): Notification =
         notificationPresenter.build(DownloadQueue.activeJob(), DownloadQueue.queuedCount())
 
-    internal fun phaseLabel(phase: JobPhase): String = notificationPresenter.phaseLabel(phase)
-
-    internal fun setupPhaseLabel(phase: SetupPhase): String = notificationPresenter.setupPhaseLabel(phase)
-
     companion object {
         fun start(context: Context) {
             val intent = Intent(context, DownloadService::class.java)
