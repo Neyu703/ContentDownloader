@@ -171,7 +171,7 @@ By default only the computer itself reaches the server. To open Reaper on other 
 
 1. Export the web app once, so that the server can hand it out: `pnpm build:web`. Repeat this after an update.
 2. Start the server with `pnpm dev:server` and open <http://localhost:3001> on the computer.
-3. Switch on **Settings → Access on your Wi-Fi → Allow other devices** and scan the QR code with the phone. Or open the shown address and type the code. The server prints both in its terminal too.
+3. Switch on **Settings → Advanced → Access on your Wi-Fi → Allow other devices** and scan the QR code with the phone. Or open the shown address and type the code. The server prints both in its terminal too.
 
 How the access is protected:
 
@@ -195,13 +195,13 @@ $env:SERVER_KEY = "a-long-random-key"; pnpm dev:server   # PowerShell
 SERVER_KEY=a-long-random-key pnpm dev:server            # bash; `docker compose` passes it through too
 ```
 
-Then enter the same key in the web app under **Settings → Server key**; it is stored in that browser only and is not part of any build. Every API request needs it, except `/api/ping` and the download links: a browser opens those itself and can't add a header, and their random id is only handed out to requests that had the key.
+Then enter the same key in the web app under **Settings → Advanced → Server key**; it is stored in that browser only and is not part of any build. Every API request needs it, except `/api/ping` and the download links: a browser opens those itself and can't add a header, and their random id is only handed out to requests that had the key.
 
 With `HOST` (for example `HOST=0.0.0.0` in a container) the server listens on that address for everyone who reaches it. Set `SERVER_KEY` then; the access described above is not available in this case.
 
 ## When the server acts up
 
-- **Settings → Download engine** shows whether yt-dlp, ffmpeg and the YouTube token are there. `GET /api/status` returns the same as JSON, with the running time, the free space and the number of jobs.
+- **Settings → Advanced → Download engine** shows whether yt-dlp, ffmpeg and the YouTube token are there. `GET /api/status` returns the same as JSON, with the running time, the free space and the number of jobs.
 - `app/server/data/server.log` holds one JSON object per line about the server itself: start, updates, failures. At 1 MB it becomes `server.old.log`. Each download has a log of its own in `app/server/logs/`.
 - The list of downloads survives a restart (`data/jobs.json`): what was running goes on where yt-dlp can pick it up, and finished files stay available for their six hours.
 

@@ -1,5 +1,5 @@
 import type { ContextType } from "react";
-import { BackHandler, Platform } from "react-native";
+import { BackHandler, Platform, ScrollView } from "react-native";
 import { NavigationContext } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
@@ -99,6 +99,10 @@ function renderSettings() {
 }
 
 
+const openAdvanced = () => fireEvent.press(screen.getByText("Erweitert"));
+const back = (to = "Einstellungen") => fireEvent.press(screen.getByRole("button", { name: `Zurück zu ${to}` }));
+const search = (query: string) => fireEvent.changeText(screen.getByLabelText("Einstellungen durchsuchen"), query);
+
 beforeEach(async () => {
   await AsyncStorage.clear();
   mockDownloader = makeDownloader();
@@ -143,6 +147,7 @@ describe("SettingsScreen Wi-Fi only", () => {
 describe("SettingsScreen downloads at once", () => {
   async function openSheet() {
     await renderSettings();
+    await openAdvanced();
     await fireEvent.press(await screen.findByLabelText(/Gleichzeitige Downloads/));
   }
 
@@ -164,6 +169,7 @@ describe("SettingsScreen downloads at once", () => {
 
   it("is left out with an older server", async () => {
     await renderSettings();
+    await openAdvanced();
     expect(screen.queryByText("Gleichzeitige Downloads")).toBeNull();
   });
 });
@@ -172,6 +178,7 @@ it("SettingsScreen switches the vibration off on Android", async () => {
   const initialOS = Platform.OS;
   Platform.OS = "android";
   await renderSettings();
+  await openAdvanced();
   const row = screen.getByRole("switch", { name: /Vibrieren/ });
   expect(row).toBeChecked();
   await fireEvent.press(row);
@@ -198,6 +205,7 @@ describe("SettingsScreen help", () => {
 
   it("shows which yt-dlp is in use", async () => {
     await renderSettings();
+    await openAdvanced();
     expect(screen.queryByText("Fehlerbericht")).toBeNull();
     await fireEvent.press(screen.getByText("Download-Engine"));
     expect(await screen.findByText("2026.12.12")).toBeTruthy();
@@ -207,6 +215,7 @@ describe("SettingsScreen help", () => {
   it("passes on the log on Android", async () => {
     mockDownloader = makeDownloader({ saveDebugLog: jest.fn() });
     await renderSettings();
+    await openAdvanced();
     await fireEvent.press(screen.getByText("Fehlerbericht"));
     expect(screen.getByText("Als Datei speichern")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText("Schließen"));
@@ -423,7 +432,7 @@ describe("SettingsScreen", () => {
 
   it("groups its entries under section headers", async () => {
     await renderSettings();
-    for (const header of ["Allgemein", "Darstellung", "Downloads", "Info"]) {
+    for (const header of ["Darstellung", "Downloads", "Info"]) {
       expect(screen.getByText(header)).toBeTruthy();
     }
   });
@@ -512,6 +521,7 @@ describe("SettingsScreen server key", () => {
     jest.mocked(useAppInstall).mockReturnValue(install);
     Object.assign(globalThis, { window: Object.assign(globalThis.window ?? {}, { location: { origin: "https://example.com", pathname: "/" } }) });
     await renderSettings();
+    await openAdvanced();
     await fireEvent.press(await screen.findByLabelText("Link aus dem Browser senden"));
     expect(screen.getByText("An Reaper senden")).toBeTruthy();
     await fireEvent.press(screen.getAllByLabelText("Schließen").at(-1)!);
@@ -524,6 +534,7 @@ describe("SettingsScreen server key", () => {
   it("opens the access for the home network on the computer itself", async () => {
     mockDownloader = makeDownloader({ getServerAccess: jest.fn().mockResolvedValue("local"), getWifiStatus: jest.fn(() => new Promise(() => {})) });
     await render(<SettingsScreen />);
+    await openAdvanced();
     await fireEvent.press(await screen.findByLabelText("Zugriff im WLAN"));
     expect(mockDownloader.getWifiStatus).toHaveBeenCalled();
     await fireEvent.press(screen.getByLabelText("Schließen"));
@@ -533,7 +544,8 @@ describe("SettingsScreen server key", () => {
   it("leaves managing the server out on another device", async () => {
     mockDownloader = makeDownloader({ getServerAccess: jest.fn().mockResolvedValue("paired"), setServerKey: jest.fn() });
     await render(<SettingsScreen />);
-    await waitFor(() => expect(screen.queryByText("YouTube-Cookies")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Logins für Seiten")).toBeNull());
+    await openAdvanced();
     expect(screen.queryByText("Server-Schlüssel")).toBeNull();
     expect(screen.queryByText("Zugriff im WLAN")).toBeNull();
   });
@@ -546,6 +558,7 @@ describe("SettingsScreen server key", () => {
       </ThemeProvider>
     );
 
+    await openAdvanced();
     await fireEvent.press(screen.getByText("Server-Schlüssel"));
     await waitFor(() => expect(screen.getByText("Kein Schlüssel gespeichert.")).toBeTruthy());
 
@@ -560,6 +573,7 @@ describe("SettingsScreen backup", () => {
   it("exports and says when that fails", async () => {
     jest.mocked(saveTextFile).mockRejectedValueOnce(new Error("no share sheet"));
     await renderSettings();
+    await openAdvanced();
     await fireEvent.press(screen.getByText("Exportieren"));
     expect(await screen.findByText("Export fehlgeschlagen.")).toBeTruthy();
   });
@@ -569,7 +583,11 @@ describe("SettingsScreen backup", () => {
     const text = JSON.stringify({ app: "reaper", version: 2, entries: [], settings: { palette: "nord", language: "en" } });
     global.fetch = jest.fn().mockResolvedValue({ text: async () => text }) as never;
     await renderSettings();
+    await openAdvanced();
     await fireEvent.press(screen.getByText("Importieren"));
+    expect(await screen.findByText("Einstellungen übernommen.")).toBeTruthy();
+    // The restored language is English by now.
+    await fireEvent.press(screen.getByRole("button", { name: "Back to Settings" }));
     expect(await screen.findByText("Nord")).toBeTruthy();
     expect(await screen.findByText("English")).toBeTruthy();
   });
@@ -578,13 +596,14 @@ describe("SettingsScreen backup", () => {
 describe("files", () => {
   it("shows the chosen options in the list and opens their pages", async () => {
     await renderSettings();
+    await openAdvanced();
     await fireEvent.press(screen.getByRole("switch", { name: "Überall abspielbar" }));
     expect(JSON.parse((await AsyncStorage.getItem("contentdownloader.downloadOptions"))!)).toMatchObject({ playsEverywhere: true });
     await fireEvent.press(screen.getByRole("switch", { name: "Gleiche Lautstärke" }));
     expect(JSON.parse((await AsyncStorage.getItem("contentdownloader.downloadOptions"))!)).toMatchObject({ isLoudnessEven: true });
     await fireEvent.press(screen.getByText("Werbung im Video entfernen"));
     await fireEvent.press(screen.getByRole("switch", { name: "Werbung im Video entfernen" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Zurück zu Einstellungen" }));
+    await back("Erweitert");
     expect(screen.getByText("An")).toBeTruthy();
     await fireEvent.press(screen.getByText("Dateinamen"));
     expect(screen.getByTestId("file-name-example")).toBeTruthy();
@@ -632,5 +651,191 @@ describe("presets", () => {
     await fireEvent.press(screen.getByText("Voreinstellungen"));
     await fireEvent.press(screen.getByText("Neue Voreinstellung"));
     expect(screen.queryByLabelText("Unterordner")).toBeNull();
+  });
+});
+
+describe("SettingsScreen search", () => {
+  const switchNamed = (name: string) => screen.getByRole("switch", { name });
+
+  it("shows the hits with where they belong, and switches right there", async () => {
+    await renderSettings();
+    await search("abspielbar");
+    expect(screen.getByText("1 Treffer")).toBeTruthy();
+    expect(screen.getByText("Erweitert › Videos")).toBeTruthy();
+    expect(screen.getByText(/„Überall abspielbar“ lädt Videos/)).toBeTruthy();
+    expect(screen.queryByText("Darstellung")).toBeNull();
+    await fireEvent.press(switchNamed("Überall abspielbar"));
+    await waitFor(() => expect(switchNamed("Überall abspielbar")).toBeChecked());
+  });
+
+  it("finds by keyword and by a choice's name, without the footers of the groups", async () => {
+    await renderSettings();
+    await search("sponsorblock");
+    expect(screen.getByText("Werbung im Video entfernen")).toBeTruthy();
+    expect(screen.queryByText(/lädt Videos mit H.264/)).toBeNull();
+    await search("dracula");
+    expect(screen.getByText("Farbthema")).toBeTruthy();
+    await search("erweitert");
+    expect(screen.getByRole("button", { name: "Erweitert" })).toBeTruthy();
+    await search("version");
+    expect(screen.getByText("Info")).toBeTruthy();
+  });
+
+  it("lists the parts of a page, which open it", async () => {
+    await renderSettings();
+    await search("hell oder dunkel");
+    expect(screen.getByText("Darstellung › Farbthema")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Hell oder dunkel" }));
+    expect(screen.getByRole("radio", { name: "Dracula, nur dunkel" })).toBeTruthy();
+    await back();
+    expect(screen.getByText("Darstellung › Farbthema")).toBeTruthy();
+    expect(screen.getByLabelText("Einstellungen durchsuchen").props.value).toBe("hell oder dunkel");
+  });
+
+  it("opens a sheet from its part", async () => {
+    mockDownloader = makeDownloader({ getKeepDays: jest.fn().mockResolvedValue(0) });
+    await renderSettings();
+    await search("automatisch löschen");
+    expect(screen.getByText("Downloads › Speicher")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Beendete Downloads automatisch löschen" }));
+    expect(await screen.findByText("3.0 MB")).toBeTruthy();
+  });
+
+  it("leaves out what does not apply here", async () => {
+    mockDownloader = makeDownloader({ getServerAccess: jest.fn().mockResolvedValue("paired"), setServerKey: jest.fn() });
+    await renderSettings();
+    await search("vibrieren");
+    expect(screen.queryByRole("switch")).toBeNull();
+    await search("server");
+    expect(screen.queryByText("Server-Schlüssel")).toBeNull();
+    await search("automatisch löschen");
+    expect(screen.queryByText("Beendete Downloads automatisch löschen")).toBeNull();
+    await search("aktualisieren");
+    expect(screen.queryByText("Jetzt aktualisieren")).toBeNull();
+  });
+
+  it("offers the engine's update and the own picture where there are any", async () => {
+    await renderSettings();
+    await search("aktualisieren");
+    expect(screen.getByText("Erweitert › Download-Engine")).toBeTruthy();
+    await search("eigenes bild");
+    expect(screen.queryByRole("button", { name: "Eigenes Bild" })).toBeNull();
+  });
+
+  it("says when nothing matches and empties the search", async () => {
+    await renderSettings();
+    await search("xylophon");
+    expect(screen.getByText("Nichts zu „xylophon“ gefunden")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Suche leeren"));
+    expect(screen.getByText("Darstellung")).toBeTruthy();
+  });
+
+  it("shows how the export went, also among the results and when they change to none", async () => {
+    jest.mocked(saveTextFile).mockRejectedValueOnce(new Error("no share sheet"));
+    await renderSettings();
+    await search("exportieren");
+    await fireEvent.press(screen.getByRole("button", { name: "Exportieren" }));
+    expect(await screen.findByText("Export fehlgeschlagen.")).toBeTruthy();
+    await search("xylophon");
+    expect(screen.queryByText("Export fehlgeschlagen.")).toBeNull();
+  });
+
+  it("shows the message of an import started from the results", async () => {
+    jest.mocked(DocumentPicker.getDocumentAsync).mockResolvedValue({ canceled: false, assets: [{ uri: "file:///x.json" }] } as never);
+    const text = JSON.stringify({ app: "reaper", version: 2, entries: [], settings: { palette: "nord" } });
+    global.fetch = jest.fn().mockResolvedValue({ text: async () => text }) as never;
+    await renderSettings();
+    await search("importieren");
+    await fireEvent.press(screen.getByRole("button", { name: "Importieren" }));
+    expect(await screen.findByText("Einstellungen übernommen.")).toBeTruthy();
+
+    // A restored language leaves the typed words without a hit; the message stays all the same.
+    await act(async () => void (await i18n.changeLanguage("en")));
+    expect(screen.getByText("Nothing found for “importieren”")).toBeTruthy();
+    expect(screen.getByText("Einstellungen übernommen.")).toBeTruthy();
+  });
+});
+
+describe("SettingsScreen trail", () => {
+  it("leads back from a page of the advanced page to it, then to the list", async () => {
+    await renderSettings();
+    await openAdvanced();
+    await fireEvent.press(screen.getByText("Dateinamen"));
+    await back("Erweitert");
+    expect(screen.getByText("Dateien und Ablauf")).toBeTruthy();
+    await back();
+    expect(screen.getByText("Darstellung")).toBeTruthy();
+  });
+
+  it("keeps list and page side by side, with a way back only from a page below another", async () => {
+    mockDimensions.mockReturnValue({ width: 1280, height: 800, scale: 1, fontScale: 1 });
+    await renderSettings();
+    expect(screen.getByRole("button", { name: /Farbthema/ }).props["aria-current"]).toBe("page");
+    await openAdvanced();
+    expect(screen.queryByRole("button", { name: /^Zurück/ })).toBeNull();
+    await fireEvent.press(screen.getByText("Dateinamen"));
+    expect(screen.getByRole("button", { name: "Erweitert" }).props["aria-current"]).toBe("page");
+    await back("Erweitert");
+    expect(screen.getByText("Dateien und Ablauf")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Zurück/ })).toBeNull();
+  });
+
+  it("comes back to where the list and the advanced page were left, and opens pages at their top", async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo" as never).mockImplementation((() => {}) as never);
+    const scrollViews = () => screen.root!.queryAll((node) => node.props.onContentSizeChange !== undefined);
+    const scroll = (y: number) => fireEvent.scroll(scrollViews()[0], { nativeEvent: { contentOffset: { y } } });
+    const resize = () => act(async () => scrollViews()[0].props.onContentSizeChange(390, 2000));
+
+    await renderSettings();
+    await resize();
+    await scroll(120);
+    await openAdvanced();
+    await resize();
+    await scroll(300);
+    await fireEvent.press(screen.getByText("Dateinamen"));
+    await scroll(50);
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    await back("Erweitert");
+    await resize();
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 300, animated: false });
+    await resize();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+
+    await back();
+    await resize();
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 120, animated: false });
+
+    await openAdvanced();
+    await resize();
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    scrollTo.mockRestore();
+  });
+});
+
+describe("SettingsScreen back on Android with a search", () => {
+  let handlers: (() => boolean | null | undefined)[] = [];
+
+  beforeEach(() => {
+    jest.replaceProperty(Platform, "OS", "android");
+    jest.spyOn(BackHandler, "addEventListener").mockImplementation((_event, handler) => {
+      handlers.push(handler as () => boolean);
+      return { remove: () => void (handlers = handlers.filter((other) => other !== handler)) };
+    });
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  const pressBack = () => act(async () => void handlers.at(-1)!());
+
+  it("leaves the open page first and then empties the search", async () => {
+    await renderSettings();
+    await search("dateinamen");
+    await fireEvent.press(screen.getByRole("button", { name: /Dateinamen/ }));
+    await pressBack();
+    expect(screen.getByLabelText("Einstellungen durchsuchen").props.value).toBe("dateinamen");
+    await pressBack();
+    expect(screen.getByLabelText("Einstellungen durchsuchen").props.value).toBe("");
+    expect(handlers).toEqual([]);
   });
 });

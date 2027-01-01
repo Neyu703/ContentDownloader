@@ -3,6 +3,7 @@ import { Linking, Platform, View } from "react-native";
 import { UpdateNotice } from "../../components/UpdateNotice";
 import { initI18n } from "../../i18n";
 import { checkNow, setUpdateCheckOn } from "../../lib/updateCheck";
+import { SettingsRow } from "../../settings/SettingsRow";
 import { useUpdateRows } from "../../settings/useUpdateRows";
 
 initI18n("de");
@@ -21,7 +22,13 @@ const answer = (version: string) => ({
 });
 
 function Rows() {
-  return <View>{useUpdateRows()}</View>;
+  const { updateCheck, updateStatus } = useUpdateRows();
+  return (
+    <View>
+      <SettingsRow row={updateCheck} />
+      <SettingsRow row={updateStatus} />
+    </View>
+  );
 }
 
 afterEach(() => {

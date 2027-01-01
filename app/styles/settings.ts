@@ -40,6 +40,10 @@ export function makeSettingsStyles(colors: ThemeColors, isBackgroundActive: bool
       paddingBottom: 24,
       gap: 24,
     },
+    // The groups of the list, or the results of a search in their place.
+    settingsResults: {
+      gap: 24,
+    },
     settingsColumnFill: {
       flexGrow: 1,
     },
