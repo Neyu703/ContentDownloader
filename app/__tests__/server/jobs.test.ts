@@ -179,3 +179,16 @@ describe("scheduled downloads", () => {
     expect(server.getJob("a")).toMatchObject({ stage: "error", errorKey: "errors.invalidUrl" });
   });
 });
+
+it("copies the files of a download that is to be kept, and says where to", async () => {
+  jest.useRealTimers();
+  jest.doMock("../../server/keptFiles.js", () => ({ keepFiles: jest.fn(async (_result: unknown, to: string) => (to === "/x/Channel" ? { folder: "Channel" } : undefined)) }));
+  const { startDownload, getJob } = startServer();
+  const done = { download: jest.fn(async () => ({ id: "r", title: "T", ext: "mp3" })), describeError: jest.fn() } as never;
+  startDownload("kept", { ...REQUEST, saveTo: "/x/Channel" }, done);
+  startDownload("lost", { ...REQUEST, saveTo: "/x/other" }, done);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(getJob("kept")).toMatchObject({ stage: "done", savedTo: { folder: "Channel" } });
+  expect(getJob("lost")).toMatchObject({ stage: "done" });
+  expect(getJob("lost")).not.toHaveProperty("savedTo");
+});

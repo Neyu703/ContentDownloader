@@ -1,5 +1,6 @@
 import { deleteDownloadFiles } from "./downloadFiles.js";
 import { DownloadPausedError, enqueueDownload } from "./downloadQueue.js";
+import { keepFiles } from "./keptFiles.js";
 import { beginScheduled, createJob, finishJob, getJob, type JobRequest, restoreJobs, setStartAt, updateJob } from "./jobStore.js";
 import { log } from "./log.js";
 import type { Platform } from "./platforms/Platform.js";
@@ -10,7 +11,7 @@ function fail(jobId: string, errorKey: string, errorParams?: Record<string, stri
   finishJob(jobId, { stage: "error", messageKey: "job.conversionFailed", progress: null, errorKey, errorParams });
 }
 
-async function run(jobId: string, platform: Platform, { format, quality, options }: JobRequest, signal: AbortSignal): Promise<void> {
+async function run(jobId: string, platform: Platform, { format, quality, options, saveTo }: JobRequest, signal: AbortSignal): Promise<void> {
   // A resumed download goes through the lookup and the first messages again, but it has not lost anything.
   let lastProgress = getJob(jobId)?.progress ?? null;
   const onProgress = (update: ProgressUpdate) => {
@@ -27,7 +28,8 @@ async function run(jobId: string, platform: Platform, { format, quality, options
       createJob(id);
       finishJob(id, { ...done, ...media, tracks: undefined, resultId: id, title });
     }
-    finishJob(jobId, { ...done, ...media, resultId });
+    const savedTo = saveTo === undefined ? undefined : await keepFiles(result, saveTo);
+    finishJob(jobId, { ...done, ...media, resultId, ...(savedTo && { savedTo }) });
   } catch (err) {
     if (err instanceof DownloadPausedError) {
       // Cancelled while it was coming to a stop, when its files could not be deleted yet.

@@ -38,6 +38,7 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Play a finished file right from the list, on Android from the history too
 - Android: a link you have copied is offered when you open the app
 - Pause a download and resume it later from where it stopped (if the source allows it), on Android from the notification too
+- Follow a channel or playlist: new videos are downloaded on their own, checked every six hours (on the web while the server runs; the files are kept in `Downloads/Reaper` on that computer, or where `SUBSCRIPTION_DIR` points)
 - Start a download later at a time of day, and change or cancel it until then (on Android the start can be a few minutes late)
 - Without a connection a download waits and goes on by itself, instead of failing
 - Android: downloads over Wi-Fi only, if you like; they wait for it and go on by themselves, and a single one can still use mobile data

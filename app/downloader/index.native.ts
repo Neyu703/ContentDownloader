@@ -1,8 +1,8 @@
 import { AppState } from "react-native";
 import i18n from "../i18n";
-import Ytdlp, { type NativeEngineStatus, type NativeJob, type NativeState } from "../modules/ytdlp";
+import Ytdlp, { type NativeEngineStatus, type NativeJob, type NativeRequest, type NativeState } from "../modules/ytdlp";
 import { loadDownloadOptions, segmentsToSkip } from "./downloadOptions";
-import type { Downloader, DownloadRequest, EngineStatus, JobState, MediaExt, SearchSite, SetupState, SourceFormat } from "./types";
+import type { Downloader, DownloadRequest, EngineStatus, JobState, MediaExt, MediaFormat, SearchSite, SetupState, SourceFormat, SubscriptionList } from "./types";
 import { mimeTypeForExt, sanitizeFilename, toFileUri } from "../lib/format";
 import { REPORT_FILENAME } from "../lib/report";
 import { displayTitle } from "../lib/title";
@@ -152,7 +152,61 @@ function requestNotifications(): void {
   Ytdlp.requestNotificationPermission().catch(() => {});
 }
 
+/** What the settings say about a download that no form stands behind. */
+async function subscriptionRequest(url: string, format: MediaFormat, quality: string): Promise<NativeRequest> {
+  const options = await loadDownloadOptions();
+  return {
+    url,
+    format,
+    quality,
+    groupId: null,
+    groupTitle: null,
+    title: null,
+    thumbnail: null,
+    uploader: null,
+    duration: null,
+    uploadDate: null,
+    playsEverywhere: options.playsEverywhere,
+    skipSegments: segmentsToSkip(options),
+    nameParts: options.nameParts,
+    position: null,
+    subfolder: null,
+    audioLanguage: null,
+    isPrivate: options.isPrivate,
+    splitChapters: false,
+    clip: null,
+    subtitleLanguage: null,
+    evenLoudness: options.isLoudnessEven,
+    asGif: false,
+    isLive: false,
+    startAt: null,
+  };
+}
+
+async function subscriptionList(): Promise<SubscriptionList> {
+  return { subscriptions: await Ytdlp.getSubscriptions(), folder: null };
+}
+
+/** Runs a change and answers with the list as it is afterwards. */
+async function afterChange(change: Promise<void>): Promise<SubscriptionList> {
+  await withTranslatedErrors(["errors.cannotFollow", "errors.alreadyFollowed", "errors.invalidUrl", "errors.lookupTimedOut", "errors.noConnection"], change);
+  return subscriptionList();
+}
+
 export const downloader: Downloader = {
+  getSubscriptions: subscriptionList,
+  async follow(url, format, quality) {
+    requestNotifications();
+    await ensureInitialized();
+    return afterChange(Ytdlp.follow(await subscriptionRequest(url, format, quality)));
+  },
+  unfollow: (id) => afterChange(Ytdlp.unfollow(id)),
+  changeSubscription: (id, { isPaused, format, quality }) => afterChange(Ytdlp.changeSubscription(id, isPaused ?? null, format ?? null, quality ?? null)),
+  async checkSubscription(id) {
+    await ensureInitialized();
+    return afterChange(Ytdlp.checkSubscription(id));
+  },
+
   subscribe(listener) {
     // Failure here already reaches the UI via the onStateChange event below
     // (native flips setup.phase to "failed" before rethrowing) — swallow it so an init

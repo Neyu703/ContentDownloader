@@ -223,6 +223,7 @@ export function HomeScreen() {
         onSelectOnly={form.playlist.selectOnlyPlaylistEntries}
         onLoadMore={() => void form.playlist.loadMorePlaylistEntries()}
         onConfirm={() => void form.playlist.confirmPlaylistDownload()}
+        onFollow={form.playlist.followPlaylist}
         onCancel={form.playlist.closePlaylistPicker}
       />
     </View>

@@ -22,6 +22,13 @@ jest.mock("../../server/cookies.js", () => ({
 }));
 
 jest.mock("../../server/mediaFile.js", () => ({ readTags: jest.fn(), writeTags: jest.fn() }));
+jest.mock("../../server/subscriptions.js", () => ({
+  follow: jest.fn(),
+  unfollow: jest.fn(),
+  changeSubscription: jest.fn(),
+  checkSubscription: jest.fn(),
+  getSubscriptions: jest.fn(() => ({ folder: "/kept", subscriptions: [], jobs: [] })),
+}));
 jest.mock("../../server/report.js", () => ({ readReport: jest.fn() }));
 jest.mock("../../server/environment.js", () => ({
   ...jest.requireActual<typeof import("../../server/environment.js")>("../../server/environment.js"),
@@ -37,6 +44,7 @@ import { DOWNLOADS_DIR, getEngineStatus } from "../../server/environment.js";
 import { readTags, writeTags } from "../../server/mediaFile.js";
 import { readReport } from "../../server/report.js";
 import type { Platform } from "../../server/platforms/Platform.js";
+import { changeSubscription, checkSubscription, follow, unfollow } from "../../server/subscriptions.js";
 import { record } from "../../server/recordings.js";
 
 const VALID_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
@@ -1213,5 +1221,40 @@ describe("scheduled downloads over the API", () => {
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ errorKey: "errors.invalidStartTime" });
     expect((await schedule("00000000-0000-0000-0000-000000000000", { startAt })).status).toBe(400);
+  });
+});
+
+describe("/api/subscriptions", () => {
+  const body = { url: VALID_URL, format: "audio", quality: "320" };
+  const LIST = { folder: "/kept", subscriptions: [], jobs: [] };
+
+  it("lists what is followed and follows a list", async () => {
+    expect((await request(app).get("/api/subscriptions")).body).toEqual(LIST);
+    jest.mocked(follow).mockResolvedValueOnce(null);
+    expect((await request(app).post("/api/subscriptions").send(body)).body).toEqual(LIST);
+    expect(follow).toHaveBeenCalledWith(expect.objectContaining({ url: VALID_URL, quality: "320" }), platform);
+  });
+
+  it("says why something can't be followed", async () => {
+    expect((await request(app).post("/api/subscriptions").send({ ...body, url: "nope" })).body).toEqual({ errorKey: "errors.invalidUrl" });
+    jest.mocked(follow).mockResolvedValueOnce("errors.alreadyFollowed");
+    expect((await request(app).post("/api/subscriptions").send(body)).body).toEqual({ errorKey: "errors.alreadyFollowed" });
+    jest.mocked(follow).mockRejectedValueOnce(new Error("offline"));
+    expect((await request(app).post("/api/subscriptions").send(body)).status).toBe(502);
+    platform = fakePlatform() as typeof platform;
+    expect((await request(app).post("/api/subscriptions").send(body)).body).toEqual({ errorKey: "errors.cannotFollow" });
+  });
+
+  it("changes, checks and unfollows", async () => {
+    jest.mocked(changeSubscription).mockReturnValueOnce(true).mockReturnValueOnce(true).mockReturnValueOnce(false);
+    await request(app).post("/api/subscriptions/a").send({ isPaused: true, format: "video", quality: "nope" }).expect(200);
+    expect(changeSubscription).toHaveBeenLastCalledWith("a", { isPaused: true });
+    await request(app).post("/api/subscriptions/a").send({ format: "video", quality: "720" }).expect(200);
+    expect(changeSubscription).toHaveBeenLastCalledWith("a", { format: "video", quality: "720" });
+    await request(app).post("/api/subscriptions/a").expect(404);
+    await request(app).post("/api/subscriptions/a/check").expect(200);
+    expect(checkSubscription).toHaveBeenCalledWith("a");
+    await request(app).delete("/api/subscriptions/a").expect(200);
+    expect(unfollow).toHaveBeenCalledWith("a");
   });
 });

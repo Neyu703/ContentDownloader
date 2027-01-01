@@ -3,7 +3,7 @@
    correctly and index.test.ts's contract test passes — a tooling quirk on this near-all-types
    file (its only runtime line is the default export below), not an actual untested line. */
 import { NativeModule, requireNativeModule } from "expo-modules-core";
-import type { JobPhase, PlaylistEntry, PlaylistInfo, SetupPhase } from "../../shared-types";
+import type { JobPhase, PlaylistEntry, PlaylistInfo, SetupPhase, Subscription } from "../../shared-types";
 import type { AudioTags, StorageStatus, VideoInfo } from "../../downloader/types";
 
 export interface NativeSetupState {
@@ -132,6 +132,13 @@ declare class NativeYtdlp extends NativeModule<YtdlpEvents> {
   cancelLookup(requestId: string): Promise<void>;
   getPlaylistInfo(url: string, start: number): Promise<PlaylistInfo>;
   search(site: string, query: string): Promise<PlaylistEntry[]>;
+  getSubscriptions(): Promise<Subscription[]>;
+  /** Follows the list behind the link of the request; its other settings apply to every download of it. */
+  follow(request: NativeRequest): Promise<void>;
+  unfollow(id: string): Promise<void>;
+  changeSubscription(id: string, isPaused: boolean | null, format: string | null, quality: string | null): Promise<void>;
+  /** Looks for new videos now. */
+  checkSubscription(id: string): Promise<void>;
   /** Returns the address of the copy in Downloads or in the chosen folder. */
   saveSubtitles(url: string, language: string, baseName: string): Promise<string>;
   cancel(id: string): Promise<void>;

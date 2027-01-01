@@ -50,3 +50,22 @@ export interface PlaylistInfo {
   /** Total number of videos in the playlist, so the UI knows whether more pages remain. */
   totalCount: number | null;
 }
+
+/** A channel or playlist whose new videos are downloaded on their own. */
+export interface Subscription {
+  id: string;
+  url: string;
+  title: string;
+  format: "audio" | "video";
+  quality: string;
+  isPaused: boolean;
+  /** When it was last looked at (ms epoch). */
+  checkedAt: number | null;
+  /** How many downloads that has started. */
+  foundCount: number;
+  /** Why it failed. */
+  errorKey?: string;
+  errorParams?: Record<string, string | number>;
+}
+
+export type SubscriptionChange = Partial<Pick<Subscription, "isPaused" | "format" | "quality">>;

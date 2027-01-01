@@ -6,6 +6,7 @@ import { prepareEngine, startPeriodicYtDlpUpdates } from "./environment.js";
 import { continueDownloads } from "./jobs.js";
 import { saveJobs, unfinishedJobIds } from "./jobStore.js";
 import { log } from "./log.js";
+import { startSubscriptionChecks } from "./subscriptions.js";
 import { startWifiAccess } from "./wifi/access.js";
 import { stopAllProcesses } from "./ytdlpProcess.js";
 
@@ -21,6 +22,7 @@ http.createServer(app).listen(PORT, HOST || "127.0.0.1", () => {
   void prepareEngine();
   startPeriodicYtDlpUpdates();
   startDownloadSweeps(unfinishedJobIds);
+  startSubscriptionChecks();
 });
 
 // Noted down before Node ends the process as it would anyway.

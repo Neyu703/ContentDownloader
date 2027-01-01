@@ -226,6 +226,41 @@ export function makeSettingsStyles(colors: ThemeColors, isBackgroundActive: bool
       height: 14,
       borderRadius: 5,
     },
+    subscriptions: {
+      gap: 16,
+    },
+    subscriptionHint: {
+      color: colors.textMuted,
+      fontSize: 14,
+      lineHeight: 20,
+    },
+    subscriptionAdd: {
+      gap: 8,
+    },
+    subscriptionCard: {
+      gap: 8,
+      padding: ROW_PADDING,
+      borderRadius: FRAME_RADIUS,
+      backgroundColor: colors.surface,
+    },
+    subscriptionHead: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: 8,
+    },
+    subscriptionTitle: {
+      flexShrink: 1,
+      color: colors.textPrimary,
+      fontSize: 16,
+      lineHeight: 22,
+      fontWeight: "600",
+    },
+    subscriptionMeta: {
+      color: colors.textMuted,
+      fontSize: 13,
+      lineHeight: 18,
+    },
     palettePreviewDot: {
       width: 10,
       height: 10,

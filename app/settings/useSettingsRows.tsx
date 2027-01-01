@@ -30,6 +30,7 @@ import { SegmentsPage } from "./SegmentsPage";
 import type { PageId, RowId, SubPageId } from "./settingsLayout";
 import { TILE, type RowIcon, type RowSpec } from "./SettingsRow";
 import { SettingsSheets, type SheetId } from "./SettingsSheets";
+import { SubscriptionsPage } from "./SubscriptionsPage";
 import { ThemePage } from "./ThemePage";
 import { useDownloadSettings } from "./useDownloadSettings";
 import { useLanguageNames } from "./useLanguageNames";
@@ -42,6 +43,7 @@ export const PAGE_TITLE_KEYS: Record<PageId, string> = {
   display: "settings.displayButton",
   language: "settings.language",
   presets: "presets.title",
+  subscriptions: "subscriptions.title",
   fileName: "fileName.title",
   segments: "segments.title",
   engine: "engine.title",
@@ -171,6 +173,8 @@ export function useSettingsRows({
   if (downloadsFolderName) {
     rows.resetFolder = { kind: "action", label: translate("settings.resetFolderButton"), onClick: () => void downloads.resetDownloadsFolder() };
   }
+  // The computer with the server manages them.
+  if (!isPairedDevice) rows.subscriptions = pageRow("subscriptions", "repeat", TILE.green);
   if (!isPairedDevice) rows.logins = sheetRow("settings.cookieImportButton", "key", TILE.brown, "cookies");
   if (parallelCount !== null && !isPairedDevice) {
     rows.parallel = sheetRow("settings.parallelDownloads", "layers", TILE.indigo, "parallel", String(parallelCount));
@@ -194,6 +198,7 @@ export function useSettingsRows({
     display: <DisplayPage />,
     language: <LanguagePage value={languageSetting} onChange={handleLanguageChange} />,
     presets: <PresetsPage />,
+    subscriptions: <SubscriptionsPage />,
     fileName: <FileNamePage />,
     segments: <SegmentsPage />,
     engine: <EnginePage canUpdate={!isPairedDevice} />,

@@ -12,6 +12,7 @@ import { loadIcons } from "./components/Icon";
 import { DisplayPreferencesProvider } from "./display/DisplayPreferencesContext";
 import { HistoryRecorder } from "./downloader/HistoryRecorder";
 import { JobAnnouncer } from "./downloader/JobAnnouncer";
+import { SubscriptionWatcher } from "./downloader/SubscriptionWatcher";
 import { RootTabs } from "./navigation/RootTabs";
 import { LibrarySettings } from "./theme/LibrarySettings";
 import { ThemeProvider } from "./theme/ThemeContext";
@@ -47,6 +48,7 @@ export default function App() {
               <BackgroundLayer />
               <HistoryRecorder />
               <JobAnnouncer />
+              <SubscriptionWatcher />
               <NavigationContainer>
                 <RootTabs />
               </NavigationContainer>

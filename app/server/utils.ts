@@ -46,3 +46,8 @@ export function spawnForOutput(command: string, args: string[], answer: "stdout"
 export function isHttpOrHttps(url: URL): boolean {
   return url.protocol === "https:" || url.protocol === "http:";
 }
+
+/** A text as the name of a file or folder. */
+export function sanitizeFilename(name: string): string {
+  return name.replace(/[\\/:*?"<>|]/g, "").trim() || "audio";
+}

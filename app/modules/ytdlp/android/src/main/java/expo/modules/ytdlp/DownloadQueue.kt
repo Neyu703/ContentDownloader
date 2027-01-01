@@ -808,7 +808,8 @@ object DownloadQueue {
 
     /** [running] is the download that [job] belongs to, which can still be cancelled. */
     private fun saveAutomatically(context: Context, job: DownloadJob, running: DownloadJob) {
-        if (running.phase != JobPhase.CANCELLED && AutoSavePreference.get(context)) saveFile(context, job, running)
+        val isWanted = job.options.isAlwaysSaved || AutoSavePreference.get(context)
+        if (running.phase != JobPhase.CANCELLED && isWanted) saveFile(context, job, running)
     }
 
     /** Saves the finished download with this id, under [filename] if the user has chosen one. Throws if that fails. */

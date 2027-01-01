@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { PlaylistPickerModal, type PlaylistPickerViewState } from "../../components/PlaylistPickerModal";
 import type { PlaylistEntry } from "../../downloader/types";
 import { initI18n } from "../../i18n";
@@ -39,6 +39,7 @@ const NOOP_HANDLERS = {
   onSelectOnly: jest.fn(),
   onLoadMore: jest.fn(),
   onConfirm: jest.fn(),
+  onFollow: jest.fn(() => Promise.resolve()),
   onCancel: jest.fn(),
 };
 
@@ -207,5 +208,23 @@ describe("search and range", () => {
     expect(NOOP_HANDLERS.onToggleSkipKnown).toHaveBeenCalled();
     await view.rerender(<PlaylistPickerModal picker={picker({ known: new Set([2]), isSkippingKnown: true })} format="audio" {...NOOP_HANDLERS} />);
     expect(screen.getByText("Schon Geladene mitnehmen (1)")).toBeTruthy();
+  });
+});
+
+describe("following the list", () => {
+  it("follows once and says so", async () => {
+    const onFollow = jest.fn(() => Promise.resolve());
+    await render(<PlaylistPickerModal picker={makePicker()} format="audio" {...NOOP_HANDLERS} onFollow={onFollow} />);
+    await act(async () => void (await fireEvent.press(screen.getByText("Neuen Videos folgen"))));
+    expect(screen.getByText("Abonniert")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Abonniert"));
+    expect(onFollow).toHaveBeenCalledTimes(1);
+  });
+
+  it("says why it could not", async () => {
+    const onFollow = jest.fn(() => Promise.reject(new Error("errors.alreadyFollowed")));
+    await render(<PlaylistPickerModal picker={makePicker()} format="audio" {...NOOP_HANDLERS} onFollow={onFollow} />);
+    await act(async () => void (await fireEvent.press(screen.getByText("Neuen Videos folgen"))));
+    expect(screen.getByText("Dem folgst du schon.")).toBeTruthy();
   });
 });
