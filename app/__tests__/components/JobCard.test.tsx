@@ -16,7 +16,7 @@ jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock")
 );
 
-jest.mock("../../downloader", () => ({ downloader: { saveThumbnail: jest.fn() } }));
+jest.mock("../../downloader", () => ({ downloader: { saveThumbnail: jest.fn(), readTags: jest.fn().mockResolvedValue({ title: "My Song", artist: "", album: "" }) } }));
 
 jest.mock("../../display/DisplayPreferencesContext", () => ({ useDisplayPreferences: jest.fn() }));
 
@@ -721,4 +721,24 @@ it("offers more for a finished download and closes again", async () => {
   expect(screen.getByText("Link kopieren")).toBeTruthy();
   await fireEvent.press(screen.getByLabelText("Schließen"));
   await waitFor(() => expect(screen.queryByText("Link kopieren")).toBeNull());
+});
+
+describe("JobCard — music tags", () => {
+  const open = async (job: JobState) => {
+    await render(<JobCard job={job} now={Date.now()} onCancel={noop} onPause={noop} onResume={noop} onRetry={noop} onShare={noop} isSharing={false} />);
+    await fireEvent.press(screen.getByLabelText(/^Mehr/));
+  };
+
+  it("leads from the further actions to the tags of an audio file", async () => {
+    await open({ ...BASE_JOB, phase: "done", ext: "mp3", result: "/a.mp3" });
+    await fireEvent.press(screen.getByText("Titel, Künstler und Album ändern"));
+    expect(await screen.findByText("Musikangaben")).toBeTruthy();
+    await fireEvent.press(screen.getAllByLabelText("Schließen").at(-1)!);
+    await waitFor(() => expect(screen.queryByText("Musikangaben")).toBeNull());
+  });
+
+  it("has none to offer for a video", async () => {
+    await open({ ...BASE_JOB, phase: "done", format: "video", ext: "mp4", result: "/a.mp4" });
+    expect(screen.queryByText("Titel, Künstler und Album ändern")).toBeNull();
+  });
 });

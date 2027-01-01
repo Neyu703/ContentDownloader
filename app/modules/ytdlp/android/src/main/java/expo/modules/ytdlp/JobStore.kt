@@ -86,7 +86,8 @@ object JobStore {
         json.text("position"),
         json.text("subfolder"),
         json.text("audioLanguage"),
-        json.optBoolean("isPrivate")
+        json.optBoolean("isPrivate"),
+        json.optBoolean("splitChapters")
     )
 
     private fun JSONArray.texts(): List<String> = (0 until length()).map(::getString)

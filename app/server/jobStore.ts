@@ -1,4 +1,5 @@
 import { DOWNLOAD_TTL_MS } from "./downloadFiles.js";
+import type { Track } from "./mediaFile.js";
 import type { ProgressUpdate } from "./progress.js";
 
 export type JobState = Omit<ProgressUpdate, "stage"> & {
@@ -9,6 +10,8 @@ export type JobState = Omit<ProgressUpdate, "stage"> & {
   uploader?: string | null;
   uploadDate?: string | null;
   resolution?: number | null;
+  /** Each of them is a finished job of its own too. */
+  tracks?: Track[];
   errorKey?: string;
   errorParams?: Record<string, string | number>;
 };

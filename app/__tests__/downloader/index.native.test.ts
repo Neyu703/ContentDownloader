@@ -55,7 +55,7 @@ function nativeJob(overrides: Partial<NativeJob> = {}): NativeJob {
     saveError: null,
     saveErrorParams: null,
     isFromLastRun: false,
-    options: { position: null, subfolder: null, audioLanguage: null, isPrivate: false },
+    options: { position: null, subfolder: null, audioLanguage: null, isPrivate: false, splitChapters: false },
     createdAt: 0,
     startedAt: null,
     finishedAt: null,
@@ -150,6 +150,7 @@ describe("subscribe", () => {
           playlistPosition: null,
       audioLanguage: null,
       isPrivate: false,
+      splitChapters: false,
           subfolder: null,
         },
       ],
@@ -272,6 +273,7 @@ describe("enqueue", () => {
       subfolder: null,
       audioLanguage: null,
       isPrivate: false,
+      splitChapters: false,
     });
     expect(id).toBe("native-job-id");
   });
@@ -300,6 +302,7 @@ describe("enqueue", () => {
       subfolder: null,
       audioLanguage: null,
       isPrivate: false,
+      splitChapters: false,
       url: "u",
       format: "audio",
       quality: "320",
@@ -310,6 +313,25 @@ describe("enqueue", () => {
       uploader: "Band",
       duration: 61,
     });
+  });
+});
+
+describe("splitting and tags", () => {
+  it("gives the tracks of a split download a folder of their own", async () => {
+    const downloader = freshDownloader({ hasPlaylistFolders: true });
+    await downloader.enqueue({ url: "u", format: "audio", quality: "320", title: "Mix", splitChapters: true });
+    expect(mockYtdlp.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ splitChapters: true, subfolder: "Mix" }));
+    await downloader.enqueue({ url: "u", format: "audio", quality: "320", title: "Mix" });
+    expect(mockYtdlp.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ splitChapters: false, subfolder: null }));
+  });
+
+  it("reads and replaces the tags of the finished file", async () => {
+    const downloader = freshDownloader();
+    const tags = { title: "T", artist: "A", album: "B" };
+    mockYtdlp.readTags.mockResolvedValueOnce(tags);
+    await expect(downloader.readTags(jobState())).resolves.toEqual(tags);
+    await downloader.writeTags(jobState(), tags);
+    expect(mockYtdlp.writeTags).toHaveBeenCalledWith("/cache/My Video.mp3", "T", "A", "B");
   });
 });
 

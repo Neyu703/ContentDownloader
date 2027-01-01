@@ -47,6 +47,8 @@ Each supported platform is implemented once per side (`app/server/platforms/` in
 - Error report when something goes wrong: share or save the log on Android, download it from the failed job in the browser
 - See which yt-dlp is in use and update it from the settings
 - Pick the audio track of videos with several languages
+- Split a mix or album with chapters into numbered tracks; without splitting, the chapters stay in the file as marks
+- Correct title, artist and album of a finished audio file, with a suggestion for titles like "Artist - Song"
 - See how much space the downloads take, and a warning before one no longer fits
 - Downloads that stay out of the history and are not named in notifications
 - Keyboard/screen-reader accessible controls (hover/press feedback, ARIA roles and state)

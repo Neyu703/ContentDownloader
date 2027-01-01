@@ -10,6 +10,7 @@ import expo.modules.ytdlp.platforms.PLAYLIST_PAGE_SIZE
 import expo.modules.ytdlp.platforms.Platform
 import expo.modules.ytdlp.platforms.audioExt
 import expo.modules.ytdlp.platforms.buildRequestFrom
+import expo.modules.ytdlp.platforms.chaptersFile
 import expo.modules.ytdlp.platforms.PlaylistCapablePlatform
 import expo.modules.ytdlp.platforms.describeErrorRaw
 import expo.modules.ytdlp.platforms.describeFailure
@@ -446,14 +447,17 @@ object DownloadQueue {
             advance(job, JobPhase.DOWNLOADING)
 
             downloadWithRetry(platform, job, outputDir, ext, cookiesPath)
-            saveAutomatically(context, job)
+            val tracks = if (job.options.splitChapters) splitIntoTracks(context, job, outputDir) else emptyList()
+            val results = tracks.ifEmpty { listOf(job) }
+            results.forEach { saveAutomatically(context, it, job) }
+            if (tracks.isNotEmpty()) replaceInList(job, tracks)
             advance(job, JobPhase.DONE)
             if (job.phase == JobPhase.CANCELLED) {
                 // cancel() already removed this job from the list, so nothing else would delete the finished file.
-                job.filePath?.let { runCatching { File(it).delete() } }
+                results.forEach { result -> result.filePath?.let { runCatching { File(it).delete() } } }
                 return
             }
-            announceEnd(context, job)
+            announceEnd(context, results.last())
             val sizeBytes = job.filePath?.let { runCatching { File(it).length() }.getOrNull() }
             DebugLog.add("=== RESULT job=${job.id}: SUCCESS after ${elapsedSeconds(startedAt)}s, file=${job.filePath} size=${sizeBytes ?: "unknown"} bytes ===")
         } catch (stopped: YoutubeDL.CanceledException) {
@@ -521,16 +525,77 @@ object DownloadQueue {
             ?.forEach { it.delete() }
     }
 
-    private fun saveAutomatically(context: Context, job: DownloadJob) {
-        if (job.phase != JobPhase.CANCELLED && AutoSavePreference.get(context)) saveFile(context, job)
+    /**
+     * Makes one finished download per chapter, which are to take the place of [job] in the list under a heading
+     * like a playlist's. Returns none if there is nothing to split.
+     */
+    private fun splitIntoTracks(context: Context, job: DownloadJob, outputDir: File): List<DownloadJob> {
+        val chapters = MediaFiles.readChapters(chaptersFile(outputDir, job))
+        DebugLog.add("job ${job.id}: splitting into ${chapters.size} chapters")
+        if (chapters.size < 2) return emptyList()
+        advance(job, JobPhase.CONVERTING)
+        job.lastLineKey = "job.splitting"
+        job.lastLineParams = mapOf("count" to chapters.size)
+        touch()
+        val whole = File(job.filePath!!)
+        val tracks = mutableListOf<DownloadJob>()
+        try {
+            chapters.forEachIndexed { index, chapter ->
+                if (job.shouldStop) throw YoutubeDL.CanceledException()
+                tracks += createTrack(context, job, whole, chapter, (index + 1).toString().padStart(chapters.size.toString().length, '0'))
+            }
+        } catch (error: Throwable) {
+            tracks.forEach { File(it.filePath!!).delete() }
+            throw error
+        } finally {
+            whole.delete()
+            job.filePath = null
+        }
+        return tracks
+    }
+
+    private fun replaceInList(job: DownloadJob, tracks: List<DownloadJob>) = synchronized(lock) {
+        // Cancelled in the meantime, and no longer in the list.
+        if (job.phase == JobPhase.CANCELLED) return@synchronized
+        val place = jobs.indexOf(job)
+        jobs.remove(job)
+        jobs.addAll(place, tracks)
+    }
+
+    private fun createTrack(context: Context, job: DownloadJob, whole: File, chapter: Chapter, position: String): DownloadJob {
+        val track = DownloadJob(
+            UUID.randomUUID().toString(), job.url, job.format, job.quality, job.id, job.title, job.createdAt, job.options.copy(position = position)
+        )
+        applyMetadata(track, JobMetadata(chapter.title, job.thumbnail, job.uploader, chapter.end - chapter.start, job.uploadDate))
+        val file = File(whole.parentFile, "${track.id}.${whole.extension}")
+        val tags = mapOf("title" to chapter.title, "album" to job.title.orEmpty(), "track" to position.toInt().toString())
+        try {
+            MediaFiles.copyWithTags(context, whole, file, tags, chapter)
+        } catch (error: Throwable) {
+            file.delete()
+            throw error
+        }
+        val name = FileNaming.compose(track, chapter.title, if (job.format == "video") FileNaming.readResolution(file) else null)
+        track.filePath = FileNaming.renameToTitledFile(file, name, whole.extension).absolutePath
+        track.ext = job.ext
+        track.progress = 100.0
+        track.phase = JobPhase.DONE
+        track.finishedAt = System.currentTimeMillis()
+        track.updatedAt = track.finishedAt!!
+        return track
+    }
+
+    /** [running] is the download that [job] belongs to, which can still be cancelled. */
+    private fun saveAutomatically(context: Context, job: DownloadJob, running: DownloadJob) {
+        if (running.phase != JobPhase.CANCELLED && AutoSavePreference.get(context)) saveFile(context, job, running)
     }
 
     /** Saves the finished file like a tap on its save button would, and remembers whether it worked. */
-    internal fun saveFile(context: Context, job: DownloadJob) {
+    internal fun saveFile(context: Context, job: DownloadJob, running: DownloadJob = job) {
         try {
             val file = File(job.filePath!!)
             MediaStoreSaver.saveToDownloads(context, file.path, file.name, MIME_TYPES.getValue(file.extension), job.options.subfolder) {
-                job.phase == JobPhase.CANCELLED
+                running.phase == JobPhase.CANCELLED
             }
             job.saveError = null
             job.saveErrorParams = null
@@ -586,7 +651,8 @@ object DownloadQueue {
             "uploader" to metadata.uploader,
             "duration" to (metadata.duration ?: 0.0),
             "uploadDate" to metadata.uploadDate,
-            "formats" to metadata.formats
+            "formats" to metadata.formats,
+            "chapterCount" to metadata.chapterCount
         )
     }
 

@@ -9,7 +9,7 @@ import { DownloadPausedError } from "../downloadQueue.js";
 import { DownloadLogger } from "../downloadLog.js";
 import { cachedInfo, hasCachedInfo } from "../infoCache.js";
 import { DOWNLOADS_DIR, getYtDlpVersion, isFfmpegAvailable } from "../environment.js";
-import { readResolution } from "../mediaFile.js";
+import { readResolution, splitByChapters, type Chapter, type Track } from "../mediaFile.js";
 import { runYtDlp, runYtDlpQuery, YtDlpTimeoutError } from "../ytdlpProcess.js";
 import { parseProgressLine, type ProgressUpdate } from "../progress.js";
 import { describeFailure, isPermanentFailure } from "./failures.js";
@@ -47,6 +47,17 @@ function isOnlySponsorBlockMissing(err: unknown): boolean {
 
 function toSourceFormat({ ext, vcodec, acodec, width, height, filesize, filesize_approx, tbr, language, language_preference }: SourceFormat): SourceFormat {
   return { ext, vcodec, acodec, width, height, filesize, filesize_approx, tbr, language, language_preference };
+}
+
+/** What yt-dlp has noted down about the chapters; none if it found none. A retry adds another line. */
+function readChapters(chaptersPath: string): Chapter[] {
+  try {
+    const lines = fs.readFileSync(chaptersPath, "utf-8").trim().split("\n");
+    const chapters: unknown = JSON.parse(lines[lines.length - 1]);
+    return Array.isArray(chapters) ? chapters : [];
+  } catch {
+    return [];
+  }
 }
 
 /** A numeric audio quality is an MP3 bitrate, every other one names the codec itself. */
@@ -98,6 +109,7 @@ export abstract class BasePlatform implements Platform {
       uploadDate: data.upload_date ?? null,
       videoId: data.id ?? null,
       formats: Array.isArray(data.formats) ? data.formats.map(toSourceFormat) : undefined,
+      chapterCount: Array.isArray(data.chapters) ? data.chapters.length : 0,
     };
   }
 
@@ -129,6 +141,8 @@ export abstract class BasePlatform implements Platform {
       ...(quality === "best" ? [] : ["-S", `res:${quality}`]),
       playsEverywhere ? "--recode-video" : "--merge-output-format",
       "mp4",
+      // Audio files get them together with their other tags.
+      "--embed-chapters",
     ];
   }
 
@@ -195,9 +209,12 @@ export abstract class BasePlatform implements Platform {
 
       const outputTemplate = path.join(DOWNLOADS_DIR, `${id}.%(ext)s`);
       const ext: ConvertResult["ext"] = format === "audio" ? audioExt(quality) : "mp4";
+      const chaptersPath = path.join(DOWNLOADS_DIR, `${id}.chapters.json`);
       const downloadArgs = [
         ...this.buildFormatArgs(format, quality, options),
         ...this.segmentArgs(options),
+        // As they are once segments were cut out. The path is a template, in which a % has a meaning.
+        ...(options.splitChapters ? ["--print-to-file", "after_move:%(chapters)j", chaptersPath.replaceAll("%", "%%")] : []),
         "--no-playlist",
         "--no-warnings",
         ...cookiesArgs(),
@@ -213,7 +230,9 @@ export abstract class BasePlatform implements Platform {
       logger.section("RESULT");
       logger.line(`SUCCESS after ${BasePlatform.elapsedSince(startedAt)} total, file=${filePath} size=${sizeMB}MB`);
       const resolution = format === "video" ? await readResolution(filePath) : null;
-      return { id, title: info.title, ext, uploader: info.uploader, uploadDate: info.uploadDate, resolution };
+      const tracks = options.splitChapters ? await this.split(filePath, chaptersPath, info.title, onProgress, logger, signal) : undefined;
+      if (tracks) deleteDownloadFiles(id);
+      return { id, title: info.title, ext, uploader: info.uploader, uploadDate: info.uploadDate, resolution, tracks };
     } catch (err) {
       logger.section("RESULT");
       if (signal?.reason instanceof DownloadPausedError) {
@@ -224,6 +243,24 @@ export abstract class BasePlatform implements Platform {
       logger.line(`FAILED after ${BasePlatform.elapsedSince(startedAt)} total: ${errorMessage(err)}`);
       throw err;
     }
+  }
+
+  /** One file per chapter, or undefined if there is nothing to split. */
+  private async split(
+    filePath: string,
+    chaptersPath: string,
+    title: string,
+    onProgress: (update: ProgressUpdate) => void,
+    logger: DownloadLogger,
+    signal?: AbortSignal
+  ): Promise<Track[] | undefined> {
+    const chapters = readChapters(chaptersPath);
+    // Whatever is named after the download counts as its result.
+    fs.rmSync(chaptersPath, { force: true });
+    logger.line(`splitting into ${chapters.length} chapters`);
+    if (chapters.length < 2) return undefined;
+    onProgress({ stage: "converting", messageKey: "job.splitting", messageParams: { count: chapters.length }, progress: null });
+    return splitByChapters(filePath, chapters, title, signal);
   }
 
   /** Runs `attempt`, waiting for the connection as long as the site can't be reached. */

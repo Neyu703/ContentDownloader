@@ -210,11 +210,11 @@ describe("enqueue", () => {
 });
 
 describe("pollJob (driven via enqueue + fake timers)", () => {
-  async function enqueueAndGetId(downloader: Downloader) {
+  async function enqueueAndGetId(downloader: Downloader, jobId = "job-1") {
     jest
       .mocked(fetch)
       .mockResolvedValueOnce(jsonResponse({ service: "content-downloader-server" }))
-      .mockResolvedValueOnce(jsonResponse({ jobId: "job-1" }));
+      .mockResolvedValueOnce(jsonResponse({ jobId }));
     return downloader.enqueue({ url: "u", format: "audio", quality: "320" });
   }
 
@@ -284,6 +284,31 @@ describe("pollJob (driven via enqueue + fake timers)", () => {
     jest.mocked(fetch).mockResolvedValueOnce(jsonResponse({ stage: "done", resultId: "r1", title: "My Song", ext: "mp3" }));
     await jest.advanceTimersByTimeAsync(600);
     expect(decodeURIComponent(listener.mock.calls.at(-1)![0][0].result)).toContain("?name=03 - My Song");
+  });
+
+  it("lists the tracks of a split download in its place", async () => {
+    const downloader = freshDownloader();
+    const id = await enqueueAndGetId(downloader);
+    await enqueueAndGetId(downloader, "job-2");
+    const listener = jest.fn();
+    downloader.subscribe(listener);
+    const tracks = Array.from({ length: 10 }, (_, index) => ({ id: `t${index + 1}`, title: `Track ${index + 1}`, duration: 5 }));
+    jest.mocked(fetch).mockResolvedValueOnce(jsonResponse({ stage: "done", resultId: id, title: "Mix", ext: "mp3", tracks }));
+    await jest.advanceTimersByTimeAsync(600);
+    const jobs: JobState[] = listener.mock.calls.at(-1)![0];
+    expect(jobs.map((job) => job.id)).toEqual([...tracks.map((track) => track.id), "job-2"]);
+    expect(jobs[1]).toMatchObject({ phase: "done", title: "Track 2", duration: 5, groupId: id, groupTitle: "Mix", playlistPosition: "02" });
+    expect(decodeURIComponent(jobs[1].result!)).toContain("/api/download/t2?name=02 - Track 2");
+  });
+
+  it("reads and replaces the tags of a finished file through the server", async () => {
+    const downloader = freshDownloader();
+    const tags = { title: "T", artist: "A", album: "B" };
+    const job = { id: "job-1" } as JobState;
+    jest.mocked(fetch).mockResolvedValueOnce(jsonResponse(tags)).mockResolvedValueOnce(jsonResponse({ ok: true }));
+    await expect(downloader.readTags(job)).resolves.toEqual(tags);
+    await downloader.writeTags(job, tags);
+    expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining("/api/job/job-1/tags"), expect.objectContaining({ method: "POST", body: JSON.stringify(tags) }));
   });
 
   it("forgets a download that was cancelled while it was finishing", async () => {

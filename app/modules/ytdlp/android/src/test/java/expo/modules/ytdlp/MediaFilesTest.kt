@@ -1,0 +1,113 @@
+package expo.modules.ytdlp
+
+import android.content.Context
+import android.media.MediaMetadataRetriever
+import androidx.test.core.app.ApplicationProvider
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowMediaMetadataRetriever
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+class MediaFilesTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val original = MediaFiles.runFfmpeg
+    private val calls = mutableListOf<List<String>>()
+
+    @Before
+    fun setUp() {
+        MediaFiles.runFfmpeg = { _, arguments ->
+            calls += arguments
+            File(arguments.last()).writeText("changed")
+        }
+    }
+
+    @After
+    fun tearDown() {
+        MediaFiles.runFfmpeg = original
+    }
+
+    private fun file(name: String) = folder.newFile(name).apply { writeText("original") }
+
+    @Test
+    fun `runs the ffmpeg of the app and throws what it says`() {
+        val program = folder.newFile("libffmpeg.so")
+        context.applicationInfo.nativeLibraryDir = folder.root.path
+        val output = File(folder.root, "output")
+        program.writeText("#!/bin/sh\necho \"$*\" \"${'$'}LD_LIBRARY_PATH\" > $output\n")
+        program.setExecutable(true)
+        MediaFiles.execute(context, listOf("-i", "a.mp3"))
+        val libraries = File(context.noBackupFilesDir, "youtubedl-android/packages/ffmpeg/usr/lib")
+        assertEquals("-v error -nostdin -y -i a.mp3 $libraries", output.readText().trim())
+
+        program.writeText("#!/bin/sh\necho disk full >&2\nexit 1\n")
+        assertEquals("disk full", assertThrows(IllegalStateException::class.java) { MediaFiles.execute(context, emptyList()) }.message)
+        program.writeText("#!/bin/sh\nexit 1\n")
+        assertEquals("ffmpeg failed", assertThrows(IllegalStateException::class.java) { MediaFiles.execute(context, emptyList()) }.message)
+    }
+
+    @Test
+    fun `reads the chapters of the last attempt, or none`() {
+        val noted = file("chapters.json")
+        noted.writeText("null\n[{\"title\":\"One\",\"start_time\":0,\"end_time\":10.5}]\n")
+        assertEquals(listOf(Chapter("One", 0.0, 10.5)), MediaFiles.readChapters(noted))
+        noted.writeText("NA")
+        assertEquals(emptyList<Chapter>(), MediaFiles.readChapters(noted))
+    }
+
+    @Test
+    fun `reads the tags, with an empty text for a missing one`() {
+        val song = file("a.mp3")
+        ShadowMediaMetadataRetriever.addMetadata(song.path, MediaMetadataRetriever.METADATA_KEY_TITLE, "Song")
+        ShadowMediaMetadataRetriever.addMetadata(song.path, MediaMetadataRetriever.METADATA_KEY_ARTIST, "Band")
+        assertEquals(mapOf("title" to "Song", "artist" to "Band", "album" to ""), MediaFiles.readTags(song))
+    }
+
+    @Test
+    fun `replaces the tags of a file`() {
+        val song = file("a.mp3")
+        MediaFiles.writeTags(context, song, mapOf("title" to "T", "album" to ""))
+        assertEquals("changed", song.readText())
+        assertEquals(listOf("a.mp3"), folder.root.list()!!.toList())
+        assertEquals(
+            listOf("-i", song.path, "-map", "0", "-dn", "-ignore_unknown", "-c", "copy", "-map_chapters", "0", "-id3v2_version", "3",
+                "-metadata", "title=T", "-metadata", "album=", File(folder.root, "a.tags.mp3").path),
+            calls.single()
+        )
+    }
+
+    @Test
+    fun `leaves the file alone if that fails`() {
+        val song = file("a.opus")
+        MediaFiles.runFfmpeg = { _, arguments ->
+            File(arguments.last()).writeText("half")
+            throw IllegalStateException("disk full")
+        }
+        assertThrows(IllegalStateException::class.java) { MediaFiles.writeTags(context, song, emptyMap()) }
+        assertEquals("original", song.readText())
+        assertEquals(listOf("a.opus"), folder.root.list()!!.toList())
+    }
+
+    @Test
+    fun `copies one chapter, and encodes FLAC again for its length`() {
+        val chapter = Chapter("Two", 10.0, 20.5)
+        val target = File(folder.root, "t")
+        MediaFiles.copyWithTags(context, file("a.flac"), target, mapOf("track" to "2"), chapter)
+        MediaFiles.copyWithTags(context, file("a.opus"), target, mapOf("track" to "2"), chapter)
+        assertEquals(
+            listOf("-ss", "10.0", "-to", "20.5", "-i", File(folder.root, "a.flac").path, "-map", "0", "-dn", "-ignore_unknown", "-c", "copy",
+                "-c:a", "flac", "-map_chapters", "-1", "-metadata", "track=2", target.path),
+            calls[0]
+        )
+        assertEquals(listOf("0:a", "-metadata:s:a:0"), listOf(calls[1][7], calls[1][calls[1].size - 3]))
+    }
+}

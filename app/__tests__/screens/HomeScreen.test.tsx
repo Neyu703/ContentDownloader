@@ -303,6 +303,28 @@ describe("preview debounce", () => {
     expect(mockDownloader.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ audioLanguage: "de" }));
   });
 
+  it("offers to split a video with chapters, anew for each link", async () => {
+    const getVideoInfo = jest.fn().mockResolvedValue({ title: "Mix", duration: 90, thumbnail: null, uploader: null, chapterCount: 12 });
+    mockDownloader = makeDownloader({ getVideoInfo, updateJobPreview: jest.fn() });
+    await render(<HomeScreen />);
+    const enter = async (link: string) => {
+      await fireEvent.changeText(screen.getByLabelText("Link zum Herunterladen"), link);
+      await act(() => jest.advanceTimersByTimeAsync(600));
+    };
+    const toggle = () => screen.getByRole("switch", { name: "In 12 Titel aufteilen" });
+    await enter("https://youtu.be/abc");
+    await fireEvent.press(toggle());
+    await fireEvent.press(toggle());
+    expect(toggle()).not.toBeChecked();
+    await fireEvent.press(toggle());
+    expect(toggle()).toBeChecked();
+    await fireEvent.press(screen.getByText("Herunterladen"));
+    expect(mockDownloader.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Mix", splitChapters: true }));
+
+    await enter("https://youtu.be/def");
+    expect(toggle()).not.toBeChecked();
+  });
+
   it("warns beforehand when a download will not fit, and shows the storage", async () => {
     const getVideoInfo = jest.fn().mockResolvedValue({ title: "A Video", duration: 3600, thumbnail: null, uploader: null });
     const getStorage = jest.fn().mockResolvedValue({ usedMB: 7, freeMB: 100 });
@@ -1491,6 +1513,17 @@ describe("actions for the whole list", () => {
     await fireEvent.press(screen.getByText("Fehlgeschlagene wiederholen"));
     await act(() => jest.advanceTimersByTimeAsync(0));
     expect(mockDownloader.enqueue.mock.calls.map(([request]) => request.url)).toEqual(["https://youtu.be/a", "https://youtu.be/b"]);
+    expect(mockDownloader.removeJob.mock.calls).toEqual([["a"], ["b"]]);
+  });
+
+  it("starts a split download only once more, however many of its tracks are gone", async () => {
+    await render(<HomeScreen />);
+    const track = (id: string) => makeJob({ id, phase: "error", title: id, groupId: "g", groupTitle: "Mix", splitChapters: true });
+    await mockDownloader.push([track("a"), track("b")]);
+    await fireEvent.press(screen.getByText("Fehlgeschlagene wiederholen"));
+    await act(() => jest.advanceTimersByTimeAsync(0));
+    expect(mockDownloader.enqueue).toHaveBeenCalledTimes(1);
+    expect(mockDownloader.enqueue).toHaveBeenCalledWith(expect.objectContaining({ title: "Mix", groupId: null, splitChapters: true }));
     expect(mockDownloader.removeJob.mock.calls).toEqual([["a"], ["b"]]);
   });
 });

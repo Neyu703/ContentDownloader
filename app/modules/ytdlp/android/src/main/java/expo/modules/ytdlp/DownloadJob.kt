@@ -28,7 +28,8 @@ data class JobMetadata(
     /** YYYYMMDD. */
     val uploadDate: String? = null,
     /** JSON of what the source offers, handed on to the app as it is. */
-    val formats: String? = null
+    val formats: String? = null,
+    val chapterCount: Int = 0
 )
 
 /** One-time preparation of the bundled binaries. Mirrored by `SetupPhase` in app/downloader/types.ts. */

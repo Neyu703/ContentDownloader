@@ -1,5 +1,6 @@
 import { downloader } from "./index";
 import { appendHistoryEntries } from "../lib/downloadHistory";
+import { wholeOf } from "../lib/tracks";
 import type { JobState } from "./types";
 
 /**
@@ -14,9 +15,12 @@ export function startHistoryRecording(): () => void {
 
   return downloader.subscribe((jobs: JobState[]) => {
     // What ended in an earlier run was recorded back then, and may have been deleted since.
-    const newlyDone = jobs.filter((job) => job.phase === "done" && !job.isPrivate && !job.isFromLastRun && !recordedIds.has(job.id));
+    const newlyDone = jobs
+      .filter((job) => job.phase === "done" && !job.isPrivate && !job.isFromLastRun)
+      // The link of a track leads to all of them, so they count as the one download they were.
+      .map(wholeOf)
+      .filter((job) => !recordedIds.has(job.id) && recordedIds.add(job.id));
     if (newlyDone.length === 0) return;
-    for (const job of newlyDone) recordedIds.add(job.id);
     appendHistoryEntries(
       newlyDone.map((job) => ({
         id: job.id,

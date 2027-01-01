@@ -1,3 +1,4 @@
+import type { Track } from "../mediaFile.js";
 import type { ProgressUpdate } from "../progress.js";
 
 export type MediaFormat = "audio" | "video";
@@ -28,6 +29,8 @@ export interface DownloadOptions {
   trackNumber?: number;
   /** Language tag of the sound; without it, or if there is none in it, yt-dlp takes the original. */
   audioLanguage?: string;
+  /** Makes one file per chapter. */
+  splitChapters?: boolean;
 }
 
 export const STANDARD_OPTIONS: DownloadOptions = { playsEverywhere: false, skipSegments: [] };
@@ -41,6 +44,7 @@ export interface VideoInfo {
   uploadDate: string | null;
   /** What the source offers, worst first; left out where it names nothing. Reduced by the app, see lib/mediaPlan.ts. */
   formats?: SourceFormat[];
+  chapterCount?: number;
   /** yt-dlp's own video id, kept for the download log's INFO section and as a last-resort title fallback. */
   videoId: string | null;
 }
@@ -53,6 +57,8 @@ export interface ConvertResult {
   uploadDate: string | null;
   /** The shorter side of the finished video. */
   resolution: number | null;
+  /** Set if the download was split; they take the place of the one file. */
+  tracks?: Track[];
 }
 
 export interface PlaylistEntry {

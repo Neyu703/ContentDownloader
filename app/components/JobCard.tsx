@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Image, Pressable, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Button, Fold, IconButton, Notice, ProgressBar, useReducedMotion } from "@neyu703/react-lib/native";
+import { Button, Fold, IconButton, ListRow, Notice, ProgressBar, useReducedMotion } from "@neyu703/react-lib/native";
 import type { JobPhase, JobState } from "../downloader/types";
 import { SIZE_SCALE_FACTORS } from "../display/displayPreferences";
 import { useDisplayPreferences } from "../display/DisplayPreferencesContext";
@@ -17,6 +17,7 @@ import {
   isFinishedPhase,
 } from "../lib/format";
 import { displayTitle } from "../lib/title";
+import { wholeOf } from "../lib/tracks";
 import { Pop } from "../motion/Pop";
 import { EASE_OUT, NATIVE_DRIVER, OPEN_MS } from "../motion/tokens";
 import { withFeedback } from "../styles/interactive";
@@ -25,6 +26,7 @@ import { useTheme } from "../theme/ThemeContext";
 import { Icon, type IconName } from "./Icon";
 import { JobError } from "./JobError";
 import { MediaActionsSheet } from "./MediaActionsSheet";
+import { TagSheet } from "./TagSheet";
 import { ThumbnailSaveButton } from "./ThumbnailSaveButton";
 
 // No fresh line from yt-dlp for this long: the job is still alive, YouTube is just slow to answer.
@@ -77,6 +79,7 @@ export function JobCard({
   // fallback) already gives a glance-worthy summary without the full metadata box.
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const [isTagsOpen, setIsTagsOpen] = useState(false);
   const chevronTurn = useRef(new Animated.Value(0)).current;
   // Only a download that finishes while it is on screen celebrates; the first state is just shown.
   const startPhase = useRef(job.phase).current;
@@ -333,7 +336,20 @@ export function JobCard({
           </View>
         </Fold>
       </View>
-      <MediaActionsSheet item={isMoreOpen ? job : null} onClose={() => setIsMoreOpen(false)} />
+      <MediaActionsSheet item={isMoreOpen ? wholeOf(job) : null} title={job.title} onClose={() => setIsMoreOpen(false)}>
+        {job.phase === "done" && job.format === "audio" && (
+          <ListRow
+            label={translate("tags.edit")}
+            icon="musical-notes-outline"
+            iconColor="#b4369a"
+            onClick={() => {
+              setIsMoreOpen(false);
+              setIsTagsOpen(true);
+            }}
+          />
+        )}
+      </MediaActionsSheet>
+      <TagSheet job={job} isOpen={isTagsOpen} isSaved={saveState === "saved"} onClose={() => setIsTagsOpen(false)} />
     </View>
   );
 }

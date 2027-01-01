@@ -17,6 +17,7 @@ jest.mock("../../server/cookies.js", () => ({
   getCookiesStatus: jest.fn(),
 }));
 
+jest.mock("../../server/mediaFile.js", () => ({ readTags: jest.fn(), writeTags: jest.fn() }));
 jest.mock("../../server/report.js", () => ({ readReport: jest.fn() }));
 jest.mock("../../server/environment.js", () => ({
   ...jest.requireActual<typeof import("../../server/environment.js")>("../../server/environment.js"),
@@ -28,6 +29,7 @@ import { app } from "../../server/app.js";
 import { deleteCookies, getCookiesStatus, saveCookies } from "../../server/cookies.js";
 import { detectPlatform } from "../../server/platforms/registry.js";
 import { DOWNLOADS_DIR } from "../../server/environment.js";
+import { readTags, writeTags } from "../../server/mediaFile.js";
 import { readReport } from "../../server/report.js";
 import type { Platform } from "../../server/platforms/Platform.js";
 
@@ -165,6 +167,31 @@ describe("GET /api/job/:jobId/report", () => {
     jest.mocked(readReport).mockClear();
     expect((await request(app).get("/api/job/..%2F..%2Fsecret/report")).status).toBe(404);
     expect(readReport).not.toHaveBeenCalled();
+  });
+});
+
+describe("/api/job/:jobId/tags", () => {
+  const ID = "33333333-3333-4333-8333-333333333333";
+  const filePath = path.join(DOWNLOADS_DIR, `${ID}.opus`);
+  const tags = { title: "T", artist: "A", album: "" };
+
+  it("reads and replaces the tags of a finished file", async () => {
+    fs.writeFileSync(filePath, "x");
+    try {
+      jest.mocked(readTags).mockResolvedValueOnce(tags);
+      expect((await request(app).get(`/api/job/${ID}/tags`)).body).toEqual(tags);
+      expect(readTags).toHaveBeenCalledWith(filePath);
+      expect((await request(app).post(`/api/job/${ID}/tags`).send({ title: " T ", artist: "A", album: 3 })).status).toBe(200);
+      expect(writeTags).toHaveBeenCalledWith(filePath, tags);
+    } finally {
+      fs.rmSync(filePath);
+    }
+  });
+
+  it.each([ID, "not-an-id"])("answers 404 without an audio file for %s", async (id) => {
+    expect((await request(app).get(`/api/job/${id}/tags`)).body).toEqual({ errorKey: "errors.fileExpired" });
+    expect((await request(app).post(`/api/job/${id}/tags`).send(tags)).status).toBe(404);
+    expect((await request(app).delete(`/api/job/${id}/tags`)).status).toBe(404);
   });
 });
 
@@ -323,18 +350,34 @@ describe("POST /api/convert", () => {
   });
 
   it.each([
-    [{}, { playsEverywhere: false, skipSegments: [] }],
-    [{ trackNumber: 3 }, { playsEverywhere: false, skipSegments: [], trackNumber: 3 }],
-    [{ audioLanguage: "es-419" }, { playsEverywhere: false, skipSegments: [], audioLanguage: "es-419" }],
-    [{ audioLanguage: "de]/best" }, { playsEverywhere: false, skipSegments: [] }],
-    [{ trackNumber: "3 --exec rm" }, { playsEverywhere: false, skipSegments: [] }],
-    [{ playsEverywhere: true, skipSegments: ["intro", "--exec rm", 3] }, { playsEverywhere: true, skipSegments: ["intro"] }],
+    [{}, { playsEverywhere: false, skipSegments: [], splitChapters: false }],
+    [{ trackNumber: 3 }, { playsEverywhere: false, skipSegments: [], splitChapters: false, trackNumber: 3 }],
+    [{ audioLanguage: "es-419" }, { playsEverywhere: false, skipSegments: [], splitChapters: false, audioLanguage: "es-419" }],
+    [{ audioLanguage: "de]/best" }, { playsEverywhere: false, skipSegments: [], splitChapters: false }],
+    [{ trackNumber: "3 --exec rm" }, { playsEverywhere: false, skipSegments: [], splitChapters: false }],
+    [{ playsEverywhere: true, skipSegments: ["intro", "--exec rm", 3] }, { playsEverywhere: true, skipSegments: ["intro"], splitChapters: false }],
+    [{ splitChapters: true }, { playsEverywhere: false, skipSegments: [], splitChapters: true }],
   ])("takes over only options it knows from %j", async (sent, options) => {
     platform.download.mockResolvedValueOnce({ id: "x", title: "T", ext: "mp4", uploader: "Band", uploadDate: "20261224", resolution: 1080 });
     const { body } = await request(app).post("/api/convert").send({ url: VALID_URL, format: "video", quality: "best", ...sent });
     expect(platform.download).toHaveBeenLastCalledWith("video", "best", expect.any(Function), expect.any(AbortSignal), body.jobId, options);
     const job = await request(app).get(`/api/job/${body.jobId}`);
     expect(job.body).toMatchObject({ uploader: "Band", uploadDate: "20261224", resolution: 1080 });
+  });
+
+  it("lists the tracks of a split download as finished jobs, and deletes their files with it", async () => {
+    const tracks = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"].map((id, index) => ({ id, title: `Track ${index + 1}`, duration: 5 }));
+    platform.download.mockResolvedValueOnce({ id: "x", title: "Mix", ext: "mp3", uploader: "Band", uploadDate: null, resolution: null, tracks });
+    const { body } = await request(app).post("/api/convert").send({ url: VALID_URL, format: "audio", quality: "320", splitChapters: true });
+    await waitFor(async () => expect((await request(app).get(`/api/job/${body.jobId}`)).body).toMatchObject({ stage: "done", title: "Mix", tracks }));
+    const track = (await request(app).get(`/api/job/${tracks[1].id}`)).body;
+    expect(track).toMatchObject({ stage: "done", resultId: tracks[1].id, title: "Track 2", ext: "mp3", uploader: "Band" });
+    expect(track.tracks).toBeUndefined();
+
+    const files = tracks.map(({ id }) => path.join(DOWNLOADS_DIR, `${id}.mp3`));
+    files.forEach((file) => fs.writeFileSync(file, "x"));
+    await request(app).delete(`/api/job/${body.jobId}`);
+    expect(files.some((file) => fs.existsSync(file))).toBe(false);
   });
 
   it("evicts a finished job from the map after the TTL elapses", async () => {

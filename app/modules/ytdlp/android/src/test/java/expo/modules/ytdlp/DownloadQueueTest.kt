@@ -401,6 +401,74 @@ class DownloadQueueTest {
         }
     }
 
+    /** Runs a download that is to be split, with [noted] as what yt-dlp says about its chapters. */
+    private suspend fun runSplit(noted: String, whileCopying: (List<String>) -> Unit = {}): DownloadJob {
+        val job = DownloadJob("id-1", "https://youtu.be/x", "audio", "320", options = DownloadOptions(splitChapters = true)).apply { title = "Mix"; uploader = "Band" }
+        seedJob(job)
+        every { engine.execute(any(), any(), any(), any()) } answers {
+            val output = firstArg<YoutubeDLRequest>().getOption("-o")!!
+            File(output.replace("%(ext)s", "mp3")).writeText("whole")
+            File(output.replace("%(ext)s", "chapters.json")).writeText(noted)
+            response("")
+        }
+        val ffmpeg = MediaFiles.runFfmpeg
+        MediaFiles.runFfmpeg = { _, arguments ->
+            File(arguments.last()).writeText(arguments.first { it.startsWith("title=") })
+            whileCopying(arguments)
+        }
+        try {
+            DownloadQueue.runJob(context, job)
+        } finally {
+            MediaFiles.runFfmpeg = ffmpeg
+        }
+        return job
+    }
+
+    private val twoChapters = """[{"title":"One","start_time":0,"end_time":10},{"title":"Two","start_time":10,"end_time":20.5}]"""
+    private fun splitFiles() = File(context.cacheDir, "ytdlp").listFiles().orEmpty().map { it.name }.sorted()
+
+    @Test
+    fun `a split download is replaced by its tracks, which are saved like any other`() = runTest {
+        File(context.cacheDir, "ytdlp").deleteRecursively()
+        mockkObject(MediaStoreSaver)
+        try {
+            every { MediaStoreSaver.saveToDownloads(any(), any(), any(), any(), any(), any()) } returns "content://saved"
+            AutoSavePreference.set(context, true)
+            seedJob(DownloadJob("before", "https://youtu.be/y", "audio", "320"))
+            runSplit(twoChapters)
+
+            val (before, one, two) = (DownloadQueue.snapshot()["jobs"] as List<*>).map { it as Map<*, *> }
+            assertEquals("before", before["id"])
+            assertEquals(listOf("One", "Two"), listOf(one["title"], two["title"]))
+            assertEquals(listOf("done", "id-1", "Mix", 10.5, "mp3"), listOf("phase", "groupId", "groupTitle", "duration", "ext").map { two[it] })
+            assertEquals(mapOf("folder" to null), two["savedTo"])
+            assertEquals(listOf("1 - One.mp3", "2 - Two.mp3"), splitFiles())
+        } finally {
+            unmockkObject(MediaStoreSaver)
+        }
+    }
+
+    @Test
+    fun `a download with fewer than two chapters stays one file`() = runTest {
+        File(context.cacheDir, "ytdlp").deleteRecursively()
+        assertEquals(JobPhase.DONE, runSplit("NA").phase)
+        assertEquals(listOf("id-1"), jobIds())
+        assertEquals(listOf("Mix.mp3"), splitFiles())
+    }
+
+    @Test
+    fun `cancelling or failing while splitting leaves no files behind`() = runTest {
+        File(context.cacheDir, "ytdlp").deleteRecursively()
+        assertEquals(JobPhase.CANCELLED, runSplit(twoChapters) { DownloadQueue.cancel("id-1") }.phase)
+        assertEquals(emptyList<String>(), splitFiles())
+        assertEquals(JobPhase.CANCELLED, runSplit(twoChapters) { if ("title=Two" in it) DownloadQueue.cancel("id-1") }.phase)
+        assertEquals(emptyList<String>(), splitFiles())
+
+        val failed = runSplit(twoChapters) { if ("title=Two" in it) throw IllegalStateException("disk full") }
+        assertEquals(JobPhase.ERROR, failed.phase)
+        assertEquals(emptyList<String>(), splitFiles())
+    }
+
     @Test
     fun `cancelling while the file is saved leaves nothing behind and announces nothing`() = runTest {
         mockkObject(MediaStoreSaver)
@@ -875,10 +943,10 @@ class DownloadQueueTest {
     @Test
     fun `getVideoInfo returns what the lookup found`() = runTest {
         every { engine.execute(any(), "preview-1", any(), null) } returns
-            YoutubeDLResponse(emptyList(), 0, 0L, """{"title":"Song","thumbnail":"https://i/t.jpg","uploader":"Band","duration":61.5}""", "")
+            YoutubeDLResponse(emptyList(), 0, 0L, """{"title":"Song","thumbnail":"https://i/t.jpg","uploader":"Band","duration":61.5,"chapters":[{},{}]}""", "")
 
         assertEquals(
-            mapOf("title" to "Song", "thumbnail" to "https://i/t.jpg", "uploader" to "Band", "duration" to 61.5, "uploadDate" to null, "formats" to null),
+            mapOf("title" to "Song", "thumbnail" to "https://i/t.jpg", "uploader" to "Band", "duration" to 61.5, "uploadDate" to null, "formats" to null, "chapterCount" to 2),
             DownloadQueue.getVideoInfo(context, "https://youtu.be/x", "preview-1")
         )
     }

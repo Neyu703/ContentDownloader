@@ -55,6 +55,14 @@ export function makeFormStyles(colors: ThemeColors, scale = 1) {
       maxHeight: 140 * scale,
       ...Platform.select({ web: { whiteSpace: "pre", overflowX: "hidden" } as object, default: {} }),
     },
+    labelledField: {
+      gap: 6,
+    },
+    fieldLabel: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      fontWeight: "600",
+    },
     // Folding parts bring their own space, so that it folds with them.
     foldedBelow: {
       paddingTop: 12,

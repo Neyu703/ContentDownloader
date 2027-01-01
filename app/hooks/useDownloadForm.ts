@@ -9,6 +9,7 @@ import type { JobState, MediaFormat, StorageStatus } from "../downloader/types";
 import { inAudioLanguage, listAudioLanguages } from "../lib/audioLanguages";
 import { addLink, findLinks, isPlaylistOnly, parseLinkField, removeLink, videoOfPlaylistLink } from "../lib/links";
 import { planMedia } from "../lib/mediaPlan";
+import { isTrack, wholeOf } from "../lib/tracks";
 import { detectPlatformId, type PlatformId } from "../lib/platformDetection";
 import { useStoredSetting } from "../lib/restoredSettings";
 import { usePlaylistPicker, type SubmitFn } from "./usePlaylistPicker";
@@ -68,6 +69,10 @@ export function useDownloadForm({
   const [chosenLanguage, setChosenLanguage] = useState<{ url: string; language: string } | null>(null);
   const audioLanguages = useMemo(() => listAudioLanguages(preview?.info.formats), [preview]);
   const audioLanguage = chosenLanguage && chosenLanguage.url === preview?.url ? chosenLanguage.language : (audioLanguages[0] ?? null);
+  // Belongs to one link as well.
+  const [splitUrl, setSplitUrl] = useState<string | null>(null);
+  const chapterCount = preview?.info.chapterCount ?? 0;
+  const isSplitting = chapterCount > 1 && splitUrl === preview?.url;
   const plan = useMemo(
     () => preview && planMedia({ ...preview.info, formats: inAudioLanguage(preview.info.formats, audioLanguage) }, format, quality, playsEverywhere),
     [preview, audioLanguage, format, quality, playsEverywhere]
@@ -136,6 +141,7 @@ export function useDownloadForm({
         playlistPosition: info?.playlistPosition,
         audioLanguage: info?.audioLanguage,
         isPrivate: info?.isPrivate,
+        splitChapters: info?.splitChapters,
       });
       onStarted();
       return jobId;
@@ -179,7 +185,7 @@ export function useDownloadForm({
     // delays the actual download start.
     // The original is what comes unasked.
     const wantedLanguage = audioLanguage === audioLanguages[0] ? null : audioLanguage;
-    const immediateInfo = preview?.url === targetUrl ? { ...preview.info, audioLanguage: wantedLanguage } : null;
+    const immediateInfo = preview?.url === targetUrl ? { ...preview.info, audioLanguage: wantedLanguage, splitChapters: isSplitting } : null;
     const jobId = await submit(targetUrl, targetFormat, qualities[targetFormat], immediateInfo);
     if (!jobId) {
       // Give the link back, unless the user has typed something new in the meantime.
@@ -235,18 +241,25 @@ export function useDownloadForm({
     await start(targetFormat);
   }
 
-  async function retry(job: JobState) {
+  /** Returns whether it was accepted. A track brings back all of them, as they come from one link. */
+  async function retry(job: JobState): Promise<boolean> {
     // The old card stays until the new job is accepted, so it can be pressed again meanwhile.
-    if (retryingIds.current.has(job.id)) return;
+    if (retryingIds.current.has(job.id)) return false;
     retryingIds.current.add(job.id);
     setError(null);
-    if (await submit(job.url, job.format, job.quality, job)) downloader.removeJob(job.id);
+    const isAccepted = (await submit(job.url, job.format, job.quality, wholeOf(job))) !== null;
+    if (isAccepted) downloader.removeJob(job.id);
     retryingIds.current.delete(job.id);
+    return isAccepted;
   }
 
   /** Starts each of them once more, one after the other so that they keep their order. */
   async function retryAll(failedJobs: JobState[]) {
-    for (const job of failedJobs) await retry(job);
+    const restartedGroups = new Set<string>();
+    for (const job of failedJobs) {
+      if (isTrack(job) && restartedGroups.has(job.groupId!)) downloader.removeJob(job.id);
+      else if ((await retry(job)) && isTrack(job)) restartedGroups.add(job.groupId!);
+    }
   }
 
   return {
@@ -271,6 +284,10 @@ export function useDownloadForm({
     audioLanguage,
     // Only reachable from the choice that a preview offers.
     changeAudioLanguage: (language: string) => setChosenLanguage({ url: preview!.url, language }),
+    /** How many files splitting would make; 0 if there is nothing to split. */
+    chapterCount: chapterCount > 1 ? chapterCount : 0,
+    isSplitting,
+    changeSplitting: (isOn: boolean) => setSplitUrl(isOn ? preview!.url : null),
     /** Set if the download will probably not fit. */
     missingSpace: storage && neededMB > storage.freeMB ? { neededMB, freeMB: storage.freeMB } : null,
     isPreviewLoading,

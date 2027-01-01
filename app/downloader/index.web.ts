@@ -9,7 +9,7 @@ import { autoSaveSetting } from "./autoSavePreference";
 import { loadDownloadOptions, segmentsToSkip } from "./downloadOptions";
 import { notifyEnded, requestFinishedNotifications } from "./finishedNotification";
 import { forgetJob, loadJob, loadJobs, storeJob } from "./jobStore.web";
-import type { Downloader, DownloadRequest, EngineStatus, JobPhase, JobState, PlaylistInfo, PreviewPatch, ServerAccess, SetupState, StorageStatus, VideoInfo, WifiStatus } from "./types";
+import type { AudioTags, Downloader, DownloadRequest, EngineStatus, JobPhase, JobState, PlaylistInfo, PreviewPatch, ServerAccess, SetupState, StorageStatus, VideoInfo, WifiStatus } from "./types";
 
 // In dev (`expo start --web`) the API runs as a separate process on its own port. In a production
 // export, the same Node process that serves this bundle also serves the API, so relative paths
@@ -50,6 +50,7 @@ interface ServerJob {
   uploader?: string | null;
   uploadDate?: string | null;
   resolution?: number | null;
+  tracks?: { id: string; title: string; duration: number }[];
   errorKey?: string;
   errorParams?: Record<string, string | number>;
 }
@@ -236,6 +237,27 @@ async function changeServerJob(id: string, action: "pause" | "resume" | "front")
   await applyAnswer(id, res);
 }
 
+/** Puts the files that a download was split into at its place in the list, under a heading like a playlist's. */
+function replaceByTracks(job: JobState, groupTitle: string, tracks: { id: string; title: string; duration: number }[]): JobState[] {
+  const digits = String(tracks.length).length;
+  const trackJobs = tracks.map(({ id, title, duration }, index) => ({
+    ...job,
+    id,
+    title,
+    duration,
+    groupId: job.id,
+    groupTitle,
+    playlistPosition: String(index + 1).padStart(digits, "0"),
+    // Before whatever comes next, which is at least 1 further on.
+    position: positionOf(job) + index / tracks.length,
+  }));
+  jobs.delete(job.id);
+  forgetJob(job.id);
+  // All of them first: the end of a group is announced once none of it is running.
+  trackJobs.forEach((track) => jobs.set(track.id, track));
+  return trackJobs;
+}
+
 async function applyAnswer(id: string, res: Response): Promise<void> {
   if (!res.ok) {
     const { errorKey, errorParams } = await parseErrorKeyParams(res);
@@ -254,14 +276,21 @@ async function applyAnswer(id: string, res: Response): Promise<void> {
     // Cancelled in the meantime.
     if (!known) return;
     const { format, quality } = known;
-    const name = composeFileName(nameParts, { ...job, position: known.playlistPosition, title: displayTitle(job.title), format, quality });
-    patchJob(id, {
-      phase: "done",
-      title: job.title,
-      ext: job.ext as JobState["ext"],
-      progress: 100,
-      result: `${SERVER_URL}/api/download/${job.resultId}?name=${encodeURIComponent(name)}`,
-    });
+    const finish = (jobId: string, resultId: string, title: string, position = known.playlistPosition) => {
+      const name = composeFileName(nameParts, { ...job, position, title: displayTitle(title), format, quality });
+      patchJob(jobId, {
+        phase: "done",
+        title,
+        ext: job.ext as JobState["ext"],
+        progress: 100,
+        result: `${SERVER_URL}/api/download/${resultId}?name=${encodeURIComponent(name)}`,
+      });
+    };
+    if (job.tracks) {
+      for (const track of replaceByTracks(known, job.title, job.tracks)) finish(track.id, track.id, track.title!, track.playlistPosition);
+    } else {
+      finish(id, job.resultId, job.title);
+    }
     return;
   }
   if (job.stage === "error") {
@@ -358,6 +387,7 @@ export const downloader: Downloader = {
       playlistPosition,
       audioLanguage: request.audioLanguage ?? null,
       isPrivate: request.isPrivate || options.isPrivate,
+      splitChapters: request.splitChapters,
     };
     jobs.set(jobId, job);
     storeJob(job);
@@ -442,6 +472,14 @@ export const downloader: Downloader = {
 
   async removeWifiDevice(id: string) {
     return fetchJson<WifiStatus>(`/api/wifi/devices/${id}`, { method: "DELETE" });
+  },
+
+  async readTags(job) {
+    return fetchJson<AudioTags>(`/api/job/${job.id}/tags`);
+  },
+
+  async writeTags(job, tags) {
+    await postJson(`/api/job/${job.id}/tags`, tags);
   },
 
   async checkResult(job) {

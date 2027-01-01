@@ -15,7 +15,7 @@ import expo.modules.ytdlp.toJsonObjectOrNull
 import java.io.File
 
 /** Two lines of JSON from a single lightweight yt-dlp call: what the video is, and what the source offers. */
-private const val METADATA_TEMPLATE = "%(.{id,title,description,thumbnail,uploader,duration,upload_date})j"
+private const val METADATA_TEMPLATE = "%(.{id,title,description,thumbnail,uploader,duration,upload_date,chapters})j"
 private const val FORMATS_TEMPLATE = "%(formats.:.{ext,vcodec,acodec,width,height,filesize,filesize_approx,tbr,language,language_preference})j"
 
 private const val H264 = "[vcodec~='^(avc|h264)']"
@@ -48,6 +48,9 @@ private val AUDIO_CODECS = setOf("m4a", "opus", "flac")
 
 /** A numeric audio quality is an MP3 bitrate, every other one names the codec itself. */
 fun audioExt(quality: String): String = if (quality in AUDIO_CODECS) quality else "mp3"
+
+/** Where yt-dlp notes down the chapters of a download that is to be split. */
+fun chaptersFile(directory: File, job: DownloadJob) = File(directory, "${job.id}.chapters.json")
 
 /**
  * Generic yt-dlp behavior shared by every platform: metadata lookup, request building, and
@@ -96,7 +99,8 @@ abstract class BasePlatform(protected val url: String) : Platform {
             uploader = source.uploader,
             duration = json.optDouble("duration").takeUnless(Double::isNaN),
             uploadDate = source.uploadDate,
-            formats = lines.lastOrNull { it.startsWith("[{") }
+            formats = lines.lastOrNull { it.startsWith("[{") },
+            chapterCount = json.optJSONArray("chapters")?.length() ?: 0
         )
     }
 
@@ -115,6 +119,13 @@ abstract class BasePlatform(protected val url: String) : Platform {
             // Sorted by "res", the shorter side, instead of filtered by height: a portrait video is higher than its quality says.
             if (job.quality != "best") options += "-S" to "res:${job.quality}"
             options += (if (job.options.playsEverywhere) "--recode-video" else "--merge-output-format") to "mp4"
+            // Audio files get them together with their other tags.
+            options += "--embed-chapters" to null
+        }
+        if (job.options.splitChapters) {
+            // As they are once segments were cut out. The option takes two values, the second follows as an argument of its own.
+            options += "--print-to-file" to "after_move:%(chapters)j"
+            options += chaptersFile(File(outputTemplate).parentFile!!, job).path.replace("%", "%%") to null
         }
         options += "--no-playlist" to null
         options += "--no-warnings" to null

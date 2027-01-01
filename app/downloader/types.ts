@@ -32,6 +32,15 @@ export interface VideoInfo {
   uploadDate?: string | null;
   /** What the source offers, worst first, see lib/mediaPlan.ts. */
   formats?: SourceFormat[];
+  /** Servers before 1.22 don't say. */
+  chapterCount?: number;
+}
+
+/** What a music player sorts by; an empty text stands for a missing one. */
+export interface AudioTags {
+  title: string;
+  artist: string;
+  album: string;
 }
 
 /** Partial video metadata used to patch a job that was already started before the full preview arrived. */
@@ -95,6 +104,8 @@ export interface JobState {
   audioLanguage?: string | null;
   /** Stays out of the history, and notifications do not name it. */
   isPrivate?: boolean;
+  /** Is or was to become one file per chapter; together with a group it is one of them, see lib/tracks.ts. */
+  splitChapters?: boolean;
 }
 
 export interface DownloadRequest {
@@ -117,6 +128,8 @@ export interface DownloadRequest {
   audioLanguage?: string | null;
   /** Keeps a download private that was started as such, whatever the switch says by now. */
   isPrivate?: boolean;
+  /** Makes one file per chapter; they take the place of the download as a group of finished ones. */
+  splitChapters?: boolean;
 }
 
 /**
@@ -203,6 +216,10 @@ export interface Downloader {
    * auto-picked title as the saved file's base name (still passed through sanitizeFilename()).
    */
   saveToDownloads?(job: JobState, filenameOverride?: string): Promise<void>;
+  /** What is written in a finished audio file. */
+  readTags(job: JobState): Promise<AudioTags>;
+  /** Replaces that in the file of the download; copies that were already saved stay as they are. */
+  writeTags(job: JobState, tags: AudioTags): Promise<void>;
   /** Native only — opens Android's folder picker; returns the picked folder's display name, or null if the user cancelled. */
   pickDownloadsFolder?(): Promise<string | null>;
   /** Native only — the currently picked folder's display name, or null when using the default public Downloads folder. */

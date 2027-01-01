@@ -45,6 +45,7 @@ function toJobState(job: NativeJob): JobState {
     subfolder: job.options.subfolder,
     audioLanguage: job.options.audioLanguage,
     isPrivate: job.options.isPrivate,
+    splitChapters: job.options.splitChapters,
   };
 }
 
@@ -157,9 +158,10 @@ export const downloader: Downloader = {
       skipSegments: segmentsToSkip(options),
       nameParts: options.nameParts,
       position: (options.isNumberingPlaylists && request.playlistPosition) || null,
-      subfolder: (options.hasPlaylistFolders && request.groupTitle) || null,
+      subfolder: (options.hasPlaylistFolders && (request.groupTitle || (request.splitChapters && request.title))) || null,
       audioLanguage: request.audioLanguage ?? null,
       isPrivate: request.isPrivate || options.isPrivate,
+      splitChapters: request.splitChapters ?? false,
     });
   },
 
@@ -233,6 +235,11 @@ export const downloader: Downloader = {
       : autoFilename;
     await Ytdlp.saveToDownloads(job.result, filename, mimeTypeForExt(job.ext), job.subfolder ?? null);
   },
+
+  // Both only for a finished job, which always has a file.
+  readTags: (job: JobState) => Ytdlp.readTags(job.result!),
+
+  writeTags: (job: JobState, { title, artist, album }) => Ytdlp.writeTags(job.result!, title, artist, album),
 
   async saveThumbnail({ thumbnail, title }) {
     await Ytdlp.saveThumbnail(thumbnail, sanitizeFilename(displayTitle(title) ?? "thumbnail"));

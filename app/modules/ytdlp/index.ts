@@ -4,7 +4,7 @@
    file (its only runtime line is the default export below), not an actual untested line. */
 import { NativeModule, requireNativeModule } from "expo-modules-core";
 import type { JobPhase, PlaylistEntry, PlaylistInfo, SetupPhase } from "../../shared-types";
-import type { StorageStatus, VideoInfo } from "../../downloader/types";
+import type { AudioTags, StorageStatus, VideoInfo } from "../../downloader/types";
 
 export type { JobPhase, SetupPhase };
 /** Native mirrors of the shared playlist types — same shape, kept under the "Native"-prefixed naming convention used throughout this file. */
@@ -54,7 +54,7 @@ export interface NativeJob {
   /** Had already ended when the app was started. */
   isFromLastRun: boolean;
   /** The ones of the request that matter after the download too. */
-  options: Pick<NativeRequest, "position" | "subfolder" | "audioLanguage" | "isPrivate">;
+  options: Pick<NativeRequest, "position" | "subfolder" | "audioLanguage" | "isPrivate" | "splitChapters">;
   createdAt: number;
   startedAt: number | null;
   finishedAt: number | null;
@@ -87,6 +87,8 @@ export interface NativeRequest {
   audioLanguage: string | null;
   /** Notifications do not name it. */
   isPrivate: boolean;
+  /** Makes one file per chapter. */
+  splitChapters: boolean;
 }
 
 /** `formats` is the JSON of a list of SourceFormat, or null if the source names none. */
@@ -125,6 +127,9 @@ declare class NativeYtdlp extends NativeModule<YtdlpEvents> {
   moveToFront(id: string): Promise<void>;
   /** Dismisses a single finished (done/error/cancelled) job. No-op for an active job. */
   removeIfFinished(id: string): Promise<void>;
+  /** What is written in an audio file. */
+  readTags(filePath: string): Promise<AudioTags>;
+  writeTags(filePath: string, title: string, artist: string, album: string): Promise<void>;
   getStorage(): Promise<StorageStatus>;
   /** What the language with this tag is called in the language `locale`. */
   getLanguageName(tag: string, locale: string): string;

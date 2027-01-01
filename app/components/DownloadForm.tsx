@@ -189,6 +189,15 @@ export function DownloadForm({ form, error }: { form: DownloadFormState; error: 
             scale={formScale}
           />
         )}
+        <Fold isOpen={form.chapterCount > 0}>
+          <View style={styles.formSwitch}>
+            <SwitchRow
+              label={translate("home.splitChapters", { count: form.chapterCount })}
+              checked={form.isSplitting}
+              onChange={form.changeSplitting}
+            />
+          </View>
+        </Fold>
         <Fold isOpen={form.missingSpace !== null}>
           {form.missingSpace && (
             <View>

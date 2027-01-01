@@ -31,7 +31,7 @@ export type SubmitFn = (
   targetUrl: string,
   targetFormat: MediaFormat,
   targetQuality: string,
-  info: (PreviewPatch & Pick<DownloadRequest, "groupId" | "groupTitle" | "playlistPosition" | "audioLanguage" | "isPrivate">) | null
+  info: (PreviewPatch & Pick<DownloadRequest, "groupId" | "groupTitle" | "playlistPosition" | "audioLanguage" | "isPrivate" | "splitChapters">) | null
 ) => Promise<string | null>;
 
 /**

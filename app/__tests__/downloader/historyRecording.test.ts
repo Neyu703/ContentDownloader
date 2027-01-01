@@ -134,3 +134,12 @@ describe("startHistoryRecording", () => {
     expect(appendHistoryEntries).toHaveBeenCalledTimes(1);
   });
 });
+
+it("records the tracks of a split download as the one download they were", () => {
+  startHistoryRecording();
+  const track = (id: string) => makeJob({ id, phase: "done", title: id, groupId: "g", groupTitle: "Mix", splitChapters: true });
+  mockDownloader.push([track("a"), track("b")]);
+  mockDownloader.push([track("a"), track("b"), track("c")]);
+  expect(appendHistoryEntries).toHaveBeenCalledTimes(1);
+  expect(appendHistoryEntries).toHaveBeenCalledWith([expect.objectContaining({ id: "g", title: "Mix" })]);
+});

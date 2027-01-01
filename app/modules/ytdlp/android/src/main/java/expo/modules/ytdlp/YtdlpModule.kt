@@ -17,6 +17,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.Locale
 
 private const val STATE_EVENT = "onStateChange"
@@ -69,7 +70,7 @@ class YtdlpModule : Module() {
             val texts = { name: String -> (request[name] as List<*>).map { it as String } }
             val options = DownloadOptions(
                 request["playsEverywhere"] as Boolean, texts("skipSegments"), texts("nameParts"), text("position"), text("subfolder"),
-                text("audioLanguage"), request["isPrivate"] as Boolean
+                text("audioLanguage"), request["isPrivate"] as Boolean, request["splitChapters"] as Boolean
             )
             DownloadQueue.enqueue(
                 context, text("url")!!, text("format")!!, text("quality")!!, text("groupId"), text("groupTitle"), metadata, options
@@ -132,6 +133,16 @@ class YtdlpModule : Module() {
         // Copying and downloading take a while, and all plain AsyncFunctions share one thread: "cancel" would wait.
         AsyncFunction("saveToDownloads") Coroutine { filePath: String, filename: String, mimeType: String, subfolder: String? ->
             withContext(Dispatchers.IO) { MediaStoreSaver.saveToDownloads(context, filePath, filename, mimeType, subfolder) }
+        }
+
+        AsyncFunction("readTags") Coroutine { filePath: String ->
+            withContext(Dispatchers.IO) { MediaFiles.readTags(File(filePath)) }
+        }
+
+        AsyncFunction("writeTags") Coroutine { filePath: String, title: String, artist: String, album: String ->
+            withContext(Dispatchers.IO) {
+                MediaFiles.writeTags(context, File(filePath), mapOf("title" to title, "artist" to artist, "album" to album))
+            }
         }
 
         AsyncFunction("saveThumbnail") Coroutine { imageUrl: String, baseName: String ->

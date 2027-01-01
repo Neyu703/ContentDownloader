@@ -15,6 +15,8 @@ export function createNativeYtdlpMock() {
     moveToFront: jest.fn().mockResolvedValue(undefined),
     removeIfFinished: jest.fn().mockResolvedValue(undefined),
     getDebugLogFile: jest.fn().mockResolvedValue("/cache/ytdlp-debug-log.txt"),
+    readTags: jest.fn().mockResolvedValue({ title: "", artist: "", album: "" }),
+    writeTags: jest.fn().mockResolvedValue(undefined),
     getStorage: jest.fn().mockResolvedValue({ usedMB: 1, freeMB: 2 }),
     getLanguageName: jest.fn((tag: string, locale: string) => `${tag} in ${locale}`),
     getEngineStatus: jest.fn().mockResolvedValue({ version: "2026.12.12", updatedAt: null, error: null, errorParams: null }),

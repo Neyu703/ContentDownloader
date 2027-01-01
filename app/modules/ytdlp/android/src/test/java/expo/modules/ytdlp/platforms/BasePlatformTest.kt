@@ -267,4 +267,14 @@ class BasePlatformTest {
         assertEquals("3:%(meta_track)s", tagOf("audio"))
         assertNull(tagOf("video"))
     }
+
+    @Test
+    fun `asks for the chapters of a download that is to be split`() {
+        val job = DownloadJob("id-1", "https://youtu.be/x", "video", "best", options = DownloadOptions(splitChapters = true))
+        val options = YouTube(job.url).requestOptions(job, "/out/50%/id-1.%(ext)s", null)
+        val command = buildRequestFrom(job.url, options).buildCommand()
+        val place = command.indexOf("--print-to-file")
+        assertEquals(listOf("after_move:%(chapters)j", "/out/50%%/id-1.chapters.json"), command.subList(place + 1, place + 3))
+        assertTrue("--embed-chapters" in command)
+    }
 }

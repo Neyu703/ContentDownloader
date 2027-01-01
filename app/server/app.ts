@@ -7,6 +7,7 @@ import { deleteCookies, getCookiesStatus, saveCookies } from "./cookies.js";
 import { deleteDownloadFiles, getStorage } from "./downloadFiles.js";
 import { cancelDownload, DownloadPausedError, enqueueDownload, moveDownloadToFront, pauseDownload, resumeDownload } from "./downloadQueue.js";
 import { AUDIO_QUALITIES, DOWNLOADS_DIR, getEngineStatus, SEGMENT_KINDS, updateEngineNow, VIDEO_QUALITIES } from "./environment.js";
+import { readTags, writeTags, type AudioTags } from "./mediaFile.js";
 import { createJob, finishJob, getJob, markPaused, markResumed, removeJob, updateJob } from "./jobStore.js";
 import { detectPlatform } from "./platforms/registry.js";
 import type { ProgressUpdate } from "./progress.js";
@@ -27,6 +28,8 @@ const LANGUAGE_TAG_PATTERN = /^[a-z]{2,3}(-[a-z0-9]{1,8})*$/i;
 // Every request body is a handful of short fields or a cookies.txt export (at most tens of KB) —
 // a generous but bounded limit blocks abuse without risking a legitimate request.
 const JSON_BODY_LIMIT = 512 * 1024;
+const AUDIO_EXTENSIONS = ["mp3", "m4a", "opus", "flac"];
+const MAX_TAG_LENGTH = 500;
 const THUMBNAIL_TIMEOUT_MS = 20_000;
 const PUBLIC_DIR = path.join(process.cwd(), "public");
 
@@ -293,6 +296,7 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
       skipSegments: SEGMENT_KINDS.filter((kind) => wantedSegments.includes(kind)),
       // Part of a command too.
       audioLanguage: typeof body?.audioLanguage === "string" && LANGUAGE_TAG_PATTERN.test(body.audioLanguage) ? body.audioLanguage : undefined,
+      splitChapters: body?.splitChapters === true,
       trackNumber: Number.isSafeInteger(body?.trackNumber) ? Number(body?.trackNumber) : undefined,
     };
 
@@ -311,17 +315,13 @@ async function handleConvert(req: IncomingMessage, res: ServerResponse): Promise
       };
       try {
         const result = await platform.download(format as MediaFormat, quality, onProgress, signal, jobId, options);
-        finishJob(jobId, {
-          stage: "done",
-          messageKey: "job.done",
-          progress: 100,
-          resultId: result.id,
-          title: result.title,
-          ext: result.ext,
-          uploader: result.uploader,
-          uploadDate: result.uploadDate,
-          resolution: result.resolution,
-        });
+        const { id: resultId, ...media } = result;
+        const done = { stage: "done", messageKey: "job.done", progress: 100 } as const;
+        for (const { id, title } of result.tracks ?? []) {
+          createJob(id);
+          finishJob(id, { ...done, ...media, tracks: undefined, resultId: id, title });
+        }
+        finishJob(jobId, { ...done, ...media, resultId });
       } catch (err) {
         if (err instanceof DownloadPausedError) {
           // Cancelled while it was coming to a stop, when its files could not be deleted yet.
@@ -388,9 +388,34 @@ async function handleDeleteJob(res: ServerResponse, jobId: string): Promise<void
     return;
   }
   cancelDownload(jobId);
-  // Its files are named after it.
-  deleteDownloadFiles(jobId);
+  // Its files are named after it. Tracks nobody has heard about yet go with it.
+  for (const id of [jobId, ...(job.tracks ?? []).map((track) => track.id)]) deleteDownloadFiles(id);
   sendJson(res, 200, { ok: true });
+}
+
+/** The finished audio file of a download, writing the shared 404 response if there is none. It outlives the job when the server restarts. */
+function requireAudioFile(res: ServerResponse, id: string): string | null {
+  // The id becomes part of a file name.
+  const candidates = DOWNLOAD_ID_PATTERN.test(id) ? AUDIO_EXTENSIONS.map((ext) => path.join(DOWNLOADS_DIR, `${id}.${ext}`)) : [];
+  const filePath = candidates.find((candidate) => fs.existsSync(candidate));
+  if (filePath) return filePath;
+  sendJson(res, 404, { errorKey: "errors.fileExpired" });
+  return null;
+}
+
+async function handleGetTags(res: ServerResponse, jobId: string): Promise<void> {
+  const filePath = requireAudioFile(res, jobId);
+  if (filePath) sendJson(res, 200, await readTags(filePath));
+}
+
+async function handlePostTags(req: IncomingMessage, res: ServerResponse, jobId: string): Promise<void> {
+  await withJsonBody(req, res, async (body) => {
+    const filePath = requireAudioFile(res, jobId);
+    if (!filePath) return;
+    const text = (name: keyof AudioTags) => (typeof body?.[name] === "string" ? body[name].trim().slice(0, MAX_TAG_LENGTH) : "");
+    await writeTags(filePath, { title: text("title"), artist: text("artist"), album: text("album") });
+    sendJson(res, 200, { ok: true });
+  });
 }
 
 /** What can be done to a job; whatever does not fit its state leaves it as it is. */
@@ -556,6 +581,10 @@ const createApp = (listensTo: Listener) => async (req: IncomingMessage, res: Ser
 
     const reportMatch = method === "GET" ? pathname.match(/^\/api\/job\/([^/]+)\/report$/) : null;
     if (reportMatch) return await handleGetReport(res, decodeURIComponent(reportMatch[1]));
+
+    const tagsMatch = pathname.match(/^\/api\/job\/([^/]+)\/tags$/);
+    if (tagsMatch && method === "GET") return await handleGetTags(res, decodeURIComponent(tagsMatch[1]));
+    if (tagsMatch && method === "POST") return await handlePostTags(req, res, decodeURIComponent(tagsMatch[1]));
 
     const jobMatch = method === "GET" ? pathname.match(/^\/api\/job\/([^/]+)$/) : null;
     if (jobMatch) return await handleGetJob(res, decodeURIComponent(jobMatch[1]));

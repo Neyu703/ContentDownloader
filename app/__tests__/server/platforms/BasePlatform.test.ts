@@ -12,6 +12,8 @@ jest.mock("node:fs", () => ({
     mkdirSync: jest.fn(),
     createWriteStream: jest.fn(() => ({ write: mockLogWrite, on: jest.fn() })),
     existsSync: jest.fn(),
+    readFileSync: jest.fn(),
+    rmSync: jest.fn(),
   },
 }));
 
@@ -22,7 +24,7 @@ jest.mock("../../../server/cookies.js", () => ({
 }));
 
 // Covered by connection.test.ts; here the site can always be reached unless a test says otherwise.
-jest.mock("../../../server/mediaFile.js", () => ({ readResolution: jest.fn().mockResolvedValue(1080) }));
+jest.mock("../../../server/mediaFile.js", () => ({ readResolution: jest.fn().mockResolvedValue(1080), splitByChapters: jest.fn() }));
 jest.mock("../../../server/connection.js", () => ({ whenOnline: jest.fn((_url: string, attempt: () => unknown) => attempt()) }));
 
 import { spawn } from "node:child_process";
@@ -32,6 +34,7 @@ import { DownloadPausedError } from "../../../server/downloadQueue.js";
 import { COOKIES_FILE } from "../../../server/cookies.js";
 import * as environment from "../../../server/environment.js";
 import { clearInfoCache } from "../../../server/infoCache.js";
+import { splitByChapters } from "../../../server/mediaFile.js";
 import type { ProgressUpdate } from "../../../server/progress.js";
 import { STANDARD_OPTIONS, type DownloadOptions } from "../../../server/platforms/Platform.js";
 import { TikTok } from "../../../server/platforms/TikTok.js";
@@ -115,6 +118,7 @@ describe("fetchInfo", () => {
       uploader: "U",
       uploadDate: "20260115",
       videoId: "abc",
+      chapterCount: 0,
     });
   });
 
@@ -130,6 +134,7 @@ describe("fetchInfo", () => {
       uploader: null,
       uploadDate: null,
       videoId: null,
+      chapterCount: 0,
     });
   });
 
@@ -736,6 +741,38 @@ describe("options of a download", () => {
   it("fails if anything else went wrong too", async () => {
     const { result } = await runDownload("best", STANDARD_OPTIONS, `${SPONSORBLOCK_FAILURE}\nERROR: Video unavailable`);
     await expect(result).rejects.toThrow("Video unavailable");
+  });
+
+  describe("splitting by chapters", () => {
+    const options = { ...STANDARD_OPTIONS, splitChapters: true };
+    const chapters = [1, 2].map((number) => ({ title: `Track ${number}`, start_time: number, end_time: number + 1 }));
+
+    it("has yt-dlp note down the chapters and hands on the tracks instead of the one file", async () => {
+      // Two lines after a second attempt.
+      jest.mocked(fs.readFileSync).mockReturnValue(`null\n${JSON.stringify(chapters)}\n`);
+      jest.mocked(splitByChapters).mockResolvedValueOnce([{ id: "t1", title: "Track 1", duration: 1 }]);
+      const { result, keys, args } = await runDownload("best", options);
+      await expect(result).resolves.toMatchObject({ id: "job-1", tracks: [{ id: "t1" }] });
+      expect(args().join(" ")).toMatch(/--print-to-file after_move:%\(chapters\)j \S+job-1\.chapters\.json/);
+      expect(splitByChapters).toHaveBeenCalledWith(expect.stringContaining("job-1.mp4"), chapters, "T", undefined);
+      expect(keys()).toContain("job.splitting");
+    });
+
+    it.each(["NA", "null", JSON.stringify(chapters.slice(1))])("keeps the one file if the chapters are %s", async (noted) => {
+      jest.mocked(fs.readFileSync).mockReturnValue(noted);
+      const { result } = await runDownload("best", options);
+      expect((await result).tracks).toBeUndefined();
+      expect(splitByChapters).not.toHaveBeenCalled();
+      expect(fs.rmSync).toHaveBeenCalledWith(expect.stringContaining("job-1.chapters.json"), { force: true });
+    });
+
+    it("counts the chapters in a lookup", async () => {
+      const child = createFakeChild();
+      mockNextSpawn(child);
+      const info = tiktok().fetchInfo();
+      await resolveSpawn(child, JSON.stringify({ title: "T", chapters }));
+      expect((await info).chapterCount).toBe(2);
+    });
   });
 
   it("passes on what the source offers, without the addresses", async () => {

@@ -29,12 +29,15 @@ function canShare(): boolean {
 /** What can be done with a finished download besides its buttons: another format, and its source link. */
 export function MediaActionsSheet({
   item,
+  title: ownTitle,
   onClose,
   onStarted,
   children,
 }: {
   /** null closes the sheet. */
   item: MediaItem | null;
+  /** Heading, if it is not the title of the item. */
+  title?: string | null;
   onClose: () => void;
   /** A download in another format has been started. */
   onStarted?: () => void;
@@ -133,7 +136,7 @@ export function MediaActionsSheet({
     ));
   }
 
-  const title = isChoosingFormat ? translate("mediaActions.otherFormat") : item ? (displayTitle(item.title) ?? item.url) : "";
+  const title = isChoosingFormat ? translate("mediaActions.otherFormat") : item ? (displayTitle(ownTitle ?? item.title) ?? item.url) : "";
   return (
     <Sheet open={isOpen} onClose={onClose} title={title}>
       {item && (isChoosingFormat ? renderFormats(item) : renderActions(item))}

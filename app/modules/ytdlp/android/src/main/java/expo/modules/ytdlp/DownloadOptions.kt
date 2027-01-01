@@ -15,7 +15,9 @@ data class DownloadOptions(
     /** Language tag of the sound; without it, or if there is none in it, yt-dlp takes the original. */
     val audioLanguage: String? = null,
     /** Keeps the name out of notifications. */
-    val isPrivate: Boolean = false
+    val isPrivate: Boolean = false,
+    /** Makes one file per chapter. */
+    val splitChapters: Boolean = false
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
         "playsEverywhere" to playsEverywhere,
@@ -24,6 +26,7 @@ data class DownloadOptions(
         "position" to position,
         "subfolder" to subfolder,
         "audioLanguage" to audioLanguage,
-        "isPrivate" to isPrivate
+        "isPrivate" to isPrivate,
+        "splitChapters" to splitChapters
     )
 }
