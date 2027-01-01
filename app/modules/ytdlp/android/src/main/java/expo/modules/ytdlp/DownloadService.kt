@@ -24,6 +24,8 @@ internal const val ACTION_CANCEL_ALL = "expo.modules.ytdlp.CANCEL_ALL"
 internal const val ACTION_PAUSE_ALL = "expo.modules.ytdlp.PAUSE_ALL"
 internal const val ACTION_RESUME_ALL = "expo.modules.ytdlp.RESUME_ALL"
 private val WAKELOCK_TIMEOUT_MS = TimeUnit.HOURS.toMillis(3)
+/** yt-dlp reports every line of its output, and each notification costs battery. */
+private const val NOTIFICATION_INTERVAL_MS = 1000L
 
 /**
  * Keeps the process alive while downloads run, so leaving the app does not freeze or kill them,
@@ -70,13 +72,13 @@ class DownloadService : Service() {
         if (!observing) {
             observing = true
             scope.launch {
-                DownloadQueue.revision.collect {
-                    if (!DownloadQueue.hasPendingWork()) {
-                        finish()
-                    } else if (inForeground) {
-                        notificationManager().notify(NOTIFICATION_ID, buildNotification())
-                    }
-                }
+                DownloadQueue.revision.collect { if (!DownloadQueue.hasPendingWork()) finish() }
+            }
+            // On its own, so that waiting between two notifications never delays the end of the service.
+            scope.reportQueueChanges({ NOTIFICATION_INTERVAL_MS }) {
+                val isShown = inForeground && DownloadQueue.hasPendingWork()
+                if (isShown) notificationManager().notify(NOTIFICATION_ID, buildNotification())
+                isShown
             }
         }
 

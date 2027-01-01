@@ -95,6 +95,40 @@ function openFile(source: string, ext: MediaExt | null): Promise<void> {
   return withTranslatedErrors(["errors.savedFileGone", "errors.noAppForFile"], Ytdlp.openFile(source, mimeTypeForExt(ext)));
 }
 
+type StateListener = Parameters<Downloader["subscribe"]>[0];
+// An object per subscription: the same function may subscribe twice.
+type Subscriber = { listener: StateListener };
+
+const subscribers = new Set<Subscriber>();
+let stopListening: (() => void) | null = null;
+
+/** Converted once for all. Whoever has unsubscribed, also while this runs, is left out. */
+function deliver(targets: Iterable<Subscriber>, state: NativeState): void {
+  const jobs = toJobStates(state.jobs);
+  const setup = toSetupState(state.setup);
+  for (const target of [...targets]) {
+    if (subscribers.has(target)) target.listener(jobs, setup);
+  }
+}
+
+function pushCurrentState(targets: Iterable<Subscriber>): void {
+  Ytdlp.getState().then((state) => deliver(targets, state));
+}
+
+/** The one native and AppState listener behind all subscribers; returns how to remove them. */
+function listenToNative(): () => void {
+  const events = Ytdlp.addListener("onStateChange", (state) => deliver(subscribers, state));
+  // Foreground-service updates land natively even while JS is suspended; re-sync on resume so
+  // nothing that happened in the background is missed.
+  const appState = AppState.addEventListener("change", (next) => {
+    if (next === "active") pushCurrentState(subscribers);
+  });
+  return () => {
+    events.remove();
+    appState.remove();
+  };
+}
+
 let initPromise: Promise<void> | null = null;
 let notificationRequested = false;
 let lookupCount = 0;
@@ -123,28 +157,15 @@ export const downloader: Downloader = {
     // failure never surfaces as React Native's global unhandled-rejection crash overlay.
     ensureInitialized().catch(() => {});
 
-    let cancelled = false;
-    function pushCurrentState() {
-      Ytdlp.getState().then((state) => {
-        if (!cancelled) listener(toJobStates(state.jobs), toSetupState(state.setup));
-      });
-    }
-    pushCurrentState();
-
-    const subscription = Ytdlp.addListener("onStateChange", (state) => {
-      listener(toJobStates(state.jobs), toSetupState(state.setup));
-    });
-
-    // Foreground-service updates land natively even while JS is suspended; re-sync on resume so
-    // nothing that happened in the background is missed.
-    const appStateSubscription = AppState.addEventListener("change", (next) => {
-      if (next === "active") pushCurrentState();
-    });
+    const subscriber: Subscriber = { listener };
+    subscribers.add(subscriber);
+    pushCurrentState([subscriber]);
+    stopListening ??= listenToNative();
 
     return () => {
-      cancelled = true;
-      subscription.remove();
-      appStateSubscription.remove();
+      if (!subscribers.delete(subscriber) || subscribers.size > 0) return;
+      stopListening!();
+      stopListening = null;
     };
   },
 

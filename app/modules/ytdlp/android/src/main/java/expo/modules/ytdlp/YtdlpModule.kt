@@ -14,16 +14,11 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
 private const val STATE_EVENT = "onStateChange"
-
-/** yt-dlp reports progress far more often than anyone can read it. */
-private const val EVENT_INTERVAL_MS = 250L
 
 /**
  * Thin bridge between JS and [DownloadQueue]. Holds no download logic itself, only forwards calls
@@ -281,12 +276,8 @@ class YtdlpModule : Module() {
 
         OnStartObserving {
             observerJob?.cancel()
-            observerJob = CoroutineScope(Dispatchers.Main.immediate).launch {
-                DownloadQueue.revision.collect {
-                    sendEvent(STATE_EVENT, DownloadQueue.snapshot())
-                    // The flow keeps only its newest value, so the last change is never lost.
-                    delay(EVENT_INTERVAL_MS)
-                }
+            observerJob = CoroutineScope(Dispatchers.Main.immediate).forwardStateChanges {
+                sendEvent(STATE_EVENT, DownloadQueue.snapshot())
             }
         }
 
