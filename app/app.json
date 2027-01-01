@@ -3,7 +3,7 @@
     "name": "Reaper",
     "slug": "content-downloader",
     "scheme": "reaper",
-    "version": "1.28.0",
+    "version": "1.29.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.contentdownloader.app",
-      "versionCode": 94,
+      "versionCode": 95,
       "adaptiveIcon": {
         "backgroundColor": "#37286f",
         "foregroundImage": "./assets/android-icon-foreground.png",

@@ -9,6 +9,26 @@ export interface ChangelogEntry {
 /** Bundled release notes shown in the changelog modal — newest first. Append one entry per release. */
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "1.29.0",
+    date: "2027-01-01",
+    notes: {
+      de: [
+        "Android: Ein Widget für den Startbildschirm öffnet Reaper gleich mit dem kopierten Link.",
+        "Statistik: Die Einstellungen zeigen, wie viel du schon geladen hast und von welchen Seiten. Alles bleibt auf deinem Gerät.",
+        "Die leere Liste erklärt beim ersten Start die drei Schritte zum ersten Download.",
+        "Große Systemschrift: Texte brechen um, statt abgeschnitten zu werden.",
+        "Einstellungen: Kurze Werte wie „Aus“ werden neben langen Zeilen nicht mehr gekürzt.",
+      ],
+      en: [
+        "Android: a home screen widget opens Reaper with the copied link already in place.",
+        "Statistics: the settings show how much you have downloaded and from which sites. Everything stays on your device.",
+        "On the first start, the empty list explains the three steps to the first download.",
+        "Large system text: texts wrap instead of being cut off.",
+        "Settings: short values such as “Off” are no longer shortened beside long rows.",
+      ],
+    },
+  },
+  {
     version: "1.28.0",
     date: "2027-01-01",
     notes: {
